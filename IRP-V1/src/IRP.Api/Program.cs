@@ -93,7 +93,7 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     var weights = await w.GroupBy(_ => 1).Select(g => new { Weight = g.Sum(x => x.Weight), Services = g.Sum(x => x.Services), Amount = g.Sum(x => x.Amount), Rows = g.Count() }).FirstOrDefaultAsync();
     var hours = await h.GroupBy(_ => 1).Select(g => new { Regular = g.Sum(x => x.RegularHours), Overtime = g.Sum(x => x.OvertimeHours), Amount = g.Sum(x => x.Amount) }).FirstOrDefaultAsync();
     var gross = (weights?.Amount ?? 0m) + (hours?.Amount ?? 0m);
-    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, Retention10Percent = gross * 0.10m, NetAmount = gross * 0.90m });
+    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, Retention10Percent = gross * 0.10m, NetAmount = gross * 0.90m, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     if (!request.HasFormContentType) return Results.BadRequest("فایل باید به‌صورت multipart/form-data ارسال شود.");
