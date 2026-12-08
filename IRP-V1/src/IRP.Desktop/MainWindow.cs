@@ -73,7 +73,7 @@ public sealed class MainWindow : Window
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var r = json.RootElement;
-            _status.Text = $"وزن: {r.GetProperty("weight").GetDecimal():N3} | خدمات: {r.GetProperty("services").GetInt32()} | مبلغ ناخالص: {r.GetProperty("grossAmount").GetDecimal():N0} | خالص پس از ۱۰٪: {r.GetProperty("netAmount").GetDecimal():N0}";
+            _status.Text = $"وزن: {r.GetProperty("weight").GetDecimal():N3} | خدمات: {r.GetProperty("services").GetInt32()} | مبلغ ثبت‌شده وزنی: {r.GetProperty("grossAmount").GetDecimal():N0} | خالص وزنی پس از ۱۰٪: {r.GetProperty("netAmount").GetDecimal():N0}";
         } catch (Exception ex) { _status.Text = ex.Message; }
     }
 }
