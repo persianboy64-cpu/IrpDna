@@ -10,9 +10,12 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
     public DbSet<WeightOperation> WeightOperations => Set<WeightOperation>();
     public DbSet<HourOperation> HourOperations => Set<HourOperation>();
     public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<CompanySettings>().HasKey(x => x.Id);
+        b.Entity<CompanySettings>().Property(x => x.CompanyName).HasMaxLength(200);
         b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
         b.Entity<Device>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Rate>().HasIndex(x => new { x.EffectiveDate, x.DeviceCode, x.RateType });
@@ -34,3 +37,15 @@ public sealed class Rate { public int Id { get; set; } public DateOnly Effective
 public sealed class WeightOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public string BaseName { get; set; } = ""; public string WorkGroup { get; set; } = ""; public decimal Weight { get; set; } public int Services { get; set; } public decimal UnitRate { get; set; } public decimal Amount { get; set; } public string? SourceReference { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class HourOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal RegularHours { get; set; } public decimal OvertimeHours { get; set; } public decimal Amount { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class AppUser { public int Id { get; set; } public string Username { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Operator"; public bool IsActive { get; set; } = true; }
+
+public sealed class CompanySettings
+{
+    public int Id { get; set; } = 1;
+    public string Language { get; set; } = "fa";
+    public string CalendarType { get; set; } = "jalali";
+    public string CompanyName { get; set; } = "";
+    public string WeightUnit { get; set; } = "ton";
+    public string CurrencyUnit { get; set; } = "rial";
+    public decimal RetentionPercent { get; set; } = 10m;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}

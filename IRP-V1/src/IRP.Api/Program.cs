@@ -46,6 +46,12 @@ app.UseStaticFiles();
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"CompanySettings\" (\"Id\" integer PRIMARY KEY, \"Language\" character varying(8) NOT NULL, \"CalendarType\" character varying(16) NOT NULL, \"CompanyName\" character varying(200) NOT NULL, \"WeightUnit\" character varying(16) NOT NULL, \"CurrencyUnit\" character varying(16) NOT NULL, \"RetentionPercent\" numeric(5,2) NOT NULL, \"UpdatedAtUtc\" timestamp with time zone NOT NULL);");
+    if (!await db.CompanySettings.AnyAsync())
+    {
+        db.CompanySettings.Add(new CompanySettings());
+        await db.SaveChangesAsync();
+    }
     var username = app.Configuration["IRP_ADMIN_USERNAME"];
     var password = app.Configuration["IRP_ADMIN_PASSWORD"];
     if (!string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password) && !await db.Users.AnyAsync()) {
@@ -67,6 +73,37 @@ app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHashe
 });
 
 var api = app.MapGroup("/api").RequireAuthorization();
+
+api.MapGet("/settings", async (IrpDb db) =>
+    await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1));
+
+api.MapPut("/settings", async (CompanySettingsInput input, IrpDb db) =>
+{
+    if (input.Language is not ("fa" or "en" or "ar"))
+        return Results.BadRequest("Invalid language.");
+    if (input.CalendarType is not ("jalali" or "gregorian" or "hijri"))
+        return Results.BadRequest("Invalid calendar type.");
+    if (input.WeightUnit is not ("ton" or "kg" or "custom"))
+        return Results.BadRequest("Invalid weight unit.");
+    if (input.CurrencyUnit is not ("rial" or "toman"))
+        return Results.BadRequest("Invalid currency unit.");
+    if (string.IsNullOrWhiteSpace(input.CompanyName) || input.CompanyName.Trim().Length > 200)
+        return Results.BadRequest("Company name is required and must be at most 200 characters.");
+    if (input.RetentionPercent < 0 || input.RetentionPercent > 100)
+        return Results.BadRequest("Retention percent must be between 0 and 100.");
+
+    var settings = await db.CompanySettings.SingleAsync(x => x.Id == 1);
+    settings.Language = input.Language;
+    settings.CalendarType = input.CalendarType;
+    settings.CompanyName = input.CompanyName.Trim();
+    settings.WeightUnit = input.WeightUnit;
+    settings.CurrencyUnit = input.CurrencyUnit;
+    settings.RetentionPercent = input.RetentionPercent;
+    settings.UpdatedAtUtc = DateTime.UtcNow;
+    await db.SaveChangesAsync();
+    return Results.Ok(settings);
+}).RequireAuthorization("Admin");
+
 api.MapGet("/contractors", async (IrpDb db) => await db.Contractors.OrderBy(x => x.Name).ToListAsync());
 api.MapPost("/contractors", async (ContractorInput input, IrpDb db) => {
     if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("نام پیمانکار الزامی است.");
@@ -84,7 +121,9 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
 });
 api.MapPost("/rates", async (RateInput input, IrpDb db) => {
     if (input.Amount < 0 || string.IsNullOrWhiteSpace(input.RateType)) return Results.BadRequest("نوع تعرفه و مبلغ معتبر الزامی است.");
-    var entity = new Rate { EffectiveDate = input.EffectiveDate, DeviceCode = input.DeviceCode.Trim(), RateType = input.RateType.Trim(), Amount = input.Amount };
+    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var storedAmount = companySettings.CurrencyUnit == "toman" ? input.Amount * 10m : input.Amount;
+    var entity = new Rate { EffectiveDate = input.EffectiveDate, DeviceCode = input.DeviceCode.Trim(), RateType = input.RateType.Trim(), Amount = storedAmount };
     db.Rates.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/rates/{entity.Id}", entity);
 });
 api.MapGet("/rates", async (IrpDb db) => await db.Rates.OrderByDescending(x => x.EffectiveDate).ToListAsync());
@@ -94,7 +133,9 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     if (input.Weight < 0 || input.Services < 0 || string.IsNullOrWhiteSpace(input.BaseName)) return Results.BadRequest("وزن، خدمات یا مبنا معتبر نیست.");
     var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
-    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = input.Weight, Services = input.Services, UnitRate = unitRate, Amount = input.Weight * unitRate, SourceReference = input.SourceReference };
+    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var storedWeight = companySettings.WeightUnit == "kg" ? input.Weight / 1000m : input.Weight;
+    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
 api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
@@ -123,7 +164,9 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     var weights = await w.GroupBy(_ => 1).Select(g => new { Weight = g.Sum(x => x.Weight), Services = g.Sum(x => x.Services), Amount = g.Sum(x => x.Amount), Rows = g.Count() }).FirstOrDefaultAsync();
     var hours = await h.GroupBy(_ => 1).Select(g => new { Regular = g.Sum(x => x.RegularHours), Overtime = g.Sum(x => x.OvertimeHours), Amount = g.Sum(x => x.Amount) }).FirstOrDefaultAsync();
     var gross = (weights?.Amount ?? 0m) + (hours?.Amount ?? 0m);
-    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, Retention10Percent = gross * 0.10m, NetAmount = gross * 0.90m, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
+    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var retention = decimal.Round(gross * settings.RetentionPercent / 100m, 2);
+    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, RetentionPercent = settings.RetentionPercent, RetentionAmount = retention, Retention10Percent = retention, NetAmount = gross - retention, CurrencyUnit = settings.CurrencyUnit, WeightUnit = settings.WeightUnit, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     if (!request.HasFormContentType) return Results.BadRequest("فایل باید به‌صورت multipart/form-data ارسال شود.");
@@ -136,6 +179,7 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     var required = new[] { "تاریخ", "کد دستگاه", "مبنا", "وزن", "خدمات", "گروه کاری" };
     var missing = required.Where(x => !header.ContainsKey(x)).ToArray();
     if (missing.Length > 0) return Results.BadRequest(new { message = "ستون‌های الزامی وجود ندارند.", missing });
+    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
     var errors = new List<string>(); var rows = new List<WeightOperation>();
     var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 1;
     for (var r = 2; r <= lastRow; r++) {
@@ -150,12 +194,13 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
             var group = sheet.Cell(r, header["گروه کاری"]).GetString().Trim();
             if (weight < 0 || services < 0 || baseName.Length == 0) throw new FormatException("وزن، خدمات یا مبنا نامعتبر است.");
             var rate = await db.Rates.Where(x => x.EffectiveDate <= date && x.RateType == "وزنی" && (x.DeviceCode == code || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
-            rows.Add(new WeightOperation { OperationDate = date, DeviceCode = code, BaseName = baseName, WorkGroup = group, Weight = weight, Services = services, UnitRate = rate?.Amount ?? 0m, Amount = weight * (rate?.Amount ?? 0m) });
+            var storedWeight = settings.WeightUnit == "kg" ? weight / 1000m : weight;
+            rows.Add(new WeightOperation { OperationDate = date, DeviceCode = code, BaseName = baseName, WorkGroup = group, Weight = storedWeight, Services = services, UnitRate = rate?.Amount ?? 0m, Amount = storedWeight * (rate?.Amount ?? 0m) });
         } catch (Exception ex) { errors.Add($"ردیف {r}: {ex.Message}"); }
     }
     if (errors.Count > 0) return Results.BadRequest(new { imported = 0, errors });
     db.WeightOperations.AddRange(rows); await db.SaveChangesAsync();
-    return Results.Ok(new { imported = rows.Count, totalWeight = rows.Sum(x => x.Weight), totalServices = rows.Sum(x => x.Services) });
+    return Results.Ok(new { imported = rows.Count, totalWeight = settings.WeightUnit == "kg" ? rows.Sum(x => x.Weight) * 1000m : rows.Sum(x => x.Weight), totalServices = rows.Sum(x => x.Services) });
 }).DisableAntiforgery();
 api.MapGet("/import/weight-template-xlsx", () => {
     using var book = new XLWorkbook(); var ws = book.Worksheets.Add("ورود عملیات");
@@ -171,13 +216,16 @@ api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db)
     if (from is not null) q = q.Where(x => x.OperationDate >= from);
     if (to is not null) q = q.Where(x => x.OperationDate <= to);
     var rows = await q.OrderBy(x => x.OperationDate).ToListAsync();
+    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
     using var book = new XLWorkbook(); var ws = book.Worksheets.Add("عملیات وزنی");
     var headers = new[] { "تاریخ", "کد دستگاه", "مبنا", "گروه کاری", "وزن", "خدمات", "نرخ", "مبلغ" };
     for (var i=0;i<headers.Length;i++) ws.Cell(1,i+1).Value = headers[i];
-    for (var i=0;i<rows.Count;i++) { var x=rows[i]; ws.Cell(i+2,1).Value=x.OperationDate.ToString("yyyy-MM-dd"); ws.Cell(i+2,2).Value=x.DeviceCode; ws.Cell(i+2,3).Value=x.BaseName; ws.Cell(i+2,4).Value=x.WorkGroup; ws.Cell(i+2,5).Value=x.Weight; ws.Cell(i+2,6).Value=x.Services; ws.Cell(i+2,7).Value=x.UnitRate; ws.Cell(i+2,8).Value=x.Amount; }
+    for (var i=0;i<rows.Count;i++) { var x=rows[i]; ws.Cell(i+2,1).Value=x.OperationDate.ToString("yyyy-MM-dd"); ws.Cell(i+2,2).Value=x.DeviceCode; ws.Cell(i+2,3).Value=x.BaseName; ws.Cell(i+2,4).Value=x.WorkGroup; ws.Cell(i+2,5).Value=settings.WeightUnit == "kg" ? x.Weight * 1000m : x.Weight; ws.Cell(i+2,6).Value=x.Services; ws.Cell(i+2,7).Value=settings.CurrencyUnit == "toman" ? x.UnitRate / 10m : x.UnitRate; ws.Cell(i+2,8).Value=settings.CurrencyUnit == "toman" ? x.Amount / 10m : x.Amount; }
     ws.Columns().AdjustToContents(); using var ms = new MemoryStream(); book.SaveAs(ms);
     return Results.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "IRP-Weight-Operations.xlsx");
 });
 app.Run();
 
 public partial class Program { }
+
+public sealed record CompanySettingsInput(string Language, string CalendarType, string CompanyName, string WeightUnit, string CurrencyUnit, decimal RetentionPercent);
