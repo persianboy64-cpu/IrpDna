@@ -25,7 +25,10 @@ if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
         Database = Uri.UnescapeDataString(databaseUri.AbsolutePath.TrimStart('/')),
         Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
-        SslMode = Npgsql.SslMode.Require
+        SslMode = Npgsql.SslMode.Require,
+        GssEncryptionMode = Npgsql.GssEncryptionMode.Disable,
+        Timeout = 15,
+        CommandTimeout = 30
     };
     databaseConnection = npgsql.ConnectionString;
 }
@@ -74,7 +77,10 @@ await using (var scope = app.Services.CreateAsyncScope()) {
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "IRP API" }));
 app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHasher<AppUser> hasher, IConfiguration cfg) => {
-    var user = await db.Users.SingleOrDefaultAsync(x => x.Username == input.Username && x.IsActive);
+    if (input is null || string.IsNullOrWhiteSpace(input.Username) || string.IsNullOrEmpty(input.Password))
+        return Results.Unauthorized();
+    var username = input.Username.Trim();
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Username == username && x.IsActive);
     if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password) == PasswordVerificationResult.Failed) return Results.Unauthorized();
     var now = DateTime.UtcNow; var expires = now.AddHours(8);
     var claims = new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.Username), new Claim(ClaimTypes.Role, user.Role) };

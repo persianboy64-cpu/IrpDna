@@ -175,11 +175,43 @@ const weightUnit=()=>companySettings?.weightUnit==='kg'?'کیلوگرم':'تن';
 const moneyUnit=()=>companySettings?.currencyUnit==='toman'?'تومان':'ریال';
 const calendarName=()=>companySettings?.calendarType==='gregorian'?'gregory':companySettings?.calendarType==='hijri'?'islamic-umalqura':'persian';
 const dateFmt=(iso,options={})=>{if(!iso)return '';const d=new Date(iso.length===10?iso+'T00:00:00':iso);return new Intl.DateTimeFormat(companySettings?.language==='en'?'en-US':companySettings?.language==='ar'?'ar':'fa-IR',{calendar:calendarName(),...options}).format(d)};
-const api=async(path,opts={})=>{const headers={...(opts.headers||{}),Authorization:'Bearer '+token};const r=await fetch(path,{...opts,headers});if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=j.message||j.title||msg}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}if(r.status===204)return null;return r.headers.get('content-type')?.includes('json')?r.json():r.blob()};
+async function fetchWithTimeout(url,opts={},timeoutMs=20000){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ try{return await fetch(url,{...opts,signal:controller.signal})}
+ catch(err){
+  if(err?.name==='AbortError')throw new Error('پاسخ سرور بیش از حد طول کشید. لطفاً دوباره تلاش کنید.');
+  throw new Error('ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.');
+ }
+ finally{clearTimeout(timer)}
+}
+const api=async(path,opts={})=>{const headers={...(opts.headers||{}),Authorization:'Bearer '+token};const r=await fetchWithTimeout(path,{...opts,headers});if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=j.message||j.title||msg}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}if(r.status===204)return null;return r.headers.get('content-type')?.includes('json')?r.json():r.blob()};
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
 function showShell(user){currentUser=user||'کاربر';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
-async function login(){const btn=$('loginBtn');btn.disabled=true;btn.textContent='در حال ورود...';$('loginError').textContent='';try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('username').value.trim(),password:$('password').value})});if(!r.ok)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');const x=await r.json();token=x.accessToken;localStorage.setItem('irp_token',token);localStorage.setItem('irp_user',x.username);showShell(x.username);await boot()}catch(e){$('loginError').textContent=e.message}finally{btn.disabled=false;btn.textContent='ورود به سامانه'}}
+async function login(){
+ const btn=$('loginBtn');
+ if(btn.disabled)return;
+ const username=$('username').value.trim(),password=$('password').value;
+ if(!username||!password){$('loginError').textContent='نام کاربری و رمز عبور را وارد کنید.';return}
+ btn.disabled=true;btn.textContent='در حال ورود...';$('loginError').textContent='';
+ try{
+  const r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},15000);
+  if(!r.ok){
+   if(r.status===401)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
+   const detail=await r.text();throw new Error(detail||'ورود به سامانه انجام نشد.');
+  }
+  const x=await r.json();
+  if(!x?.accessToken||!x?.username)throw new Error('پاسخ ورود از سرور معتبر نیست.');
+  token=x.accessToken;
+  localStorage.setItem('irp_token',token);
+  localStorage.setItem('irp_user',x.username);
+  showShell(x.username);
+  // Authentication is complete here. Dashboard loading must never keep the login button spinning.
+  void boot();
+ }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
+ finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
+}
 function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records')loadRecords();if(page==='devices')loadDevices();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports')loadSummary();if(page==='settings')loadSettings()}
@@ -236,7 +268,7 @@ function filterRecords(){const term=$('recordSearch').value.toLowerCase();render
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'IRP-Weight-Operations.xlsx');toast('فایل Excel آماده شد.')}catch(e){toast(e.message)}}
 async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'IRP-Import-Template.xlsx')}catch(e){toast(e.message)}}
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
-async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
+async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
 if(token){showShell(localStorage.getItem('irp_user')||'کاربر');boot()} 
 </script>
 </body></html>
