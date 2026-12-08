@@ -1,1 +1,56 @@
+name: Build VBA ArgTip XLL
 
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.cs'
+      - '**/*.csproj'
+      - '**/*.props'
+      - '**/*.targets'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore .\VbaArgTip.csproj
+
+      - name: Build and pack XLL
+        run: dotnet build .\VbaArgTip.csproj --configuration Release --no-restore
+
+      - name: Collect packed XLL files
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Filter '*-packed.xll' -Recurse -File |
+            Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' }
+          if (-not $files) {
+            Write-Error 'No *-packed.xll files were produced. Check the build output and Excel-DNA packaging targets.'
+          }
+          New-Item -ItemType Directory -Force -Path .\dist | Out-Null
+          foreach ($file in $files) {
+            Copy-Item $file.FullName .\dist\
+          }
+          Get-ChildItem .\dist
+
+      - name: Upload XLL artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VBA-ArgTip-XLL
+          path: dist/*.xll
+          if-no-files-found: error
+          retention-days: 14
