@@ -184,7 +184,7 @@ function logout(){token='';localStorage.removeItem('irp_token');localStorage.rem
 function toggleMenu(){$('sidebar').classList.toggle('open')}
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records')loadRecords();if(page==='devices')loadDevices();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports')loadSummary();if(page==='settings')loadSettings()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
-async function boot(){try{await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadSettings()]);}catch(e){toast(e.message)}}
+async function boot(){try{await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates()]);}catch(e){toast(e.message)}}
 
 async function loadSettings(){
  try{
