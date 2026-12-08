@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace IRP.Api;
+
+public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
+{
+    public DbSet<Contractor> Contractors => Set<Contractor>();
+    public DbSet<Device> Devices => Set<Device>();
+    public DbSet<Rate> Rates => Set<Rate>();
+    public DbSet<WeightOperation> WeightOperations => Set<WeightOperation>();
+    public DbSet<HourOperation> HourOperations => Set<HourOperation>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<Device>().HasIndex(x => x.Code).IsUnique();
+        b.Entity<Rate>().HasIndex(x => new { x.EffectiveDate, x.DeviceCode, x.RateType });
+        b.Entity<WeightOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode, x.BaseName });
+        b.Entity<HourOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode });
+        b.Entity<WeightOperation>().Property(x => x.Weight).HasPrecision(18, 3);
+        b.Entity<WeightOperation>().Property(x => x.UnitRate).HasPrecision(18, 2);
+        b.Entity<WeightOperation>().Property(x => x.Amount).HasPrecision(18, 2);
+        b.Entity<Rate>().Property(x => x.Amount).HasPrecision(18, 2);
+        b.Entity<HourOperation>().Property(x => x.RegularHours).HasPrecision(10, 2);
+        b.Entity<HourOperation>().Property(x => x.OvertimeHours).HasPrecision(10, 2);
+        b.Entity<HourOperation>().Property(x => x.Amount).HasPrecision(18, 2);
+    }
+}
+
+public sealed class Contractor { public int Id { get; set; } public string Name { get; set; } = ""; public bool IsActive { get; set; } = true; }
+public sealed class Device { public int Id { get; set; } public string Code { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = ""; public string WorkRole { get; set; } = ""; public int? ContractorId { get; set; } public Contractor? Contractor { get; set; } public bool IsActive { get; set; } = true; }
+public sealed class Rate { public int Id { get; set; } public DateOnly EffectiveDate { get; set; } public string DeviceCode { get; set; } = ""; public string RateType { get; set; } = "وزنی"; public decimal Amount { get; set; } }
+public sealed class WeightOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public string BaseName { get; set; } = ""; public string WorkGroup { get; set; } = ""; public decimal Weight { get; set; } public int Services { get; set; } public decimal UnitRate { get; set; } public decimal Amount { get; set; } public string? SourceReference { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class HourOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal RegularHours { get; set; } public decimal OvertimeHours { get; set; } public decimal Amount { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class AppUser { public int Id { get; set; } public string Username { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Operator"; public bool IsActive { get; set; } = true; }
