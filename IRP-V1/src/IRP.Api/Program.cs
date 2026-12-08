@@ -160,6 +160,8 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     var weights = await w.GroupBy(_ => 1).Select(g => new { Weight = g.Sum(x => x.Weight), Services = g.Sum(x => x.Services), Amount = g.Sum(x => x.Amount), Rows = g.Count() }).FirstOrDefaultAsync();
     var hours = await h.GroupBy(_ => 1).Select(g => new { Regular = g.Sum(x => x.RegularHours), Overtime = g.Sum(x => x.OvertimeHours), Amount = g.Sum(x => x.Amount) }).FirstOrDefaultAsync();
     var gross = (weights?.Amount ?? 0m) + (hours?.Amount ?? 0m);
+    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var retention = decimal.Round(gross * settings.RetentionPercent / 100m, 2);
     return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, RetentionPercent = settings.RetentionPercent, RetentionAmount = retention, Retention10Percent = retention, NetAmount = gross - retention, CurrencyUnit = settings.CurrencyUnit, WeightUnit = settings.WeightUnit, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
