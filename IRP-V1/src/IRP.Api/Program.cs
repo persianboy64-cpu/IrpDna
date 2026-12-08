@@ -46,6 +46,12 @@ app.UseStaticFiles();
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"CompanySettings\" (\"Id\" integer PRIMARY KEY, \"Language\" character varying(8) NOT NULL, \"CalendarType\" character varying(16) NOT NULL, \"CompanyName\" character varying(200) NOT NULL, \"WeightUnit\" character varying(16) NOT NULL, \"CurrencyUnit\" character varying(16) NOT NULL, \"RetentionPercent\" numeric(5,2) NOT NULL, \"UpdatedAtUtc\" timestamp with time zone NOT NULL);");
+    if (!await db.CompanySettings.AnyAsync())
+    {
+        db.CompanySettings.Add(new CompanySettings());
+        await db.SaveChangesAsync();
+    }
     var username = app.Configuration["IRP_ADMIN_USERNAME"];
     var password = app.Configuration["IRP_ADMIN_PASSWORD"];
     if (!string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password) && !await db.Users.AnyAsync()) {
@@ -67,6 +73,37 @@ app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHashe
 });
 
 var api = app.MapGroup("/api").RequireAuthorization();
+
+api.MapGet("/settings", async (IrpDb db) =>
+    await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1));
+
+api.MapPut("/settings", async (CompanySettingsInput input, IrpDb db) =>
+{
+    if (input.Language is not ("fa" or "en" or "ar"))
+        return Results.BadRequest("Invalid language.");
+    if (input.CalendarType is not ("jalali" or "gregorian" or "hijri"))
+        return Results.BadRequest("Invalid calendar type.");
+    if (input.WeightUnit is not ("ton" or "kg" or "custom"))
+        return Results.BadRequest("Invalid weight unit.");
+    if (input.CurrencyUnit is not ("rial" or "toman"))
+        return Results.BadRequest("Invalid currency unit.");
+    if (string.IsNullOrWhiteSpace(input.CompanyName) || input.CompanyName.Trim().Length > 200)
+        return Results.BadRequest("Company name is required and must be at most 200 characters.");
+    if (input.RetentionPercent < 0 || input.RetentionPercent > 100)
+        return Results.BadRequest("Retention percent must be between 0 and 100.");
+
+    var settings = await db.CompanySettings.SingleAsync(x => x.Id == 1);
+    settings.Language = input.Language;
+    settings.CalendarType = input.CalendarType;
+    settings.CompanyName = input.CompanyName.Trim();
+    settings.WeightUnit = input.WeightUnit;
+    settings.CurrencyUnit = input.CurrencyUnit;
+    settings.RetentionPercent = input.RetentionPercent;
+    settings.UpdatedAtUtc = DateTime.UtcNow;
+    await db.SaveChangesAsync();
+    return Results.Ok(settings);
+}).RequireAuthorization("Admin");
+
 api.MapGet("/contractors", async (IrpDb db) => await db.Contractors.OrderBy(x => x.Name).ToListAsync());
 api.MapPost("/contractors", async (ContractorInput input, IrpDb db) => {
     if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("نام پیمانکار الزامی است.");
@@ -123,7 +160,7 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     var weights = await w.GroupBy(_ => 1).Select(g => new { Weight = g.Sum(x => x.Weight), Services = g.Sum(x => x.Services), Amount = g.Sum(x => x.Amount), Rows = g.Count() }).FirstOrDefaultAsync();
     var hours = await h.GroupBy(_ => 1).Select(g => new { Regular = g.Sum(x => x.RegularHours), Overtime = g.Sum(x => x.OvertimeHours), Amount = g.Sum(x => x.Amount) }).FirstOrDefaultAsync();
     var gross = (weights?.Amount ?? 0m) + (hours?.Amount ?? 0m);
-    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, Retention10Percent = gross * 0.10m, NetAmount = gross * 0.90m, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
+    return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, RetentionPercent = settings.RetentionPercent, RetentionAmount = retention, Retention10Percent = retention, NetAmount = gross - retention, CurrencyUnit = settings.CurrencyUnit, WeightUnit = settings.WeightUnit, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     if (!request.HasFormContentType) return Results.BadRequest("فایل باید به‌صورت multipart/form-data ارسال شود.");
@@ -181,3 +218,5 @@ api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db)
 app.Run();
 
 public partial class Program { }
+
+public sealed record CompanySettingsInput(string Language, string CalendarType, string CompanyName, string WeightUnit, string CurrencyUnit, decimal RetentionPercent);
