@@ -307,8 +307,13 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/weight/{id:long}", async (long id, IrpDb db) => {
-    var entity=await db.WeightOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
-    db.WeightOperations.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
+    try {
+        var deleted = await db.WeightOperations.Where(x => x.Id == id).ExecuteDeleteAsync();
+        return deleted == 1 ? Results.NoContent() : Results.NotFound();
+    }
+    catch (DbUpdateException) {
+        return Results.Conflict("این رکورد به اطلاعات دیگری وابسته است و حذف آن امکان‌پذیر نیست.");
+    }
 });
 api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
     var q=db.HourOperations.AsNoTracking();if(from is not null)q=q.Where(x=>x.OperationDate>=from);if(to is not null)q=q.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))q=q.Where(x=>x.DeviceCode==deviceCode);
