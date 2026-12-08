@@ -328,7 +328,15 @@ api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpD
     entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=input.RegularHours;entity.OvertimeHours=input.OvertimeHours;
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
-api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db) => {var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();db.HourOperations.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();});
+api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db) => {
+    try {
+        var deleted = await db.HourOperations.Where(x => x.Id == id).ExecuteDeleteAsync();
+        return deleted == 1 ? Results.NoContent() : Results.NotFound();
+    }
+    catch (DbUpdateException) {
+        return Results.Conflict("این رکورد ساعات به اطلاعات دیگری وابسته است و حذف آن امکان‌پذیر نیست.");
+    }
+});
 api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
     var q = db.WeightOperations.AsNoTracking();
     if (from is not null) q = q.Where(x => x.OperationDate >= from);
