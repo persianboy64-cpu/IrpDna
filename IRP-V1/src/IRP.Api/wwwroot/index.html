@@ -46,7 +46,7 @@
  <div class="side-foot">نسخه پیش‌نمایش IRP<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
   <section class="page active" id="page-dashboard">
    <div class="welcome"><div><h1>نمای کلی عملکرد</h1><p>خلاصه وضعیت عملیات و شاخص‌های کلیدی پیمانکار</p></div><div class="date-chip" id="todayLabel"></div></div>
@@ -133,7 +133,7 @@
     <div class="kpi" style="box-shadow:none;background:#f8faff"><div class="kpi-top">ساعات کل</div><div class="kpi-value" id="rHours">۰</div></div>
     <div class="kpi" style="box-shadow:none;background:#f8faff"><div class="kpi-top">مبلغ ناخالص</div><div class="kpi-value" id="rGross">۰</div></div>
    </div><div class="kpis" style="margin-top:0">
-    <div class="kpi" style="box-shadow:none;background:#fff9f0"><div class="kpi-top">کسور ۱۰٪</div><div class="kpi-value" id="rRetention">۰</div></div>
+    <div class="kpi" style="box-shadow:none;background:#fff9f0"><div class="kpi-top" id="rRetentionLabel">کسور ۱۰٪</div><div class="kpi-value" id="rRetention">۰</div></div>
     <div class="kpi" style="box-shadow:none;background:#f2fbf8"><div class="kpi-top">خالص</div><div class="kpi-value" id="rNet">۰</div></div>
    </div><div class="notice" id="reportScope"></div></div>
    <div class="grid-main">
@@ -189,6 +189,11 @@ async function boot(){try{await Promise.all([loadSummary(),loadDevices(),loadCon
 async function loadSettings(){
  try{
   companySettings=await api('/api/settings');
+  const companyName=companySettings.companyName||'سامانه عملیات پیمانکار';
+  document.title='IRP | '+companyName;
+  $('companyNameLabel').textContent=' / '+companyName;
+  $('kRetentionLabel').textContent='کسور حسن انجام کار ('+companySettings.retentionPercent+'٪)';
+  $('rRetentionLabel').textContent='کسور ('+companySettings.retentionPercent+'٪)';
   $('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});
   $('weightInputLabel').textContent='وزن ('+weightUnit()+')';
   $('weightKpiLabel').textContent='مجموع وزن ('+weightUnit()+')';
