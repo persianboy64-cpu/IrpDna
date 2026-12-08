@@ -127,6 +127,15 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     db.WeightOperations.AddRange(rows); await db.SaveChangesAsync();
     return Results.Ok(new { imported = rows.Count, totalWeight = rows.Sum(x => x.Weight), totalServices = rows.Sum(x => x.Services) });
 }).DisableAntiforgery();
+api.MapGet("/import/weight-template-xlsx", () => {
+    using var book = new XLWorkbook(); var ws = book.Worksheets.Add("ورود عملیات");
+    var headers = new[] { "تاریخ", "کد دستگاه", "مبنا", "وزن", "خدمات", "گروه کاری" };
+    for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
+    ws.Cell(2, 1).Value = "2026-12-08"; ws.Cell(2, 2).Value = "DEVICE-001"; ws.Cell(2, 3).Value = "کلینکر";
+    ws.Cell(2, 4).Value = 0; ws.Cell(2, 5).Value = 0; ws.Cell(2, 6).Value = "";
+    ws.Columns().AdjustToContents(); using var ms = new MemoryStream(); book.SaveAs(ms);
+    return Results.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "IRP-Import-Template.xlsx");
+});
 api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db) => {
     var q = db.WeightOperations.AsNoTracking();
     if (from is not null) q = q.Where(x => x.OperationDate >= from);
