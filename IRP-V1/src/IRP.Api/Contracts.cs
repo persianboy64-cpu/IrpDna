@@ -1,6 +1,16 @@
 namespace IRP.Api;
 
-public sealed record ContractorInput(string Name);
+public sealed record ContractorInput(
+    string Name,
+    string? Address = null,
+    string? Phone = null,
+    string? NationalId = null,
+    string? BankName = null,
+    string? AccountNumber = null,
+    string? Iban = null,
+    DateOnly? ContractStartDate = null,
+    DateOnly? ContractEndDate = null);
+public sealed record ContractorStatusInput(bool IsActive, DateOnly EffectiveFrom);
 public sealed record DeviceInput(string Code, string? Name, string Type, string WorkRole, int? ContractorId, string? IdentityMode = "name", string? LicensePlate = null);
 public sealed record RateInput(DateOnly EffectiveDate, string DeviceCode, string RateType, decimal Amount);
 public sealed record WeightInput(DateOnly OperationDate, string DeviceCode, string BaseName, string WorkGroup, decimal Weight, int Services, string? SourceReference = null);
