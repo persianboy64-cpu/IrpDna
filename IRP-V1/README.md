@@ -47,3 +47,5 @@ The database is initialized for this MVP with `EnsureCreated`. Before production
 
 ## Build validation
 GitHub Actions workflow: `/.github/workflows/irp-v1.yml` builds both the API and Avalonia desktop client on pull requests.
+
+CI note: dependency advisories from the first run were addressed with patched package versions.
