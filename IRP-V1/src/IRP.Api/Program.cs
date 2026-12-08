@@ -273,9 +273,9 @@ api.MapPut("/rates/{id:int}", async (int id, RateInput input, IrpDb db) => {
 });
 api.MapDelete("/rates/{id:int}", async (int id, IrpDb db) => {
     var entity=await db.Rates.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
-    var later=entity.DeviceCode=="" 
-      ? await db.WeightOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)
-      : await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate);
+    var later=entity.DeviceCode==""
+      ? await db.WeightOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)||await db.HourOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)
+      : await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate);
     if(later)return Results.Conflict("این تعرفه ممکن است در محاسبه کارکردهای ثبت‌شده استفاده شده باشد؛ حذف مجاز نیست.");
     db.Rates.Remove(entity); await db.SaveChangesAsync(); return Results.NoContent();
 });
@@ -316,7 +316,9 @@ api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? dev
 });
 api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpDb db) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
-    if(!await db.Devices.AnyAsync(x=>x.Code==input.DeviceCode))return Results.BadRequest("دستگاه یافت نشد.");
+    var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);
+    if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
+    if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
     if(input.RegularHours<0||input.OvertimeHours<0)return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
     entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=input.RegularHours;entity.OvertimeHours=input.OvertimeHours;
     await db.SaveChangesAsync();return Results.Ok(entity);
