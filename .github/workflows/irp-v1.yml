@@ -1,0 +1,24 @@
+name: IRP V1 validation
+on:
+  push:
+    branches: ["irp-v1-mvp"]
+    paths: ["IRP-V1/**"]
+  pull_request:
+    paths: ["IRP-V1/**"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore API
+        run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
+      - name: Build API
+        run: dotnet build IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --no-restore
+      - name: Restore desktop
+        run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
+      - name: Build desktop
+        run: dotnet build IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --no-restore
