@@ -32,7 +32,7 @@ if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
     };
     databaseConnection = npgsql.ConnectionString;
 }
-builder.Services.AddDbContext<IrpDb>(o => o.UseNpgsql(databaseConnection));
+builder.Services.AddDbContext<IrpDb>(o => o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(2), null)));
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
