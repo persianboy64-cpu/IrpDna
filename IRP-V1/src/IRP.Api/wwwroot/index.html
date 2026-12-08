@@ -274,9 +274,8 @@ async function login(){
  if(!username||!password){$('loginError').textContent='نام کاربری و رمز عبور را وارد کنید.';return}
  btn.disabled=true;btn.textContent='در حال ورود...';$('loginError').textContent='';
  try{
-  const loginRequest={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})};
-  let r;
-  for(let attempt=0;attempt<5;attempt++){r=await fetchWithTimeout('/api/auth/login',loginRequest,15000);if(![502,503,504].includes(r.status)||attempt===4)break;await wait(900)}
+  await ensureServerReady();
+  const r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},30000);
   if(!r.ok){
    if(r.status===401)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
    const detail=await r.text();throw new Error(detail||'ورود به سامانه انجام نشد.');
