@@ -231,8 +231,10 @@ api.MapPost("/rates", async (RateInput input, IrpDb db) => {
 });
 api.MapGet("/rates", async (IrpDb db) => await db.Rates.OrderByDescending(x => x.EffectiveDate).ToListAsync());
 api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
-    var device = await db.Devices.SingleOrDefaultAsync(x => x.Code == input.DeviceCode && x.IsActive);
+    var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode && x.IsActive);
     if (device is null) return Results.BadRequest("دستگاه فعال با این کد یافت نشد.");
+    if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
+        return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
     if (input.Weight < 0 || input.Services < 0 || string.IsNullOrWhiteSpace(input.BaseName)) return Results.BadRequest("وزن، خدمات یا مبنا معتبر نیست.");
     var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
@@ -249,7 +251,10 @@ api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? de
     return await q.OrderByDescending(x => x.OperationDate).ThenByDescending(x => x.Id).Take(500).ToListAsync();
 });
 api.MapPost("/operations/hours", async (HoursInput input, IrpDb db) => {
-    if (!await db.Devices.AnyAsync(x => x.Code == input.DeviceCode && x.IsActive)) return Results.BadRequest("دستگاه فعال یافت نشد.");
+    var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode && x.IsActive);
+    if (device is null) return Results.BadRequest("دستگاه فعال یافت نشد.");
+    if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
+        return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
     if (input.RegularHours < 0 || input.OvertimeHours < 0) return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
     var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = input.RegularHours, OvertimeHours = input.OvertimeHours };
     db.HourOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/hours/{entity.Id}", entity);
@@ -290,7 +295,10 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
             var dateText = sheet.Cell(r, header["تاریخ"]).GetString().Trim();
             if (!DateOnly.TryParse(dateText, out var date)) throw new FormatException("تاریخ باید میلادی ISO (yyyy-MM-dd) باشد.");
             var code = sheet.Cell(r, header["کد دستگاه"]).GetString().Trim();
-            if (!await db.Devices.AnyAsync(x => x.Code == code && x.IsActive)) throw new FormatException($"دستگاه {code} تعریف نشده است.");
+            var importDevice = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == code && x.IsActive);
+            if (importDevice is null) throw new FormatException($"دستگاه {code} تعریف نشده است.");
+            if (importDevice.Contractor is not null && !await ContractorAllowsOperationAsync(db, importDevice.Contractor, date))
+                throw new FormatException($"پیمانکار دستگاه {code} در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
             var weight = sheet.Cell(r, header["وزن"]).GetValue<decimal>();
             var services = sheet.Cell(r, header["خدمات"]).GetValue<int>();
             var baseName = sheet.Cell(r, header["مبنا"]).GetString().Trim();
@@ -327,6 +335,30 @@ api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db)
     ws.Columns().AdjustToContents(); using var ms = new MemoryStream(); book.SaveAs(ms);
     return Results.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "IRP-Weight-Operations.xlsx");
 });
+static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+static string? NormalizeIban(string? value) {
+    var normalized = string.IsNullOrWhiteSpace(value) ? null : new string(value.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+    if (normalized is not null && !System.Text.RegularExpressions.Regex.IsMatch(normalized, @"^IR[0-9]{24}$"))
+        throw new ArgumentException("شماره شبا باید با IR شروع شود و ۲۴ رقم داشته باشد.");
+    return normalized;
+}
+static string? ValidateContractor(ContractorInput input) {
+    if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 200) return "نام پیمانکار الزامی است و حداکثر ۲۰۰ نویسه می‌تواند باشد.";
+    if (input.Address?.Length > 500 || input.Phone?.Length > 40 || input.NationalId?.Length > 20 || input.BankName?.Length > 100 || input.AccountNumber?.Length > 50) return "طول یکی از فیلدهای اطلاعات پیمانکار بیش از حد مجاز است.";
+    if (!string.IsNullOrWhiteSpace(input.NationalId) && !System.Text.RegularExpressions.Regex.IsMatch(input.NationalId.Trim(), @"^[0-9۰-۹٠-٩]{10}$")) return "کد ملی باید ۱۰ رقم باشد.";
+    if (input.ContractStartDate is DateOnly start && input.ContractEndDate is DateOnly end && end < start) return "تاریخ پایان قرارداد نمی‌تواند قبل از تاریخ شروع باشد.";
+    try { _ = NormalizeIban(input.Iban); } catch (ArgumentException ex) { return ex.Message; }
+    return null;
+}
+static async Task<bool> ContractorAllowsOperationAsync(IrpDb db, Contractor contractor, DateOnly operationDate) {
+    if (contractor.ContractStartDate is DateOnly start && operationDate < start) return false;
+    if (contractor.ContractEndDate is DateOnly end && operationDate > end) return false;
+    var hasHistory = await db.ContractorStatusHistories.AnyAsync(x => x.ContractorId == contractor.Id);
+    if (!hasHistory) return contractor.IsActive;
+    var status = await db.ContractorStatusHistories.Where(x => x.ContractorId == contractor.Id && x.EffectiveFrom <= operationDate)
+        .OrderByDescending(x => x.EffectiveFrom).ThenByDescending(x => x.Id).FirstOrDefaultAsync();
+    return status?.IsActive ?? false;
+}
 app.Run();
 
 public partial class Program { }
