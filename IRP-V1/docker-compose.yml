@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: irp
+      POSTGRES_USER: irp
+      POSTGRES_PASSWORD: ${IRP_DB_PASSWORD:?Set IRP_DB_PASSWORD}
+    volumes:
+      - irp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U irp -d irp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Irp: Host=db;Port=5432;Database=irp;Username=irp;Password=${IRP_DB_PASSWORD:?Set IRP_DB_PASSWORD}
+      Jwt__Issuer: IRP
+      Jwt__Audience: IRP.Clients
+      Jwt__SigningKey: ${IRP_JWT_SIGNING_KEY:?Set IRP_JWT_SIGNING_KEY}
+      IRP_ADMIN_USERNAME: ${IRP_ADMIN_USERNAME:?Set IRP_ADMIN_USERNAME}
+      IRP_ADMIN_PASSWORD: ${IRP_ADMIN_PASSWORD:?Set IRP_ADMIN_PASSWORD}
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8080:8080"]
+    networks: [backend]
+volumes:
+  irp_pgdata:
+networks:
+  backend:

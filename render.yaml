@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: irp-v1-preview
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: IRP-V1
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:10000
+      - key: ConnectionStrings__Irp
+        fromDatabase:
+          name: irp-v1-preview-db
+          property: connectionString
+      - key: Jwt__Issuer
+        value: IRP
+      - key: Jwt__Audience
+        value: IRP.Clients
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: IRP_ADMIN_USERNAME
+        value: admin
+      - key: IRP_ADMIN_PASSWORD
+        generateValue: true
