@@ -222,6 +222,29 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
     catch (DbUpdateException) { return Results.Conflict("کد دستگاه یا شماره پلاک تکراری است؛ اطلاعات را بررسی کنید."); }
     return Results.Created($"/api/devices/{entity.Id}", entity);
 });
+api.MapPut("/devices/{id:int}", async (int id, DeviceInput input, IrpDb db) => {
+    var entity = await db.Devices.SingleOrDefaultAsync(x => x.Id == id);
+    if (entity is null) return Results.NotFound();
+    var code = input.Code?.Trim(); var mode = (input.IdentityMode ?? "name").Trim().ToLowerInvariant(); var plate = input.LicensePlate?.Trim();
+    if (string.IsNullOrWhiteSpace(code) || mode is not ("name" or "plate") || (mode == "name" && string.IsNullOrWhiteSpace(input.Name)) || (mode == "plate" && string.IsNullOrWhiteSpace(plate))) return Results.BadRequest("اطلاعات شناسایی دستگاه کامل نیست.");
+    if (input.ContractorId is int cid && !await db.Contractors.AnyAsync(x => x.Id == cid)) return Results.BadRequest("پیمانکار معتبر نیست.");
+    var normalized = mode == "plate" ? DevicePlateNormalizer.Normalize(plate!) : null;
+    if (await db.Devices.AnyAsync(x => x.Id != id && x.Code == code)) return Results.Conflict("کد دستگاه تکراری است.");
+    if (normalized is not null && await db.Devices.AnyAsync(x => x.Id != id && x.LicensePlateNormalized == normalized)) return Results.Conflict("شماره پلاک تکراری است.");
+    entity.Code=code; entity.Name=string.IsNullOrWhiteSpace(input.Name)?plate!:input.Name.Trim(); entity.Type=input.Type.Trim(); entity.WorkRole=input.WorkRole.Trim(); entity.ContractorId=input.ContractorId; entity.IdentityMode=mode; entity.LicensePlate=mode=="plate"?plate:null; entity.LicensePlateNormalized=normalized;
+    try { await db.SaveChangesAsync(); } catch(DbUpdateException) { return Results.Conflict("کد یا پلاک تکراری است."); }
+    return Results.Ok(entity);
+});
+api.MapPut("/devices/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => {
+    var entity=await db.Devices.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    entity.IsActive=input.IsActive; await db.SaveChangesAsync(); return Results.Ok(new {entity.Id,entity.IsActive});
+});
+api.MapDelete("/devices/{id:int}", async (int id, IrpDb db) => {
+    var entity=await db.Devices.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    var used=await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.Rates.AnyAsync(x=>x.DeviceCode==entity.Code);
+    if(used)return Results.Conflict("این دستگاه سابقه کارکرد یا تعرفه مرتبط دارد؛ حذف مجاز نیست و باید غیرفعال شود.");
+    db.Devices.Remove(entity); await db.SaveChangesAsync(); return Results.NoContent();
+});
 api.MapPost("/rates", async (RateInput input, IrpDb db) => {
     if (input.Amount < 0 || string.IsNullOrWhiteSpace(input.RateType)) return Results.BadRequest("نوع تعرفه و مبلغ معتبر الزامی است.");
     var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
@@ -230,6 +253,22 @@ api.MapPost("/rates", async (RateInput input, IrpDb db) => {
     db.Rates.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/rates/{entity.Id}", entity);
 });
 api.MapGet("/rates", async (IrpDb db) => await db.Rates.OrderByDescending(x => x.EffectiveDate).ToListAsync());
+api.MapPut("/rates/{id:int}", async (int id, RateInput input, IrpDb db) => {
+    var entity=await db.Rates.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    if(input.Amount<0||string.IsNullOrWhiteSpace(input.RateType))return Results.BadRequest("نوع تعرفه و مبلغ معتبر الزامی است.");
+    var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
+    entity.EffectiveDate=input.EffectiveDate; entity.DeviceCode=input.DeviceCode.Trim(); entity.RateType=input.RateType.Trim(); entity.Amount=settings.CurrencyUnit=="toman"?input.Amount*10m:input.Amount;
+    await db.SaveChangesAsync(); return Results.Ok(entity);
+});
+api.MapDelete("/rates/{id:int}", async (int id, IrpDb db) => {
+    var entity=await db.Rates.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    var later=entity.DeviceCode=="" 
+      ? await db.WeightOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)
+      : await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate);
+    if(later)return Results.Conflict("این تعرفه ممکن است در محاسبه کارکردهای ثبت‌شده استفاده شده باشد؛ حذف مجاز نیست.");
+    db.Rates.Remove(entity); await db.SaveChangesAsync(); return Results.NoContent();
+});
+
 api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode && x.IsActive);
     if (device is null) return Results.BadRequest("دستگاه فعال با این کد یافت نشد.");
@@ -243,6 +282,35 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
+
+api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, IrpDb db) => {
+    var entity=await db.WeightOperations.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);
+    if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
+    if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
+    if(input.Weight<0||input.Services<0||string.IsNullOrWhiteSpace(input.BaseName))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
+    var rate=await db.Rates.Where(x=>x.EffectiveDate<=input.OperationDate&&x.RateType=="وزنی"&&(x.DeviceCode==input.DeviceCode||x.DeviceCode=="")).OrderByDescending(x=>x.EffectiveDate).ThenByDescending(x=>x.DeviceCode!="").FirstOrDefaultAsync();
+    var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
+    var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
+    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.BaseName=input.BaseName.Trim();entity.WorkGroup=input.WorkGroup?.Trim()??"";entity.Weight=weight;entity.Services=input.Services;entity.UnitRate=rate?.Amount??0m;entity.Amount=weight*entity.UnitRate;entity.SourceReference=input.SourceReference;
+    await db.SaveChangesAsync();return Results.Ok(entity);
+});
+api.MapDelete("/operations/weight/{id:long}", async (long id, IrpDb db) => {
+    var entity=await db.WeightOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
+    db.WeightOperations.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
+});
+api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
+    var q=db.HourOperations.AsNoTracking();if(from is not null)q=q.Where(x=>x.OperationDate>=from);if(to is not null)q=q.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))q=q.Where(x=>x.DeviceCode==deviceCode);
+    return await q.OrderByDescending(x=>x.OperationDate).ThenByDescending(x=>x.Id).Take(500).ToListAsync();
+});
+api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpDb db) => {
+    var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
+    if(!await db.Devices.AnyAsync(x=>x.Code==input.DeviceCode))return Results.BadRequest("دستگاه یافت نشد.");
+    if(input.RegularHours<0||input.OvertimeHours<0)return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
+    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=input.RegularHours;entity.OvertimeHours=input.OvertimeHours;
+    await db.SaveChangesAsync();return Results.Ok(entity);
+});
+api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db) => {var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();db.HourOperations.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();});
 api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
     var q = db.WeightOperations.AsNoTracking();
     if (from is not null) q = q.Where(x => x.OperationDate >= from);
