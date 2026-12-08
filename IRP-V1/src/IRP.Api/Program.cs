@@ -20,15 +20,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization(o => o.AddPolicy("Admin", p => p.RequireRole("Admin")));
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 var app = builder.Build();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.UseSwagger();
-app.UseSwaggerUI();
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
@@ -110,7 +107,8 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     var missing = required.Where(x => !header.ContainsKey(x)).ToArray();
     if (missing.Length > 0) return Results.BadRequest(new { message = "ستون‌های الزامی وجود ندارند.", missing });
     var errors = new List<string>(); var rows = new List<WeightOperation>();
-    for (var r = 2; r <= sheet.LastRowUsed()?.RowNumber(); r++) {
+    var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 1;
+    for (var r = 2; r <= lastRow; r++) {
         try {
             var dateText = sheet.Cell(r, header["تاریخ"]).GetString().Trim();
             if (!DateOnly.TryParse(dateText, out var date)) throw new FormatException("تاریخ باید میلادی ISO (yyyy-MM-dd) باشد.");
