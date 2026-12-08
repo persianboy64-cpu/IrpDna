@@ -60,6 +60,12 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("""
+        ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "IdentityMode" character varying(12) NOT NULL DEFAULT 'name';
+        ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "LicensePlate" character varying(40) NULL;
+        ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "LicensePlateNormalized" character varying(40) NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS "IX_Devices_LicensePlateNormalized" ON "Devices" ("LicensePlateNormalized") WHERE "LicensePlateNormalized" IS NOT NULL;
+        """);
     await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"CompanySettings\" (\"Id\" integer PRIMARY KEY, \"Language\" character varying(8) NOT NULL, \"CalendarType\" character varying(16) NOT NULL, \"CompanyName\" character varying(200) NOT NULL, \"WeightUnit\" character varying(16) NOT NULL, \"CurrencyUnit\" character varying(16) NOT NULL, \"RetentionPercent\" numeric(5,2) NOT NULL, \"UpdatedAtUtc\" timestamp with time zone NOT NULL);");
     if (!await db.CompanySettings.AnyAsync())
     {
@@ -130,10 +136,32 @@ api.MapPost("/contractors", async (ContractorInput input, IrpDb db) => {
 });
 api.MapGet("/devices", async (IrpDb db) => await db.Devices.Include(x => x.Contractor).OrderBy(x => x.Code).ToListAsync());
 api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
-    if (string.IsNullOrWhiteSpace(input.Code) || string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("کد و نام دستگاه الزامی است.");
+    var code = input.Code?.Trim();
+    var mode = (input.IdentityMode ?? "name").Trim().ToLowerInvariant();
+    var plate = input.LicensePlate?.Trim();
+    if (string.IsNullOrWhiteSpace(code)) return Results.BadRequest("کد دستگاه الزامی است.");
+    if (mode is not ("name" or "plate")) return Results.BadRequest("روش شناسایی دستگاه معتبر نیست.");
+    if (mode == "name" && string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("نام یا مدل دستگاه الزامی است.");
+    if (mode == "plate" && string.IsNullOrWhiteSpace(plate)) return Results.BadRequest("برای روش شناسایی با پلاک، شماره پلاک الزامی است.");
     if (input.ContractorId is int cid && !await db.Contractors.AnyAsync(x => x.Id == cid)) return Results.BadRequest("پیمانکار معتبر نیست.");
-    var entity = new Device { Code = input.Code.Trim(), Name = input.Name.Trim(), Type = input.Type.Trim(), WorkRole = input.WorkRole.Trim(), ContractorId = input.ContractorId };
-    db.Devices.Add(entity); try { await db.SaveChangesAsync(); } catch (DbUpdateException) { return Results.Conflict("کد دستگاه تکراری است."); }
+    var normalizedPlate = mode == "plate" ? DevicePlateNormalizer.Normalize(plate!) : null;
+    if (mode == "plate" && string.IsNullOrWhiteSpace(normalizedPlate)) return Results.BadRequest("شماره پلاک معتبر نیست.");
+    if (await db.Devices.AnyAsync(x => x.Code == code)) return Results.Conflict("این کد دستگاه قبلاً ثبت شده است.");
+    if (normalizedPlate is not null && await db.Devices.AnyAsync(x => x.LicensePlateNormalized == normalizedPlate))
+        return Results.Conflict("این شماره پلاک قبلاً برای دستگاه دیگری ثبت شده است.");
+    var entity = new Device {
+        Code = code,
+        Name = string.IsNullOrWhiteSpace(input.Name) ? plate! : input.Name.Trim(),
+        Type = input.Type?.Trim() ?? "",
+        WorkRole = input.WorkRole?.Trim() ?? "",
+        ContractorId = input.ContractorId,
+        IdentityMode = mode,
+        LicensePlate = mode == "plate" ? plate : null,
+        LicensePlateNormalized = normalizedPlate
+    };
+    db.Devices.Add(entity);
+    try { await db.SaveChangesAsync(); }
+    catch (DbUpdateException) { return Results.Conflict("کد دستگاه یا شماره پلاک تکراری است؛ اطلاعات را بررسی کنید."); }
     return Results.Created($"/api/devices/{entity.Id}", entity);
 });
 api.MapPost("/rates", async (RateInput input, IrpDb db) => {
