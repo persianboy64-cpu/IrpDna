@@ -121,7 +121,9 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
 });
 api.MapPost("/rates", async (RateInput input, IrpDb db) => {
     if (input.Amount < 0 || string.IsNullOrWhiteSpace(input.RateType)) return Results.BadRequest("نوع تعرفه و مبلغ معتبر الزامی است.");
-    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);\n    var storedAmount = companySettings.CurrencyUnit == "toman" ? input.Amount * 10m : input.Amount;\n    var entity = new Rate { EffectiveDate = input.EffectiveDate, DeviceCode = input.DeviceCode.Trim(), RateType = input.RateType.Trim(), Amount = storedAmount };
+    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var storedAmount = companySettings.CurrencyUnit == "toman" ? input.Amount * 10m : input.Amount;
+    var entity = new Rate { EffectiveDate = input.EffectiveDate, DeviceCode = input.DeviceCode.Trim(), RateType = input.RateType.Trim(), Amount = storedAmount };
     db.Rates.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/rates/{entity.Id}", entity);
 });
 api.MapGet("/rates", async (IrpDb db) => await db.Rates.OrderByDescending(x => x.EffectiveDate).ToListAsync());
@@ -131,7 +133,9 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     if (input.Weight < 0 || input.Services < 0 || string.IsNullOrWhiteSpace(input.BaseName)) return Results.BadRequest("وزن، خدمات یا مبنا معتبر نیست.");
     var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
-    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);\n    var storedWeight = companySettings.WeightUnit == "kg" ? input.Weight / 1000m : input.Weight;\n    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
+    var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var storedWeight = companySettings.WeightUnit == "kg" ? input.Weight / 1000m : input.Weight;
+    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
 api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
@@ -175,7 +179,8 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
     var required = new[] { "تاریخ", "کد دستگاه", "مبنا", "وزن", "خدمات", "گروه کاری" };
     var missing = required.Where(x => !header.ContainsKey(x)).ToArray();
     if (missing.Length > 0) return Results.BadRequest(new { message = "ستون‌های الزامی وجود ندارند.", missing });
-    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);\n    var errors = new List<string>(); var rows = new List<WeightOperation>();
+    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
+    var errors = new List<string>(); var rows = new List<WeightOperation>();
     var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 1;
     for (var r = 2; r <= lastRow; r++) {
         try {
@@ -189,7 +194,8 @@ api.MapPost("/import/weight-xlsx", async (HttpRequest request, IrpDb db) => {
             var group = sheet.Cell(r, header["گروه کاری"]).GetString().Trim();
             if (weight < 0 || services < 0 || baseName.Length == 0) throw new FormatException("وزن، خدمات یا مبنا نامعتبر است.");
             var rate = await db.Rates.Where(x => x.EffectiveDate <= date && x.RateType == "وزنی" && (x.DeviceCode == code || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
-            var storedWeight = settings.WeightUnit == "kg" ? weight / 1000m : weight;\n            rows.Add(new WeightOperation { OperationDate = date, DeviceCode = code, BaseName = baseName, WorkGroup = group, Weight = storedWeight, Services = services, UnitRate = rate?.Amount ?? 0m, Amount = storedWeight * (rate?.Amount ?? 0m) });
+            var storedWeight = settings.WeightUnit == "kg" ? weight / 1000m : weight;
+            rows.Add(new WeightOperation { OperationDate = date, DeviceCode = code, BaseName = baseName, WorkGroup = group, Weight = storedWeight, Services = services, UnitRate = rate?.Amount ?? 0m, Amount = storedWeight * (rate?.Amount ?? 0m) });
         } catch (Exception ex) { errors.Add($"ردیف {r}: {ex.Message}"); }
     }
     if (errors.Count > 0) return Results.BadRequest(new { imported = 0, errors });
