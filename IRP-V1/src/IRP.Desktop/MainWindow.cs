@@ -25,7 +25,7 @@ public sealed class MainWindow : Window
     {
         Title = "IRP Desktop";
         Width = 760; Height = 680;
-        FlowDirection = FlowDirection.RightToLeft;
+        FlowDirection = Avalonia.Media.FlowDirection.RightToLeft;
         var panel = new StackPanel { Margin = new Thickness(22), Spacing = 10 };
         panel.Children.Add(new TextBlock { Text = "سامانه عملیاتی IRP", FontSize = 25, FontWeight = Avalonia.Media.FontWeight.Bold });
         panel.Children.Add(new TextBlock { Text = "اتصال به سرور مرکزی؛ اطلاعات در PostgreSQL ذخیره و در موتور سرور محاسبه می‌شوند." });
