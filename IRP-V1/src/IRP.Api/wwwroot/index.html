@@ -275,7 +275,7 @@ async function login(){
  btn.disabled=true;btn.textContent='در حال ورود...';$('loginError').textContent='';
  try{
   await ensureServerReady();
-  const r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},30000);
+  const r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},15000);
   if(!r.ok){
    if(r.status===401)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
    const detail=await r.text();throw new Error(detail||'ورود به سامانه انجام نشد.');
