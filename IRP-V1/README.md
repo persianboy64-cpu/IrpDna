@@ -43,3 +43,7 @@ dotnet restore src/IRP.Api/IRP.Api.csproj
 dotnet build src/IRP.Api/IRP.Api.csproj -c Release
 ```
 The database is initialized for this MVP with `EnsureCreated`. Before production, replace this with versioned EF Core migrations and a controlled migration job.
+
+
+## Build validation
+GitHub Actions workflow: `/.github/workflows/irp-v1.yml` builds both the API and Avalonia desktop client on pull requests.
