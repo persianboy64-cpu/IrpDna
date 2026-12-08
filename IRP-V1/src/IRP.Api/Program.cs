@@ -192,6 +192,12 @@ api.MapGet("/contractors/{id:int}/status-history", async (int id, IrpDb db) => {
     if (!await db.Contractors.AnyAsync(x => x.Id == id)) return Results.NotFound();
     return Results.Ok(await db.ContractorStatusHistories.AsNoTracking().Where(x => x.ContractorId == id).OrderByDescending(x => x.EffectiveFrom).ThenByDescending(x => x.Id).ToListAsync());
 });
+api.MapDelete("/contractors/{id:int}", async (int id, IrpDb db) => {
+    var entity=await db.Contractors.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
+    if(await db.Devices.AnyAsync(x=>x.ContractorId==id))return Results.Conflict("این پیمانکار هنوز به دستگاهی متصل است؛ ابتدا ارتباط دستگاه را بردارید.");
+    if(await db.ContractorStatusHistories.AnyAsync(x=>x.ContractorId==id))db.ContractorStatusHistories.RemoveRange(db.ContractorStatusHistories.Where(x=>x.ContractorId==id));
+    db.Contractors.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
+});
 api.MapGet("/devices", async (IrpDb db) => await db.Devices.Include(x => x.Contractor).OrderBy(x => x.Code).ToListAsync());
 api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
     var code = input.Code?.Trim();
