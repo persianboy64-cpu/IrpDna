@@ -18,6 +18,10 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<CompanySettings>().Property(x => x.CompanyName).HasMaxLength(200);
         b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
         b.Entity<Device>().HasIndex(x => x.Code).IsUnique();
+        b.Entity<Device>().Property(x => x.IdentityMode).HasMaxLength(12).HasDefaultValue("name");
+        b.Entity<Device>().Property(x => x.LicensePlate).HasMaxLength(40);
+        b.Entity<Device>().Property(x => x.LicensePlateNormalized).HasMaxLength(40);
+        b.Entity<Device>().HasIndex(x => x.LicensePlateNormalized).IsUnique().HasFilter("\"LicensePlateNormalized\" IS NOT NULL");
         b.Entity<Rate>().HasIndex(x => new { x.EffectiveDate, x.DeviceCode, x.RateType });
         b.Entity<WeightOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode, x.BaseName });
         b.Entity<HourOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode });
@@ -32,7 +36,7 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
 }
 
 public sealed class Contractor { public int Id { get; set; } public string Name { get; set; } = ""; public bool IsActive { get; set; } = true; }
-public sealed class Device { public int Id { get; set; } public string Code { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = ""; public string WorkRole { get; set; } = ""; public int? ContractorId { get; set; } public Contractor? Contractor { get; set; } public bool IsActive { get; set; } = true; }
+public sealed class Device { public int Id { get; set; } public string Code { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = ""; public string WorkRole { get; set; } = ""; public int? ContractorId { get; set; } public Contractor? Contractor { get; set; } public string IdentityMode { get; set; } = "name"; public string? LicensePlate { get; set; } public string? LicensePlateNormalized { get; set; } public bool IsActive { get; set; } = true; }
 public sealed class Rate { public int Id { get; set; } public DateOnly EffectiveDate { get; set; } public string DeviceCode { get; set; } = ""; public string RateType { get; set; } = "وزنی"; public decimal Amount { get; set; } }
 public sealed class WeightOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public string BaseName { get; set; } = ""; public string WorkGroup { get; set; } = ""; public decimal Weight { get; set; } public int Services { get; set; } public decimal UnitRate { get; set; } public decimal Amount { get; set; } public string? SourceReference { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class HourOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal RegularHours { get; set; } public decimal OvertimeHours { get; set; } public decimal Amount { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
@@ -48,4 +52,23 @@ public sealed class CompanySettings
     public string CurrencyUnit { get; set; } = "rial";
     public decimal RetentionPercent { get; set; } = 10m;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public static class DevicePlateNormalizer
+{
+    public static string Normalize(string value)
+    {
+        var builder = new System.Text.StringBuilder(value.Length);
+        foreach (var ch in value.Trim())
+        {
+            var digit = ch switch
+            {
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + ch - '\u06F0'),
+                >= '\u0660' and <= '\u0669' => (char)('0' + ch - '\u0660'),
+                _ => ch
+            };
+            if (char.IsLetterOrDigit(digit)) builder.Append(char.ToUpperInvariant(digit));
+        }
+        return builder.ToString();
+    }
 }
