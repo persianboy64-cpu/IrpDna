@@ -12,7 +12,24 @@ var builder = WebApplication.CreateBuilder(args);
 var signingKey = builder.Configuration["Jwt:SigningKey"] ?? throw new InvalidOperationException("Jwt:SigningKey is required.");
 if (signingKey.Length < 32 || signingKey.StartsWith("CHANGE_", StringComparison.Ordinal))
     throw new InvalidOperationException("Set Jwt:SigningKey to a random secret of at least 32 characters.");
-builder.Services.AddDbContext<IrpDb>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("Irp")));
+var databaseConnection = builder.Configuration.GetConnectionString("Irp")
+    ?? throw new InvalidOperationException("ConnectionStrings:Irp is required.");
+if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
+    && (databaseUri.Scheme == "postgres" || databaseUri.Scheme == "postgresql"))
+{
+    var userInfo = databaseUri.UserInfo.Split(':', 2);
+    var npgsql = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = databaseUri.Host,
+        Port = databaseUri.IsDefaultPort ? 5432 : databaseUri.Port,
+        Database = Uri.UnescapeDataString(databaseUri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
+        SslMode = Npgsql.SslMode.Require
+    };
+    databaseConnection = npgsql.ConnectionString;
+}
+builder.Services.AddDbContext<IrpDb>(o => o.UseNpgsql(databaseConnection));
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
