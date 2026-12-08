@@ -216,7 +216,7 @@ function renderDatePicker(){
  const count=Math.round((info.last-info.first)/86400000)+1;
  const hidden=document.querySelector('[data-date-value="'+activeDateInput.dataset.dateKey+'"]');
  const selected=hidden?.value||'';
- const today=toIsoDate(new Date());
+ const today=localTodayIso();
  let cells='';
  for(let i=0;i<42;i++){
   const day=i-offset+1;
@@ -237,11 +237,13 @@ function renderDatePicker(){
  datePopup.classList.remove('hidden');
 }
 function selectDate(iso){const hidden=document.querySelector('[data-date-value="'+activeDateInput.dataset.dateKey+'"]');if(hidden){hidden.value=iso;hidden.dispatchEvent(new Event('change',{bubbles:true}))}activeDateInput.value=iso?dateFmt(iso,{dateStyle:'medium'}):'';datePopup.classList.add('hidden');activeDateInput=null}
-function openDatePicker(input){activeDateInput=input;const hidden=document.querySelector('[data-date-value="'+input.dataset.dateKey+'"]');activeDateMonth=hidden?.value?fromIsoDate(hidden.value):fromIsoDate(toIsoDate(new Date()));renderDatePicker()}
+const localTodayIso=()=>{const d=new Date();return toIsoDate(new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())))};
+function openDatePicker(input){activeDateInput=input;const hidden=document.querySelector('[data-date-value="'+input.dataset.dateKey+'"]');activeDateMonth=hidden?.value?fromIsoDate(hidden.value):fromIsoDate(localTodayIso());renderDatePicker()}
 document.querySelectorAll('.date-display').forEach(input=>input.addEventListener('click',()=>openDatePicker(input)));
 document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e.target.closest('.date-display'))datePopup.classList.add('hidden')});
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
 document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
+document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();const display=document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]');display?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
 async function fetchWithTimeout(url,opts={},timeoutMs=30000){
  const controller=new AbortController();
@@ -268,71 +270,3 @@ function ensureServerReady(){
   })().catch(e=>{serverReadyPromise=null;throw e});
  }
  return serverReadyPromise;
-}
-// Wake the preview service as soon as the page opens, instead of making the login request pay the cold-start delay.
-void ensureServerReady().catch(()=>{});
-const api=async(path,opts={})=>{
- const method=(opts.method||'GET').toUpperCase();
- const headers={...(opts.headers||{}),Authorization:'Bearer '+token};
- const attempts=method==='GET'?2:1;
- let lastError;
- for(let attempt=0;attempt<attempts;attempt++){
-  let r;
-  try{r=await fetchWithTimeout(path,{...opts,headers},method==='GET'?30000:45000)}
-  catch(e){lastError=e;if(method!=='GET'||attempt===attempts-1)throw e;await wait(700);continue}
-  if(method==='GET'&&attempt===0&&[502,503,504].includes(r.status)){await wait(700);continue}
-  if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
-  if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=j.message||j.title||msg}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
-  if(r.status===204)return null;
-  return r.headers.get('content-type')?.includes('json')?r.json():r.blob();
- }
- throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
-};
-const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
-function showShell(user){currentUser=user||'کاربر';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
-async function login(){
- const btn=$('loginBtn');
- if(btn.disabled)return;
- const username=$('username').value.trim(),password=$('password').value;
- if(!username||!password){$('loginError').textContent='نام کاربری و رمز عبور را وارد کنید.';return}
- btn.disabled=true;btn.textContent='در حال ورود...';$('loginError').textContent='';
- try{
-  const loginRequest={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})};
-  let r;
-  for(let attempt=0;attempt<5;attempt++){
-   r=await fetchWithTimeout('/api/auth/login',loginRequest,45000);
-   if(![502,503,504].includes(r.status)||attempt===4)break;
-   await wait(900);
-  }
-  if(!r.ok){
-   if(r.status===401)throw new Error('نام کاربری یا رمز عبور صحیح نیست.');
-   const detail=await r.text();throw new Error(detail||'ورود به سامانه انجام نشد.');
-  }
-  const x=await r.json();
-  if(!x?.accessToken||!x?.username)throw new Error('پاسخ ورود از سرور معتبر نیست.');
-  token=x.accessToken;
-  localStorage.setItem('irp_token',token);
-  localStorage.setItem('irp_user',x.username);
-  showShell(x.username);
-  // Authentication is complete here. Dashboard loading must never keep the login button spinning.
-  void boot();
- }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
- finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
-}
-function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
-function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records')loadRecords();if(page==='devices')loadDevices();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports')loadSummary();if(page==='settings')loadSettings()}
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
-async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates()]);}catch(e){toast(e.message)}}
-
-async function loadSettings(){
- try{
-  companySettings=await api('/api/settings');
-  const companyName=companySettings.companyName||'سامانه عملیات پیمانکار';
-  document.title='IRP | '+companyName;
-  $('companyNameLabel').textContent=' / '+companyName;
-  $('kRetentionLabel').textContent='کسور حسن انجام کار ('+companySettings.retentionPercent+'٪)';
-  $('rRetentionLabel').textContent='کسور ('+companySettings.retentionPercent+'٪)';
-  $('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});
-  $('weightInputLabel').textContent='وزن ('+weightUnit()+')';
