@@ -206,7 +206,7 @@ document.querySelectorAll('.date-display').forEach(input=>input.addEventListener
 document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e.target.closest('.date-display'))datePopup.classList.add('hidden')});
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
 document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
-document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
+document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();e.stopImmediatePropagation();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
 async function fetchWithTimeout(url,opts={},timeoutMs=30000){
  const controller=new AbortController();
