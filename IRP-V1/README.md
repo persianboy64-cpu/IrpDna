@@ -19,9 +19,9 @@ This is the first working server-side slice of IRP. It is not a mock UI: it pers
 2. Replace all three secrets/passwords. Use a unique random JWT signing key of at least 32 characters.
 3. Run `docker compose up --build -d`.
 4. Open `http://localhost:8080`, sign in with the administrator credentials from `.env`.
-5. Health check: `http://localhost:8080/health`; API docs: `http://localhost:8080/swagger`.
+5. Health check: `http://localhost:8080/health`.
 
-For production, put the service behind a TLS reverse proxy or VPN/ZTNA gateway. Do not expose PostgreSQL to the Internet. Configure HTTPS, firewall rules, backups, monitoring and a managed identity policy before enabling remote users. The built-in JWT user table is the MVP identity provider; production deployment should connect to the organization's OIDC provider and enforce MFA.
+For production, put the service behind a TLS reverse proxy or VPN/ZTNA gateway. Do not expose PostgreSQL to the Internet. Configure HTTPS, firewall rules, backups, monitoring and a managed identity policy before enabling remote users. The built-in JWT user table is the MVP identity provider; production deployment should connect to the organization's OIDC provider and enforce MFA. The desktop client is built with Avalonia and can be launched with `dotnet run --project src/IRP.Desktop/IRP.Desktop.csproj`; set `IRP_API_URL` if the API is not at `http://localhost:8080`.
 
 ## Excel import contract
 The first worksheet must contain these exact headers: `تاریخ`, `کد دستگاه`, `مبنا`, `وزن`, `خدمات`, `گروه کاری`. Dates are ISO Gregorian `yyyy-MM-dd` in this initial importer. The importer validates every row and commits none if any row is invalid. All referenced devices must already exist.
