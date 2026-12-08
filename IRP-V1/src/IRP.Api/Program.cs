@@ -97,11 +97,24 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = input.Weight, Services = input.Services, UnitRate = unitRate, Amount = input.Weight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
+api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
+    var q = db.WeightOperations.AsNoTracking();
+    if (from is not null) q = q.Where(x => x.OperationDate >= from);
+    if (to is not null) q = q.Where(x => x.OperationDate <= to);
+    if (!string.IsNullOrWhiteSpace(deviceCode)) q = q.Where(x => x.DeviceCode == deviceCode);
+    return await q.OrderByDescending(x => x.OperationDate).ThenByDescending(x => x.Id).Take(500).ToListAsync();
+});
 api.MapPost("/operations/hours", async (HoursInput input, IrpDb db) => {
     if (!await db.Devices.AnyAsync(x => x.Code == input.DeviceCode && x.IsActive)) return Results.BadRequest("دستگاه فعال یافت نشد.");
     if (input.RegularHours < 0 || input.OvertimeHours < 0) return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
     var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = input.RegularHours, OvertimeHours = input.OvertimeHours };
     db.HourOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/hours/{entity.Id}", entity);
+});
+api.MapGet("/reports/daily", async (IrpDb db) => {
+    return await db.WeightOperations.AsNoTracking()
+        .GroupBy(x => x.OperationDate)
+        .Select(g => new { Date = g.Key, Weight = g.Sum(x => x.Weight), Services = g.Sum(x => x.Services) })
+        .OrderByDescending(x => x.Date).Take(30).OrderBy(x => x.Date).ToListAsync();
 });
 api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) => {
     var w = db.WeightOperations.AsNoTracking(); var h = db.HourOperations.AsNoTracking();
