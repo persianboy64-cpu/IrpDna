@@ -189,6 +189,11 @@ async function boot(){try{await Promise.all([loadSummary(),loadDevices(),loadCon
 async function loadSettings(){
  try{
   companySettings=await api('/api/settings');
+  $('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});
+  $('weightInputLabel').textContent='وزن ('+weightUnit()+')';
+  $('weightKpiLabel').textContent='مجموع وزن ('+weightUnit()+')';
+  $('reportWeightLabel').textContent='وزن ('+weightUnit()+')';
+  $('rateAmountLabel').textContent='مبلغ هر واحد ('+moneyUnit()+')';
   $('settingCompanyName').value=companySettings.companyName||'';
   $('settingLanguage').value=companySettings.language||'fa';
   $('settingCalendar').value=companySettings.calendarType||'jalali';
