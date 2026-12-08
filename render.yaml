@@ -12,7 +12,9 @@ services:
       - key: ASPNETCORE_URLS
         value: http://0.0.0.0:10000
       - key: ConnectionStrings__Irp
-        sync: false
+        fromDatabase:
+          name: irp-v1-preview-db
+          property: connectionString
       - key: Jwt__Issuer
         value: IRP
       - key: Jwt__Audience
@@ -20,6 +22,6 @@ services:
       - key: Jwt__SigningKey
         generateValue: true
       - key: IRP_ADMIN_USERNAME
-        sync: false
+        value: admin
       - key: IRP_ADMIN_PASSWORD
-        sync: false
+        generateValue: true
