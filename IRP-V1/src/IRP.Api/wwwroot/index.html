@@ -214,14 +214,14 @@ const api=async(path,opts={})=>{
  const attempts=method==='GET'?2:1;
  let lastError;
  for(let attempt=0;attempt<attempts;attempt++){
-  try{
-   const r=await fetchWithTimeout(path,{...opts,headers},method==='GET'?30000:45000);
-   if(method==='GET'&&attempt===0&&[502,503,504].includes(r.status)){await wait(700);continue}
-   if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
-   if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=j.message||j.title||msg}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
-   if(r.status===204)return null;
-   return r.headers.get('content-type')?.includes('json')?r.json():r.blob();
-  }catch(e){lastError=e;if(method!=='GET'||attempt===attempts-1)throw e;await wait(700)}
+  let r;
+  try{r=await fetchWithTimeout(path,{...opts,headers},method==='GET'?30000:45000)}
+  catch(e){lastError=e;if(method!=='GET'||attempt===attempts-1)throw e;await wait(700);continue}
+  if(method==='GET'&&attempt===0&&[502,503,504].includes(r.status)){await wait(700);continue}
+  if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
+  if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=j.message||j.title||msg}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
+  if(r.status===204)return null;
+  return r.headers.get('content-type')?.includes('json')?r.json():r.blob();
  }
  throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
 };
