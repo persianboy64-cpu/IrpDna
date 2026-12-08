@@ -97,7 +97,7 @@
    <div class="page-title"><div><h1>ثبت عملیات وزنی</h1><p>ثبت تناژ، خدمات و محاسبه مبلغ بر اساس آخرین تعرفه معتبر</p></div></div>
    <div class="panel"><div class="notice">نرخ معتبر بر اساس تاریخ عملیات و تعرفه اختصاصی دستگاه یا تعرفه عمومی محاسبه می‌شود.</div>
     <form id="weightForm"><div class="form-grid">
-     <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1"></span></div>
+     <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
      <div class="field"><label>دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب دستگاه</option></select></div>
      <div class="field"><label>مبنا</label><input name="baseName" required placeholder="نام مبنا"></div>
      <div class="field"><label>گروه کاری</label><input name="workGroup" placeholder="گروه کاری"></div>
@@ -109,7 +109,7 @@
   <section class="page" id="page-hours">
    <div class="page-title"><div><h1>ثبت ساعات کارکرد</h1><p>ثبت ساعات موظفی و اضافه‌کاری دستگاه‌ها</p></div></div>
    <div class="panel"><form id="hoursForm"><div class="form-grid">
-    <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2"></span></div>
+    <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2" data-date-required="true"></span></div>
     <div class="field"><label>دستگاه</label><select name="deviceCode" id="hoursDevice" required><option value="">انتخاب دستگاه</option></select></div>
     <div class="field"><label>ساعات موظفی</label><input name="regularHours" type="number" min="0" step="0.25" value="0" required></div>
     <div class="field"><label>ساعات اضافه‌کاری</label><input name="overtimeHours" type="number" min="0" step="0.25" value="0" required></div>
@@ -140,7 +140,7 @@
   <section class="page" id="page-rates">
    <div class="page-title"><div><h1>مدیریت تعرفه‌ها</h1><p>تعریف نرخ عمومی یا اختصاصی دستگاه با تاریخ اعتبار</p></div></div>
    <div class="panel" style="margin-bottom:16px"><form id="rateForm"><div class="form-grid">
-    <div class="field"><label>تاریخ شروع اعتبار</label><span class="date-control"><input type="text" id="date-field-3Display" class="date-display" data-date-key="date-field-3" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="effectiveDate" data-date-value="date-field-3"></span></div>
+    <div class="field"><label>تاریخ شروع اعتبار</label><span class="date-control"><input type="text" id="date-field-3Display" class="date-display" data-date-key="date-field-3" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="effectiveDate" data-date-value="date-field-3" data-date-required="true"></span></div>
     <div class="field"><label>دستگاه (خالی = تعرفه عمومی)</label><select name="deviceCode" id="rateDevice"><option value="">تعرفه عمومی</option></select></div>
     <div class="field"><label>نوع تعرفه</label><select name="rateType"><option>وزنی</option><option>ساعتی</option></select></div>
     <div class="field"><label id="rateAmountLabel">مبلغ هر واحد (ریال)</label><input name="amount" type="number" min="0" step="0.01" required></div>
@@ -268,5 +268,3 @@ function ensureServerReady(){
    }
    throw new Error('سرور هنوز در حال راه‌اندازی است یا پاسخ نمی‌دهد. یک دقیقه دیگر دوباره تلاش کنید.');
   })().catch(e=>{serverReadyPromise=null;throw e});
- }
- return serverReadyPromise;
