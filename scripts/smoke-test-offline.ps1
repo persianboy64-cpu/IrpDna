@@ -54,6 +54,14 @@ try {
     $created = Invoke-Api POST "/api/users" $adminToken @{ username = "viewer"; password = "ViewerSmoke@12345"; role = "Viewer" }
     if ($created.StatusCode -ne 201) { throw "Admin could not create a Viewer account." }
 
+    $managerCreated = Invoke-Api POST "/api/users" $adminToken @{ username = "manager"; password = "ManagerSmoke@12345"; role = "Manager" }
+    if ($managerCreated.StatusCode -ne 201) { throw "Admin could not create a Manager account." }
+    $managerLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "manager"; password = "ManagerSmoke@12345" }
+    $managerToken = ($managerLogin.Content | ConvertFrom-Json).accessToken
+    if (!$managerToken) { throw "Manager login failed." }
+    $managerContractor = Invoke-Api POST "/api/contractors" $managerToken @{ name = "Manager Smoke Contractor" }
+    if ($managerContractor.StatusCode -ne 201) { throw "Manager should be able to manage contractor master data." }
+
     $operatorCreated = Invoke-Api POST "/api/users" $adminToken @{ username = "operator"; password = "OperatorSmoke@12345"; role = "Operator" }
     if ($operatorCreated.StatusCode -ne 201) { throw "Admin could not create an Operator account." }
     $operatorLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "operator"; password = "OperatorSmoke@12345" }
