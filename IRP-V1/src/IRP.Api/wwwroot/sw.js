@@ -90,8 +90,11 @@ async function handleApiRead(request) {
     if (response.ok) {
       const cache = await caches.open(API_CACHE);
       await cache.put(key, response.clone());
+      return response;
     }
-    return response;
+    if (![502, 503, 504].includes(response.status)) return response;
+    const cached = await caches.match(key);
+    return cached || response;
   } catch {
     const cached = await caches.match(key);
     if (cached) return cached;
@@ -104,8 +107,10 @@ async function handleApiRead(request) {
 
 async function handleApiWrite(request) {
   try {
-    return await fetch(request.clone());
-  } catch {
+    const response = await fetch(request.clone());
+    if (![502, 503, 504].includes(response.status)) return response;
+  } catch {}
+  {
     const url = new URL(request.url);
     const contentType = request.headers.get('Content-Type') || '';
     const excluded = url.pathname.includes('/auth/login')
@@ -204,9 +209,13 @@ self.addEventListener('fetch', event => {
   }
   if (request.method !== 'GET') return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put('/', response.clone()));
-      return response;
+    event.respondWith(fetch(request).then(async response => {
+      if (response.ok) {
+        caches.open(CACHE_NAME).then(cache => cache.put('/', response.clone()));
+        return response;
+      }
+      if (response.status < 500) return response;
+      return (await caches.match('/')) || response;
     }).catch(async () => (await caches.match('/')) || Response.error()));
     return;
   }
