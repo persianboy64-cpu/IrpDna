@@ -1,0 +1,91 @@
+$ErrorActionPreference = "Stop"
+$root = (Get-Location).Path
+$server = Join-Path $root "artifacts/local-server/IRP.Api.exe"
+if (!(Test-Path $server)) { throw "Published local API executable was not found: $server" }
+
+$temp = Join-Path $env:TEMP ("arya-smoke-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force $temp | Out-Null
+$db = Join-Path $temp "smoke.db"
+$stdout = Join-Path $temp "api.out.log"
+$stderr = Join-Path $temp "api.err.log"
+$port = 5197
+$url = "http://127.0.0.1:$port"
+$env:ASPNETCORE_URLS = $url
+$env:ASPNETCORE_ENVIRONMENT = "Production"
+$env:IRP_STORAGE = "sqlite"
+$env:ConnectionStrings__Irp = "Data Source=$db"
+$env:Jwt__Issuer = "Arya.Smoke"
+$env:Jwt__Audience = "Arya.Smoke.Client"
+$env:Jwt__SigningKey = "smoke-test-signing-key-which-is-longer-than-thirty-two-characters"
+$env:IRP_ADMIN_USERNAME = "admin"
+$env:IRP_ADMIN_PASSWORD = "SmokeAdmin@12345"
+$process = $null
+
+function Invoke-Api($Method, $Path, $Token, $Body = $null) {
+    $headers = @{}
+    if ($Token) { $headers.Authorization = "Bearer $Token" }
+    $params = @{ Method = $Method; Uri = ($url + $Path); Headers = $headers; UseBasicParsing = $true }
+    if ($null -ne $Body) {
+        $params.ContentType = "application/json"
+        $params.Body = ($Body | ConvertTo-Json -Depth 20 -Compress)
+    }
+    return Invoke-WebRequest @params
+}
+
+try {
+    $process = Start-Process -FilePath $server -WorkingDirectory (Split-Path $server) -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        if ($process.HasExited) { throw "Local API exited during startup. $((Get-Content $stderr -Raw -ErrorAction SilentlyContinue))" }
+        try {
+            $health = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 2
+            if ($health.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (!$ready) { throw "Local API did not become ready. $((Get-Content $stderr -Raw -ErrorAction SilentlyContinue))" }
+
+    $login = Invoke-Api POST "/api/auth/login" $null @{ username = "admin"; password = "SmokeAdmin@12345" }
+    $adminToken = ($login.Content | ConvertFrom-Json).accessToken
+    if (!$adminToken) { throw "Admin login failed." }
+
+    $users = Invoke-Api GET "/api/users" $adminToken
+    if ($users.StatusCode -ne 200) { throw "Admin user list access failed." }
+
+    $created = Invoke-Api POST "/api/users" $adminToken @{ username = "viewer"; password = "ViewerSmoke@12345"; role = "Viewer" }
+    if ($created.StatusCode -ne 201) { throw "Admin could not create a Viewer account." }
+
+    $viewerLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "viewer"; password = "ViewerSmoke@12345" }
+    $viewerToken = ($viewerLogin.Content | ConvertFrom-Json).accessToken
+    if (!$viewerToken) { throw "Viewer login failed." }
+
+    $read = Invoke-Api GET "/api/contractors" $viewerToken
+    if ($read.StatusCode -ne 200) { throw "Viewer should be able to read contractor data." }
+
+    $writeDenied = $false
+    try { Invoke-Api POST "/api/contractors" $viewerToken @{ name = "Viewer Must Not Create" } | Out-Null }
+    catch {
+        $status = [int]$_.Exception.Response.StatusCode
+        if ($status -eq 403) { $writeDenied = $true } else { throw }
+    }
+    if (!$writeDenied) { throw "Viewer write access was not denied." }
+
+    $changePassword = Invoke-Api POST "/api/auth/change-password" $viewerToken @{ currentPassword = "ViewerSmoke@12345"; newPassword = "ViewerSmoke@67890" }
+    if ($changePassword.StatusCode -ne 204) { throw "Self-service password change failed for Viewer role." }
+
+    $report = Invoke-Api GET "/api/reports/contractor-monthly" $adminToken
+    if ($report.StatusCode -ne 200) { throw "Monthly contractor report endpoint failed." }
+
+    $backupPath = Join-Path $temp "backup.json"
+    $backup = Invoke-WebRequest -Uri "$url/api/admin/backup" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing -OutFile $backupPath
+    if ($backup.StatusCode -ne 200 -or !(Test-Path $backupPath)) { throw "Admin JSON backup export failed." }
+    $backupJson = Get-Content $backupPath -Raw | ConvertFrom-Json
+    if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
+    if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
+
+    Write-Host "PASS: SQLite startup, admin login, user management, role enforcement, self-service password change, monthly report and JSON backup."
+}
+finally {
+    if ($process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:ASPNETCORE_URLS, Env:ASPNETCORE_ENVIRONMENT, Env:IRP_STORAGE, Env:ConnectionStrings__Irp, Env:Jwt__Issuer, Env:Jwt__Audience, Env:Jwt__SigningKey, Env:IRP_ADMIN_USERNAME, Env:IRP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+}
