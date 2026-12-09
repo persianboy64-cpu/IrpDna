@@ -132,7 +132,7 @@
     <div class="notice" style="margin-top:14px">خرید و مصرف مستقل ثبت می‌شوند؛ مانده به‌صورت خودکار از مجموع خرید منهای مصرف هر دستگاه محاسبه می‌شود. خرید سوخت به مبنا یا پله متصل نیست.</div>
    </div>
    <div class="panel"><div class="toolbar"><input id="fuelSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterFuelRows()"><span class="date-control"><input type="text" id="fuelFromDisplay" class="date-display" data-date-key="fuelFrom" readonly placeholder="از تاریخ"><input type="hidden" id="fuelFrom" data-date-value="fuelFrom"></span><span class="date-control"><input type="text" id="fuelToDisplay" class="date-display" data-date-key="fuelTo" readonly placeholder="تا تاریخ"><input type="hidden" id="fuelTo" data-date-value="fuelTo"></span><button class="btn" onclick="loadFuel()">اعمال فیلتر</button></div>
-    <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>کد ماشین</th><th>خرید (لیتر)</th><th>مصرف (لیتر)</th><th>مانده (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="6" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>ردیف</th><th>تاریخ</th><th>کد ماشین</th><th>خرید (لیتر)</th><th>مصرف (لیتر)</th><th>مانده (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
    </div>
   </section>
   <section class="page" id="page-records">
@@ -414,7 +414,7 @@ let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
 function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(fuelRows.filter(x=>(x.deviceCode||'').toLowerCase().includes(term)))}
 function renderFuelRows(rows){
- $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.purchase)+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;گردش سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(6);
+ $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.purchase)+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;گردش سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(7);
 }
 async function loadFuel(){
  try{
