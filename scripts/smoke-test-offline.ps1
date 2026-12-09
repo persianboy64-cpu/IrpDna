@@ -54,6 +54,28 @@ try {
     $created = Invoke-Api POST "/api/users" $adminToken @{ username = "viewer"; password = "ViewerSmoke@12345"; role = "Viewer" }
     if ($created.StatusCode -ne 201) { throw "Admin could not create a Viewer account." }
 
+    $operatorCreated = Invoke-Api POST "/api/users" $adminToken @{ username = "operator"; password = "OperatorSmoke@12345"; role = "Operator" }
+    if ($operatorCreated.StatusCode -ne 201) { throw "Admin could not create an Operator account." }
+    $operatorLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "operator"; password = "OperatorSmoke@12345" }
+    $operatorToken = ($operatorLogin.Content | ConvertFrom-Json).accessToken
+    if (!$operatorToken) { throw "Operator login failed." }
+
+    $operatorOperationAllowed = $false
+    try {
+        Invoke-Api POST "/api/operations/weight" $operatorToken @{
+            operationDate = "2026-12-09"; deviceCode = "UNKNOWN"; baseName = "Smoke"; workGroup = "Test"; weight = 1; services = 1
+        } | Out-Null
+    } catch {
+        $status = [int]$_.Exception.Response.StatusCode
+        if ($status -eq 400) { $operatorOperationAllowed = $true } elseif ($status -ne 403) { throw }
+    }
+    if (!$operatorOperationAllowed) { throw "Operator role should be allowed to submit operational entries." }
+
+    $operatorMasterDataDenied = $false
+    try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
+    catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $operatorMasterDataDenied = $true } else { throw } }
+    if (!$operatorMasterDataDenied) { throw "Operator must not be allowed to create master-data contractors." }
+
     $viewerLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "viewer"; password = "ViewerSmoke@12345" }
     $viewerToken = ($viewerLogin.Content | ConvertFrom-Json).accessToken
     if (!$viewerToken) { throw "Viewer login failed." }
@@ -82,7 +104,7 @@ try {
     if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
     if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
 
-    Write-Host "PASS: SQLite startup, admin login, user management, role enforcement, self-service password change, monthly report and JSON backup."
+    Write-Host "PASS: SQLite startup, admin login, user management, Manager/Operator/Viewer permissions, self-service password change, monthly report and JSON backup."
 }
 finally {
     if ($process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
