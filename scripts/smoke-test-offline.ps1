@@ -127,8 +127,9 @@ try {
     if ([decimal]$contractorReport.grossAmount -ne 2000 -or [decimal]$contractorReport.retentionAmount -ne 200 -or [decimal]$contractorReport.netAmount -ne 1800) { throw "Monthly report gross, retention or net calculation is incorrect." }
 
     $backupPath = Join-Path $temp "backup.json"
-    $backup = Invoke-WebRequest -Uri "$url/api/admin/backup" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing -OutFile $backupPath
-    if ($backup.StatusCode -ne 200 -or !(Test-Path $backupPath)) { throw "Admin JSON backup export failed." }
+    $backup = Invoke-WebRequest -Uri "$url/api/admin/backup" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing
+    if ($backup.StatusCode -ne 200) { throw "Admin JSON backup export failed." }
+    [System.IO.File]::WriteAllText($backupPath, $backup.Content)
     $backupJson = Get-Content $backupPath -Raw | ConvertFrom-Json
     if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
     if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
