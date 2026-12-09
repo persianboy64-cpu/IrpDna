@@ -1,15 +1,19 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
+using System.Net;
 
 namespace AryaContractorManagement;
 
 public sealed class MainWindow : Form
 {
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
-    private readonly ToolStripStatusLabel _status = new("در حال آماده‌سازی سامانه آریا...");
-    private readonly string _appUrl = Environment.GetEnvironmentVariable("ARYA_APP_URL")
-        ?? "https://irp-v1-preview.onrender.com";
+    private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...");
+    private readonly string _dataDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Data");
+    private Process? _server;
+    private const string LocalUrl = "http://127.0.0.1:5187";
 
     public MainWindow()
     {
@@ -28,21 +32,47 @@ public sealed class MainWindow : Form
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
 
-        Load += async (_, _) => await InitializeWebAppAsync();
+        Load += async (_, _) => await InitializeOfflineAsync();
+        FormClosed += (_, _) => StopLocalServer();
     }
 
-    private async Task InitializeWebAppAsync()
+    private async Task InitializeOfflineAsync()
     {
         try
         {
-            var userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AryaContractorManagement", "WebView2");
-            Directory.CreateDirectory(userData);
+            Directory.CreateDirectory(_dataDirectory);
+            var serverDirectory = Path.Combine(AppContext.BaseDirectory, "LocalServer");
+            var serverExe = Path.Combine(serverDirectory, "IRP.Api.exe");
+            if (!File.Exists(serverExe))
+                throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
 
+            var databasePath = Path.Combine(_dataDirectory, "arya.db");
+            var start = new ProcessStartInfo(serverExe)
+            {
+                WorkingDirectory = serverDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            start.Environment["ASPNETCORE_URLS"] = LocalUrl;
+            start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+            start.Environment["IRP_STORAGE"] = "sqlite";
+            start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
+            start.Environment["Jwt__Issuer"] = "Arya.Local";
+            start.Environment["Jwt__Audience"] = "Arya.Desktop";
+            start.Environment["Jwt__SigningKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+            start.Environment["IRP_ADMIN_USERNAME"] = "admin";
+            start.Environment["IRP_ADMIN_PASSWORD"] = "Arya@12345";
+            start.Environment["Cors__Origins__0"] = LocalUrl;
+
+            _server = Process.Start(start) ?? throw new InvalidOperationException("سرویس محلی اجرا نشد.");
+            _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
+            await WaitForServerAsync();
+
+            var userData = Path.Combine(_dataDirectory, "WebView2");
+            Directory.CreateDirectory(userData);
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
             await _web.EnsureCoreWebView2Async(environment);
-
             _web.CoreWebView2.Settings.IsStatusBarEnabled = false;
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
@@ -55,27 +85,54 @@ public sealed class MainWindow : Form
                     e.Cancel = true;
                     Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
                 }
-                else
+                else if (uri is not null && uri.Host != "127.0.0.1" && uri.Host != "localhost")
                 {
-                    _status.Text = "سامانه آریا | " + e.Uri;
+                    e.Cancel = true;
                 }
             };
             _web.CoreWebView2.NavigationCompleted += (_, e) =>
             {
                 _status.Text = e.IsSuccess
-                    ? "سامانه آریا آماده است"
-                    : "اتصال برقرار نشد؛ اینترنت یا دسترسی به سرور را بررسی کنید.";
+                    ? "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite"
+                    : "بارگذاری رابط آریا ناموفق بود.";
             };
-            _web.Source = new Uri(_appUrl);
+            _web.Source = new Uri(LocalUrl);
         }
         catch (Exception ex)
         {
-            _status.Text = "راه‌اندازی مرورگر داخلی ناموفق بود.";
+            _status.Text = "راه‌اندازی نسخه آفلاین ناموفق بود.";
             MessageBox.Show(
-                "برای اجرای برنامه، Microsoft Edge WebView2 Runtime باید نصب باشد.\n\n" +
-                "دریافت Runtime:\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\n\n" +
-                "جزئیات: " + ex.Message,
+                "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private async Task WaitForServerAsync()
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            if (_server is null || _server.HasExited)
+                throw new InvalidOperationException("سرویس محلی متوقف شد. فایل‌های بسته نصب را دوباره استخراج کنید.");
+            try
+            {
+                using var response = await client.GetAsync(LocalUrl + "/health");
+                if (response.IsSuccessStatusCode) return;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) { }
+            await Task.Delay(500);
+        }
+        throw new TimeoutException("سرویس محلی در زمان مقرر آماده نشد.");
+    }
+
+    private void StopLocalServer()
+    {
+        try
+        {
+            if (_server is { HasExited: false }) _server.Kill(entireProcessTree: true);
+            _server?.Dispose();
+        }
+        catch { }
     }
 }
