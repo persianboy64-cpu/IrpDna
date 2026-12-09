@@ -515,7 +515,7 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
     var grouped = raw.Select(x => new {
         x.OperationDate, DeviceCode = x.CarrierDeviceCode, x.BaseName, x.BaseCategoryName, x.LoadingDeviceCode,
         Weight = settings.WeightUnit == "kg" ? x.Weight / 1000m : x.Weight
-    }).GroupBy(x => new { x.OperationDate, x.DeviceCode, x.BaseName, x.LoadingDeviceCode });
+    }).GroupBy(x => new { x.OperationDate, x.DeviceCode, x.BaseName, x.BaseCategoryName, x.LoadingDeviceCode });
     var operations = new List<WeightOperation>();
     foreach (var group in grouped)
     {
