@@ -150,7 +150,7 @@ tr:hover td{background:var(--surface-soft)}
  <div class="nav-label">گزارش‌گیری</div>
  <nav class="nav"><button data-page="reports"><span class="ico">▥</span>گزارش و خروجی Excel</button></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
+ <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
@@ -315,6 +315,28 @@ tr:hover td{background:var(--surface-soft)}
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
   </section>
+  <section class="page" id="page-users">
+   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div></div>
+   <div class="panel">
+    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
+    <form id="userForm">
+     <div class="form-grid">
+      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
+      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
+      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
+    </form>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
+    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی JSON از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
+    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
+   </div>
+  </section>
   <section class="page" id="page-appearance">
    <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
    <div class="panel" style="margin-bottom:16px">
@@ -351,7 +373,7 @@ tr:hover td{background:var(--surface-soft)}
 <div id="toast" class="toast"></div>
 <script>
 'use strict';
-let token=localStorage.getItem('irp_token')||'',currentUser='',devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
+let token=localStorage.getItem('irp_token')||'',currentUser='',currentUserRole=localStorage.getItem('irp_role')||'',users=[],editingUserId=null,devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
 const appearanceDefaults={mode:'system',skin:'ocean'};
 const appearanceState={mode:localStorage.getItem('irp_theme_mode')||appearanceDefaults.mode,skin:localStorage.getItem('irp_theme_skin')||appearanceDefaults.skin};
 const systemThemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -455,7 +477,7 @@ const api=async(path,opts={})=>{
 };
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
-function showShell(user){currentUser=user||'کاربر';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
+function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
  if(btn.disabled)return;
@@ -480,13 +502,51 @@ async function login(){
  }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
  finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
 }
-function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
+function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
-async function loadSettings(){
+let usersLoaded=false;
+const roleNames={Admin:'مدیر سامانه',Manager:'مدیر اجرایی',Operator:'اپراتور',Viewer:'فقط مشاهده'};
+async function loadUsers(){
+ if(currentUserRole!=='Admin')return;
+ try{
+  users=await api('/api/users');
+  $('userRows').innerHTML=users.map(u=>'<tr><td><b>'+esc(u.username)+'</b></td><td>'+esc(roleNames[u.role]||u.role)+'</td><td><span class="pill '+(u.isActive?'arya-active':'arya-inactive')+'">'+(u.isActive?'فعال':'غیرفعال')+'</span></td><td><div class="arya-row-actions"><button class="btn ghost" onclick="editUser('+u.id+')">ویرایش</button><button class="btn secondary" onclick="toggleUserStatus('+u.id+','+(!u.isActive)+')">'+(u.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button><button class="btn ghost" onclick="resetUserPassword('+u.id+')">تغییر رمز</button></div></td></tr>').join('')||emptyRow(4);
+  usersLoaded=true;
+ }catch(e){toast(e.message)}
+}
+function resetUserForm(){
+ editingUserId=null;$('userForm').reset();$('userPassword').required=true;$('userPasswordHint').textContent='حداقل ۱۰ نویسه';$('userFormTitle').textContent='ایجاد کاربر جدید';$('saveUserBtn').textContent='ثبت کاربر';$('cancelUserEdit').hidden=true;
+}
+function editUser(id){
+ const u=users.find(x=>x.id===id);if(!u)return;
+ editingUserId=id;$('userName').value=u.username;$('userRole').value=u.role;$('userPassword').value='';$('userPassword').required=false;$('userPasswordHint').textContent='برای حفظ رمز فعلی خالی بگذارید';$('userFormTitle').textContent='ویرایش حساب کاربری';$('saveUserBtn').textContent='ذخیره تغییرات';$('cancelUserEdit').hidden=false;go('users');
+}
+$('userForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const username=$('userName').value.trim(),password=$('userPassword').value,role=$('userRole').value;
+ try{
+  if(editingUserId){
+   await api('/api/users/'+editingUserId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,role})});
+   if(password)await post('/api/users/'+editingUserId+'/password',{newPassword:password});
+  }else await post('/api/users',{username,password,role});
+  resetUserForm();await loadUsers();toast('اطلاعات کاربر ذخیره شد.');
+ }catch(e){toast(e.message)}
+});
+async function toggleUserStatus(id,isActive){
+ try{await api('/api/users/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadUsers();toast('وضعیت حساب به‌روزرسانی شد.')}catch(e){toast(e.message)}
+}
+async function resetUserPassword(id){
+ const value=prompt('رمز عبور جدید را وارد کنید (حداقل ۱۰ نویسه):');if(value===null)return;
+ try{await post('/api/users/'+id+'/password',{newPassword:value});toast('رمز عبور تغییر کرد.')}catch(e){toast(e.message)}
+}
+async function downloadAdminBackup(){
+ try{const blob=await api('/api/admin/backup');downloadBlob(blob,'Arya-Backup-'+new Date().toISOString().slice(0,10)+'.json');toast('نسخه پشتیبان دریافت شد.')}catch(e){toast(e.message)}
+}
+\nasync function loadSettings(){
  try{
   companySettings=await api('/api/settings');
   const companyName=companySettings.companyName||'سامانه عملیات پیمانکار';
@@ -684,7 +744,7 @@ async function finalizeScaleImport(){
 async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'Arya-Scale-Import-Template.xlsx')}catch(e){toast(e.message)}}
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
-if(token){showShell(localStorage.getItem('irp_user')||'کاربر');boot()} 
+if(token){try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot()} 
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
