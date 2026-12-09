@@ -1,6 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Reflection;
@@ -248,16 +249,20 @@ public sealed class MainWindow : Form
                 throw new InvalidDataException("فایل دانلودشده با اطلاعات انتشار مطابقت ندارد؛ نصب متوقف شد.");
         }
 
-        var helperSource = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
-        if (!File.Exists(helperSource))
-            throw new FileNotFoundException("ابزار نصب به‌روزرسانی در بسته برنامه وجود ندارد.", helperSource);
         var helperDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "AryaContractorManagement", "Updater");
         Directory.CreateDirectory(helperDirectory);
-        var helperName = "AryaUpdater-" + (Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "current") + ".exe";
+        var helperName = "AryaUpdater-" + Guid.NewGuid().ToString("N") + ".exe";
         var helperPath = Path.Combine(helperDirectory, helperName);
-        File.Copy(helperSource, helperPath, overwrite: true);
+        using (var package = ZipFile.OpenRead(archivePath))
+        {
+            var updaterEntry = package.GetEntry("AryaUpdater.exe")
+                ?? throw new InvalidDataException("ابزار نصب در بسته به‌روزرسانی پیدا نشد.");
+            await using var updaterInput = updaterEntry.Open();
+            await using var updaterOutput = new FileStream(helperPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await updaterInput.CopyToAsync(updaterOutput);
+        }
 
         var start = new ProcessStartInfo(helperPath) { UseShellExecute = true, WorkingDirectory = helperDirectory };
         start.ArgumentList.Add(Environment.ProcessId.ToString());
