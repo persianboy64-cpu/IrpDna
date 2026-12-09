@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101c33">
+<meta name="theme-color" content="#101c33">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="آریا">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -155,7 +155,7 @@ tr:hover td{background:var(--surface-soft)}
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
   <section class="page active" id="page-dashboard">
 <div class="arya-dashboard-shell">
@@ -378,7 +378,7 @@ tr:hover td{background:var(--surface-soft)}
 <div id="toast" class="toast"></div>
 <script>
 'use strict';
-let token=localStorage.getItem('irp_token')||'',currentUser='',currentUserRole=localStorage.getItem('irp_role')||'',users=[],editingUserId=null,devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
+let deferredInstallPrompt=null;\nlet token=localStorage.getItem('irp_token')||'',currentUser='',currentUserRole=localStorage.getItem('irp_role')||'',users=[],editingUserId=null,devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
 const appearanceDefaults={mode:'system',skin:'ocean'};
 const appearanceState={mode:localStorage.getItem('irp_theme_mode')||appearanceDefaults.mode,skin:localStorage.getItem('irp_theme_skin')||appearanceDefaults.skin};
 const systemThemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -482,7 +482,16 @@ const api=async(path,opts={})=>{
 };
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
-function notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;$('installAppBtn').hidden=false;});
+window.addEventListener('appinstalled',()=>{$('installAppBtn').hidden=true;deferredInstallPrompt=null;toast('برنامه آریا روی دستگاه نصب شد.')});
+async function installAryaApp(){
+ if(!deferredInstallPrompt)return;
+ deferredInstallPrompt.prompt();
+ const choice=await deferredInstallPrompt.userChoice;
+ if(choice?.outcome==='accepted')toast('درخواست نصب آریا پذیرفته شد.');
+ deferredInstallPrompt=null;$('installAppBtn').hidden=true;
+}
+\nfunction notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}
 function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
