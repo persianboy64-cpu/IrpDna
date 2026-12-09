@@ -1,7 +1,7 @@
-const CACHE_NAME = 'arya-shell-v3';
-const API_CACHE = 'arya-api-v3';
+const CACHE_NAME = 'arya-shell-v4';
+const API_CACHE = 'arya-api-v4';
 const DB_NAME = 'arya-offline-queue';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 let activeToken = '';
 let activeUserId = '';
 
@@ -33,6 +33,10 @@ function openQueueDb() {
         const store = db.createObjectStore('queue', { keyPath: 'id' });
         store.createIndex('createdAt', 'createdAt');
       }
+      if (!db.objectStoreNames.contains('failed')) {
+        const store = db.createObjectStore('failed', { keyPath: 'id' });
+        store.createIndex('failedAt', 'failedAt');
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -56,6 +60,63 @@ async function queueAll() {
     const request = tx.objectStore('queue').getAll();
     request.onsuccess = () => { db.close(); resolve(request.result || []); };
     request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+async function queueUpdate(item) {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('queue', 'readwrite');
+    tx.objectStore('queue').put(item);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+async function failedAll() {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('failed', 'readonly');
+    const request = tx.objectStore('failed').getAll();
+    request.onsuccess = () => { db.close(); resolve(request.result || []); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+async function moveToFailed(item, status, responseText) {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['queue', 'failed'], 'readwrite');
+    tx.objectStore('failed').put({
+      ...item,
+      failedAt: Date.now(),
+      lastStatus: status,
+      lastError: String(responseText || '').slice(0, 2000)
+    });
+    tx.objectStore('queue').delete(item.id);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+async function retryFailedQueue() {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['queue', 'failed'], 'readwrite');
+    const queue = tx.objectStore('queue');
+    const failed = tx.objectStore('failed');
+    const request = failed.getAll();
+    let moved = 0;
+    request.onsuccess = () => {
+      for (const item of request.result || []) {
+        const { failedAt, lastStatus, lastError, ...queued } = item;
+        queue.put({ ...queued, createdAt: Date.now(), attempts: 0 });
+        failed.delete(item.id);
+        moved++;
+      }
+    };
+    tx.oncomplete = () => { db.close(); resolve(moved); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
   });
 }
 
@@ -138,7 +199,7 @@ async function handleApiWrite(request) {
         headers: { 'Content-Type': 'application/json; charset=utf-8' }
       });
     }
-    await queuePut({ id, url: request.url, method: request.method, headers, body, userId: ownerId, createdAt: Date.now() });
+    await queuePut({ id, url: request.url, method: request.method, headers, body, userId: ownerId, createdAt: Date.now(), attempts: 0 });
     try { await self.registration.sync.register('arya-offline-sync'); } catch {}
     await notifyClients({ type: 'OFFLINE_QUEUED', id });
     return new Response(JSON.stringify({
@@ -152,6 +213,8 @@ async function handleApiWrite(request) {
 async function flushQueue() {
   const items = (await queueAll()).sort((a, b) => a.createdAt - b.createdAt);
   let completed = 0;
+  let rejected = 0;
+  let deferred = 0;
   for (const item of items) {
     if (!activeToken || !activeUserId || item.userId !== activeUserId) break;
     const headers = new Headers(item.headers || {});
@@ -162,16 +225,43 @@ async function flushQueue() {
         headers,
         body: item.method === 'DELETE' ? undefined : item.body
       });
-      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 401)) {
+      if (response.ok) {
         await queueDelete(item.id);
         completed++;
-        if (!response.ok) await notifyClients({ type: 'OFFLINE_SYNC_REJECTED', id: item.id, status: response.status });
-      } else {
+        continue;
+      }
+      if (response.status === 401) {
+        deferred++;
         break;
       }
-    } catch { break; }
+      if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        await queueUpdate({ ...item, attempts: (item.attempts || 0) + 1, lastAttemptAt: Date.now() });
+        deferred++;
+        break;
+      }
+      const responseText = await response.clone().text().catch(() => '');
+      await moveToFailed(item, response.status, responseText);
+      rejected++;
+      await notifyClients({
+        type: 'OFFLINE_SYNC_REJECTED',
+        id: item.id,
+        status: response.status,
+        message: 'عملیات در سرور پذیرفته نشد؛ برای جلوگیری از حذف اطلاعات در فهرست خطاها نگهداری شد.'
+      });
+    } catch {
+      await queueUpdate({ ...item, attempts: (item.attempts || 0) + 1, lastAttemptAt: Date.now() });
+      deferred++;
+      break;
+    }
   }
-  await notifyClients({ type: 'OFFLINE_SYNC_FINISHED', completed, remaining: (await queueAll()).length });
+  await notifyClients({
+    type: 'OFFLINE_SYNC_FINISHED',
+    completed,
+    rejected,
+    deferred,
+    remaining: (await queueAll()).length,
+    failed: (await failedAll()).length
+  });
 }
 
 self.addEventListener('sync', event => {
@@ -186,6 +276,28 @@ self.addEventListener('message', event => {
     if (activeToken && activeUserId) event.waitUntil(flushQueue());
   }
   if (data.type === 'FLUSH_QUEUE') event.waitUntil(flushQueue());
+  if (data.type === 'RETRY_FAILED_QUEUE') {
+    event.waitUntil((async () => {
+      const moved = await retryFailedQueue();
+      await notifyClients({ type: 'OFFLINE_FAILED_REQUEUED', moved });
+      await flushQueue();
+    })());
+  }
+  if (data.type === 'GET_QUEUE_STATUS') {
+    event.waitUntil((async () => {
+      const queued = await queueAll();
+      const failed = await failedAll();
+      event.source?.postMessage({
+        type: 'OFFLINE_QUEUE_STATUS',
+        queued: queued.length,
+        failed: failed.length,
+        failedItems: failed.map(item => ({
+          id: item.id, method: item.method, url: item.url,
+          failedAt: item.failedAt, status: item.lastStatus, message: item.lastError
+        }))
+      });
+    })());
+  }
   if (data.type === 'CLEAR_USER_CACHE') {
     activeToken = '';
     activeUserId = '';
