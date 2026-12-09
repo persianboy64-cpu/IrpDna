@@ -32,6 +32,8 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<Contractor>().Property(x => x.Iban).HasMaxLength(34);
         b.Entity<ContractorStatusHistory>().HasIndex(x => new { x.ContractorId, x.EffectiveFrom });
         b.Entity<Device>().HasIndex(x => x.Code).IsUnique();
+        b.Entity<Device>().HasIndex(x => x.ContractorId);
+        b.Entity<Device>().Property(x => x.OwnerName).HasMaxLength(200);
         b.Entity<Device>().Property(x => x.IdentityMode).HasMaxLength(12).HasDefaultValue("name");
         b.Entity<Device>().Property(x => x.LicensePlate).HasMaxLength(40);
         b.Entity<Device>().Property(x => x.LicensePlateNormalized).HasMaxLength(40);
@@ -78,7 +80,7 @@ public sealed class ContractorStatusHistory {
     public DateOnly EffectiveFrom { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
-public sealed class Device { public int Id { get; set; } public string Code { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = ""; public string WorkRole { get; set; } = ""; public int? ContractorId { get; set; } public Contractor? Contractor { get; set; } public string IdentityMode { get; set; } = "name"; public string? LicensePlate { get; set; } public string? LicensePlateNormalized { get; set; } public bool IsActive { get; set; } = true; }
+public sealed class Device { public int Id { get; set; } public string Code { get; set; } = ""; public string Name { get; set; } = ""; public string Type { get; set; } = ""; public string WorkRole { get; set; } = ""; public int? ContractorId { get; set; } public Contractor? Contractor { get; set; } public string? OwnerName { get; set; } public string IdentityMode { get; set; } = "name"; public string? LicensePlate { get; set; } public string? LicensePlateNormalized { get; set; } public bool IsActive { get; set; } = true; }
 public sealed class Rate { public int Id { get; set; } public DateOnly EffectiveDate { get; set; } public string DeviceCode { get; set; } = ""; public string RateType { get; set; } = "وزنی"; public decimal Amount { get; set; } }
 public sealed class WeightOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public string LoadingDeviceCode { get; set; } = ""; public string BaseName { get; set; } = ""; public string BaseCategoryName { get; set; } = ""; public string WorkGroup { get; set; } = ""; public decimal Weight { get; set; } public int Services { get; set; } public decimal UnitRate { get; set; } public decimal Amount { get; set; } public string? SourceReference { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class Pella { public int Id { get; set; } public string Name { get; set; } = ""; public bool IsActive { get; set; } = true; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow; }
