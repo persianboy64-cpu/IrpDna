@@ -14,6 +14,7 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
     public DbSet<BaseCategory> BaseCategories => Set<BaseCategory>();
     public DbSet<RawScaleRecord> RawScaleRecords => Set<RawScaleRecord>();
     public DbSet<HourOperation> HourOperations => Set<HourOperation>();
+    public DbSet<FuelOperation> FuelOperations => Set<FuelOperation>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
 
@@ -44,6 +45,9 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<BaseCategory>().Property(x => x.Name).HasMaxLength(150);
         b.Entity<RawScaleRecord>().HasIndex(x => new { x.OperationDate, x.VehiclePlateNormalized });
         b.Entity<HourOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode });
+        b.Entity<FuelOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode });
+        b.Entity<FuelOperation>().Property(x => x.Purchase).HasPrecision(18, 3);
+        b.Entity<FuelOperation>().Property(x => x.Consumption).HasPrecision(18, 3);
         b.Entity<WeightOperation>().Property(x => x.Weight).HasPrecision(18, 3);
         b.Entity<WeightOperation>().Property(x => x.UnitRate).HasPrecision(18, 2);
         b.Entity<WeightOperation>().Property(x => x.Amount).HasPrecision(18, 2);
@@ -82,6 +86,7 @@ public sealed class BaseCategory { public int Id { get; set; } public string Nam
 public sealed class BaseMapping { public int Id { get; set; } public string CargoType { get; set; } = ""; public string Pella { get; set; } = ""; public string MatchKey { get; set; } = ""; public string BaseName { get; set; } = ""; public int? BaseCategoryId { get; set; } public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class RawScaleRecord { public long Id { get; set; } public int ServiceNumber { get; set; } public string CargoType { get; set; } = ""; public DateOnly OperationDate { get; set; } public TimeOnly OperationTime { get; set; } public decimal Weight { get; set; } public string VehiclePlate { get; set; } = ""; public string VehiclePlateNormalized { get; set; } = ""; public string Pella { get; set; } = ""; public string BaseName { get; set; } = ""; public string BaseCategoryName { get; set; } = ""; public string CarrierDeviceCode { get; set; } = ""; public string LoadingDeviceCode { get; set; } = ""; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class HourOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal RegularHours { get; set; } public decimal OvertimeHours { get; set; } public decimal Amount { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class FuelOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal Purchase { get; set; } public decimal Consumption { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class AppUser { public int Id { get; set; } public string Username { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Operator"; public bool IsActive { get; set; } = true; }
 
 public sealed class CompanySettings
