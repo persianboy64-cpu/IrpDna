@@ -48,7 +48,8 @@ jobs:
           نصب و اجرا:
           1) فایل ZIP را کامل در یک پوشه استخراج کنید.
           2) اگر WebView2 Runtime روی ویندوز نصب نیست، فایل MicrosoftEdgeWebView2RuntimeInstallerX64.exe را اجرا کنید.
-          3) AryaContractorManagement.exe را اجرا کنید. اتصال اینترنت لازم نیست.\n4) برای فعال‌کردن حالت میزبان شبکه محلی، در Command Prompt داخل پوشه برنامه دستور AryaContractorManagement.exe --lan را اجرا کنید. دستگاه‌های دیگر همان شبکه با آدرس نمایش‌داده‌شده و پورت 5187 متصل می‌شوند.
+          3) AryaContractorManagement.exe را اجرا کنید. اتصال اینترنت لازم نیست.
+          4) برای فعال‌کردن حالت میزبان شبکه محلی، در Command Prompt داخل پوشه برنامه دستور AryaContractorManagement.exe --lan را اجرا کنید. دستگاه‌های دیگر همان شبکه با آدرس نمایش‌داده‌شده و پورت 5187 متصل می‌شوند.
 
           ورود اولیه:
           نام کاربری: admin
