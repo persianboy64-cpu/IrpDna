@@ -2,27 +2,25 @@ const CACHE_NAME = 'arya-shell-v3';
 const API_CACHE = 'arya-api-v3';
 const DB_NAME = 'arya-offline-queue';
 const DB_VERSION = 1;
-let activeToken = '';\nlet activeUserId = '';\n\nfunction userIdFromToken(token) {\n  try {\n    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));\n    return String(payload.nameid || payload.sub || payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || '');\n  } catch { return ''; }\n}
+let activeToken = '';
+let activeUserId = '';
 
-const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icons/arya-192.svg',
-  '/icons/arya-512.svg'
-];
+function userIdFromToken(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return String(payload.nameid || payload.sub || payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || '');
+  } catch { return ''; }
+}
+
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/arya-192.svg', '/icons/arya-512.svg'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME)
-    .then(cache => cache.addAll(APP_SHELL))
-    .then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys
-      .filter(key => ![CACHE_NAME, API_CACHE].includes(key))
-      .map(key => caches.delete(key))))
+    .then(keys => Promise.all(keys.filter(key => ![CACHE_NAME, API_CACHE].includes(key)).map(key => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
 
@@ -126,26 +124,23 @@ async function handleApiWrite(request) {
     const body = await request.clone().arrayBuffer();
     const headers = {};
     for (const [name, value] of request.headers.entries()) {
-      if (name.toLowerCase() !== 'content-length') headers[name] = value;
+      if (!['content-length', 'authorization'].includes(name.toLowerCase())) headers[name] = value;
     }
-    await queuePut({
-      id,
-      url: request.url,
-      method: request.method,
-      headers,
-      body,
-      createdAt: Date.now()
-    });
+    const ownerId = userIdFromToken((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+    if (!ownerId) {
+      return new Response(JSON.stringify({ message: 'نشست کاربری معتبر نیست؛ دوباره وارد شوید.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' }
+      });
+    }
+    await queuePut({ id, url: request.url, method: request.method, headers, body, userId: ownerId, createdAt: Date.now() });
     try { await self.registration.sync.register('arya-offline-sync'); } catch {}
     await notifyClients({ type: 'OFFLINE_QUEUED', id });
     return new Response(JSON.stringify({
       queued: true,
       queueId: id,
       message: 'عملیات در دستگاه ذخیره شد و پس از اتصال دوباره ارسال می‌شود.'
-    }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' }
-    });
+    }), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
   }
 }
 
@@ -153,8 +148,9 @@ async function flushQueue() {
   const items = (await queueAll()).sort((a, b) => a.createdAt - b.createdAt);
   let completed = 0;
   for (const item of items) {
+    if (!activeToken || !activeUserId || item.userId !== activeUserId) break;
     const headers = new Headers(item.headers || {});
-    if (activeToken) headers.set('Authorization', 'Bearer ' + activeToken);
+    headers.set('Authorization', 'Bearer ' + activeToken);
     try {
       const response = await fetch(item.url, {
         method: item.method,
@@ -168,9 +164,7 @@ async function flushQueue() {
       } else {
         break;
       }
-    } catch {
-      break;
-    }
+    } catch { break; }
   }
   await notifyClients({ type: 'OFFLINE_SYNC_FINISHED', completed, remaining: (await queueAll()).length });
 }
@@ -183,10 +177,13 @@ self.addEventListener('message', event => {
   const data = event.data || {};
   if (data.type === 'AUTH_TOKEN') {
     activeToken = data.token || '';
-    if (activeToken) event.waitUntil(flushQueue());
+    activeUserId = userIdFromToken(activeToken);
+    if (activeToken && activeUserId) event.waitUntil(flushQueue());
   }
   if (data.type === 'FLUSH_QUEUE') event.waitUntil(flushQueue());
   if (data.type === 'CLEAR_USER_CACHE') {
+    activeToken = '';
+    activeUserId = '';
     event.waitUntil(Promise.all([caches.delete(API_CACHE), notifyClients({ type: 'USER_CACHE_CLEARED' })]));
   }
 });
@@ -201,23 +198,17 @@ self.addEventListener('fetch', event => {
     event.respondWith(handleApiRead(request));
     return;
   }
-
   if (url.pathname.startsWith('/api/') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     event.respondWith(handleApiWrite(request));
     return;
   }
-
   if (request.method !== 'GET') return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
-      if (response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put('/', copy));
-      }
+      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put('/', response.clone()));
       return response;
     }).catch(async () => (await caches.match('/')) || Response.error()));
     return;
   }
-
   event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
 });
