@@ -568,7 +568,8 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
     }
     if(newlyDiscovered.Count>0)
     {
-        var existingKeys=await db.BaseMappings.AsNoTracking().Where(x=>newlyDiscovered.Keys.Contains(x.MatchKey)).Select(x=>x.MatchKey).ToListAsync();
+        var discoveredKeys=newlyDiscovered.Keys.ToArray();
+        var existingKeys=await db.BaseMappings.AsNoTracking().Where(x=>discoveredKeys.Contains(x.MatchKey)).Select(x=>x.MatchKey).ToListAsync();
         var existingSet=existingKeys.ToHashSet(StringComparer.Ordinal);
         var additions=newlyDiscovered.Where(x=>!existingSet.Contains(x.Key)).Select(x=>x.Value).ToList();
         if(additions.Count>0){db.BaseMappings.AddRange(additions);await db.SaveChangesAsync();}
