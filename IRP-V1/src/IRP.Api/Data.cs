@@ -23,6 +23,7 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<CompanySettings>().HasKey(x => x.Id);
         b.Entity<CompanySettings>().Property(x => x.CompanyName).HasMaxLength(200);
         b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         b.Entity<Contractor>().Property(x => x.Name).HasMaxLength(200);
         b.Entity<Contractor>().Property(x => x.Address).HasMaxLength(500);
         b.Entity<Contractor>().Property(x => x.Phone).HasMaxLength(40);
@@ -121,3 +122,9 @@ public static class DevicePlateNormalizer
         return builder.ToString();
     }
 }
+
+public sealed record ContractorReportRow(
+    int ContractorId, string ContractorName, string? NationalId,
+    decimal Weight, int Services, decimal RegularHours, decimal OvertimeHours,
+    decimal WeightAmount, decimal HoursAmount, decimal GrossAmount,
+    decimal RetentionAmount, decimal NetAmount, decimal FuelPurchase, decimal FuelConsumption);

@@ -2,6 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 
 namespace AryaContractorManagement;
 
@@ -14,6 +15,7 @@ public sealed class MainWindow : Form
         "AryaContractorManagement", "Data");
     private Process? _server;
     private const string LocalUrl = "http://127.0.0.1:5187";
+    private readonly bool _lanMode = Environment.GetCommandLineArgs().Any(x => string.Equals(x, "--lan", StringComparison.OrdinalIgnoreCase));
 
     public MainWindow()
     {
@@ -54,7 +56,7 @@ public sealed class MainWindow : Form
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            start.Environment["ASPNETCORE_URLS"] = LocalUrl;
+            start.Environment["ASPNETCORE_URLS"] = _lanMode ? "http://0.0.0.0:5187" : LocalUrl;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             start.Environment["IRP_STORAGE"] = "sqlite";
             start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
@@ -93,10 +95,22 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.NavigationCompleted += (_, e) =>
             {
                 _status.Text = e.IsSuccess
-                    ? "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite"
+                    ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
                     : "بارگذاری رابط آریا ناموفق بود.";
             };
             _web.Source = new Uri(LocalUrl);
+
+            if (_lanMode)
+            {
+                var addresses = GetLanAddresses();
+                var message = addresses.Count == 0
+                    ? "نشانی IPv4 شبکه پیدا نشد."
+                    : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));
+                BeginInvoke(new Action(() => MessageBox.Show(this,
+                    "میزبان شبکه آریا فعال شد. دستگاه‌های متصل به همین شبکه می‌توانند از نشانی زیر وارد شوند.\n\n"
+                    + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.",
+                    "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
+            }
         }
         catch (Exception ex)
         {
@@ -105,6 +119,15 @@ public sealed class MainWindow : Form
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static List<string> GetLanAddresses()
+    {
+        return NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+            .Select(a => a.Address.ToString()).Distinct().ToList();
     }
 
     private async Task WaitForServerAsync()

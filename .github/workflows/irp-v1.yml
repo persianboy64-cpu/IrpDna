@@ -16,6 +16,10 @@ jobs:
           dotnet-version: 10.0.x
       - name: Validate web client and login flow
         run: node IRP-V1/scripts/validate-web.js IRP-V1/src/IRP.Api/wwwroot/index.html
+      - name: Validate PWA service worker and manifest
+        run: |
+          node --check IRP-V1/src/IRP.Api/wwwroot/sw.js
+          node -e "JSON.parse(require('fs').readFileSync('IRP-V1/src/IRP.Api/wwwroot/manifest.webmanifest','utf8'))"
       - name: Restore API
         run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
       - name: Build API

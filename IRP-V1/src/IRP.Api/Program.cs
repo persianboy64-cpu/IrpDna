@@ -52,6 +52,37 @@ app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var isApiWrite = context.Request.Path.StartsWithSegments("/api") &&
+        (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) ||
+         HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method));
+    if (isApiWrite)
+    {
+        var path = context.Request.Path.Value ?? "";
+        var publicLogin = path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+        var selfService = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase);
+        if (!publicLogin && !selfService)
+        {
+            var role = context.User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+            var adminOnly = path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
+            var operatorAllowed = path.StartsWith("/api/operations", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/import/scale-preview-xlsx", StringComparison.OrdinalIgnoreCase);
+            var allowed = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+                || (!adminOnly && string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase))
+                || (!adminOnly && string.Equals(role, "Operator", StringComparison.OrdinalIgnoreCase) && operatorAllowed);
+            if (!allowed)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync("سطح دسترسی برای این عملیات کافی نیست.");
+                return;
+            }
+        }
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -68,6 +99,7 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Username\" ON \"Users\" (\"Username\");");
     if (!useSqlite)
     {
     await db.Database.ExecuteSqlRawAsync("""
@@ -161,6 +193,115 @@ app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHashe
 });
 
 var api = app.MapGroup("/api").RequireAuthorization();
+
+api.MapGet("/users", async (IrpDb db) =>
+    await db.Users.AsNoTracking().OrderBy(x => x.Username)
+        .Select(x => new { x.Id, x.Username, x.Role, x.IsActive }).ToListAsync()
+).RequireAuthorization("Admin");
+
+api.MapPost("/users", async (UserCreateInput input, IrpDb db, IPasswordHasher<AppUser> hasher) =>
+{
+    var username = input.Username?.Trim();
+    var role = input.Role?.Trim();
+    if (string.IsNullOrWhiteSpace(username) || username.Length > 80 || username.Any(char.IsWhiteSpace))
+        return Results.BadRequest("نام کاربری باید ۱ تا ۸۰ نویسه و بدون فاصله باشد.");
+    if (input.Password is null || input.Password.Length < 10)
+        return Results.BadRequest("رمز عبور باید حداقل ۱۰ نویسه باشد.");
+    if (role is not ("Admin" or "Manager" or "Operator" or "Viewer"))
+        return Results.BadRequest("نقش کاربر معتبر نیست.");
+    if (await db.Users.AnyAsync(x => x.Username == username))
+        return Results.Conflict("این نام کاربری قبلاً ثبت شده است.");
+    var user = new AppUser { Username = username, Role = role, IsActive = true };
+    user.PasswordHash = hasher.HashPassword(user, input.Password);
+    db.Users.Add(user);
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/users/{user.Id}", new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPut("/users/{id:int}", async (int id, UserUpdateInput input, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    var username = input.Username?.Trim();
+    var role = input.Role?.Trim();
+    if (string.IsNullOrWhiteSpace(username) || username.Length > 80 || username.Any(char.IsWhiteSpace))
+        return Results.BadRequest("نام کاربری باید ۱ تا ۸۰ نویسه و بدون فاصله باشد.");
+    if (role is not ("Admin" or "Manager" or "Operator" or "Viewer"))
+        return Results.BadRequest("نقش کاربر معتبر نیست.");
+    if (await db.Users.AnyAsync(x => x.Id != id && x.Username == username))
+        return Results.Conflict("این نام کاربری قبلاً ثبت شده است.");
+    if (user.Role == "Admin" && role != "Admin" && user.IsActive &&
+        await db.Users.CountAsync(x => x.IsActive && x.Role == "Admin") <= 1)
+        return Results.Conflict("حداقل یک مدیر فعال باید در سامانه باقی بماند.");
+    user.Username = username;
+    user.Role = role;
+    await db.SaveChangesAsync();
+    return Results.Ok(new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPut("/users/{id:int}/status", async (int id, UserStatusInput input, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    var currentId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    if (!input.IsActive && currentId == id)
+        return Results.BadRequest("امکان غیرفعال‌کردن حساب کاربری خودتان وجود ندارد.");
+    if (!input.IsActive && user.Role == "Admin" &&
+        await db.Users.CountAsync(x => x.IsActive && x.Role == "Admin") <= 1)
+        return Results.Conflict("حداقل یک مدیر فعال باید در سامانه باقی بماند.");
+    user.IsActive = input.IsActive;
+    await db.SaveChangesAsync();
+    return Results.Ok(new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPost("/users/{id:int}/password", async (int id, UserResetPasswordInput input, IrpDb db, IPasswordHasher<AppUser> hasher) =>
+{
+    if (input.NewPassword is null || input.NewPassword.Length < 10)
+        return Results.BadRequest("رمز عبور باید حداقل ۱۰ نویسه باشد.");
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+}).RequireAuthorization("Admin");
+
+api.MapPost("/auth/change-password", async (UserPasswordInput input, IrpDb db, IPasswordHasher<AppUser> hasher, ClaimsPrincipal principal) =>
+{
+    var id = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id && x.IsActive);
+    if (user is null) return Results.Unauthorized();
+    if (input.NewPassword is null || input.NewPassword.Length < 10)
+        return Results.BadRequest("رمز عبور جدید باید حداقل ۱۰ نویسه باشد.");
+    if (hasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+        return Results.BadRequest("رمز عبور فعلی صحیح نیست.");
+    user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+api.MapGet("/admin/backup", async (IrpDb db) =>
+{
+    var backup = new
+    {
+        format = "arya-json-backup-v1",
+        createdAtUtc = DateTime.UtcNow,
+        settings = await db.CompanySettings.AsNoTracking().ToListAsync(),
+        contractors = await db.Contractors.AsNoTracking().ToListAsync(),
+        contractorStatusHistories = await db.ContractorStatusHistories.AsNoTracking().ToListAsync(),
+        devices = await db.Devices.AsNoTracking().ToListAsync(),
+        rates = await db.Rates.AsNoTracking().ToListAsync(),
+        weightOperations = await db.WeightOperations.AsNoTracking().ToListAsync(),
+        hourOperations = await db.HourOperations.AsNoTracking().ToListAsync(),
+        fuelOperations = await db.FuelOperations.AsNoTracking().ToListAsync(),
+        pellas = await db.Pellas.AsNoTracking().ToListAsync(),
+        baseCategories = await db.BaseCategories.AsNoTracking().ToListAsync(),
+        baseMappings = await db.BaseMappings.AsNoTracking().ToListAsync(),
+        rawScaleRecords = await db.RawScaleRecords.AsNoTracking().ToListAsync(),
+        users = await db.Users.AsNoTracking().Select(x => new { x.Id, x.Username, x.Role, x.IsActive }).ToListAsync()
+    };
+    var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(backup, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    return Results.File(bytes, "application/json; charset=utf-8", $"Arya-Backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
+}).RequireAuthorization("Admin");
 
 api.MapGet("/settings", async (IrpDb db) =>
     await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1));
@@ -450,6 +591,42 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db) => {
     var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = input.RegularHours, OvertimeHours = input.OvertimeHours };
     db.HourOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/hours/{entity.Id}", entity);
 });
+api.MapGet("/reports/contractor-monthly", async (DateOnly? from, DateOnly? to, IrpDb db) =>
+    Results.Ok(await BuildContractorReportAsync(db, from, to)));
+
+api.MapGet("/reports/contractor-monthly-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db) =>
+{
+    var rows = await BuildContractorReportAsync(db, from, to);
+    using var book = new XLWorkbook();
+    var ws = book.Worksheets.Add("گزارش پیمانکاران");
+    var headers = new[] { "پیمانکار", "کد ملی", "وزن", "خدمات", "ساعات موظفی", "اضافه‌کاری", "مبلغ وزنی", "مبلغ ساعتی", "ناخالص", "کسور حسن انجام کار", "خالص پرداختی", "خرید سوخت", "مصرف سوخت" };
+    for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
+    var rowIndex = 2;
+    foreach (var row in rows)
+    {
+        ws.Cell(rowIndex, 1).Value = row.ContractorName;
+        ws.Cell(rowIndex, 2).Value = row.NationalId ?? "";
+        ws.Cell(rowIndex, 3).Value = (double)row.Weight;
+        ws.Cell(rowIndex, 4).Value = row.Services;
+        ws.Cell(rowIndex, 5).Value = (double)row.RegularHours;
+        ws.Cell(rowIndex, 6).Value = (double)row.OvertimeHours;
+        ws.Cell(rowIndex, 7).Value = (double)row.WeightAmount;
+        ws.Cell(rowIndex, 8).Value = (double)row.HoursAmount;
+        ws.Cell(rowIndex, 9).Value = (double)row.GrossAmount;
+        ws.Cell(rowIndex, 10).Value = (double)row.RetentionAmount;
+        ws.Cell(rowIndex, 11).Value = (double)row.NetAmount;
+        ws.Cell(rowIndex, 12).Value = (double)row.FuelPurchase;
+        ws.Cell(rowIndex, 13).Value = (double)row.FuelConsumption;
+        rowIndex++;
+    }
+    ws.Row(1).Style.Font.Bold = true;
+    ws.SheetView.FreezeRows(1);
+    ws.Columns().AdjustToContents();
+    using var stream = new MemoryStream();
+    book.SaveAs(stream);
+    return Results.File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Arya-Contractor-Monthly-Report.xlsx");
+});
+
 api.MapGet("/reports/base-categories", async (DateOnly? from, DateOnly? to, IrpDb db) => { var q=db.WeightOperations.AsNoTracking();if(from is not null)q=q.Where(x=>x.OperationDate>=from);if(to is not null)q=q.Where(x=>x.OperationDate<=to);return await q.GroupBy(x=>x.BaseCategoryName).Select(g=>new {Category=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services),Amount=g.Sum(x=>x.Amount),Rows=g.Count()}).OrderByDescending(x=>x.Weight).ToListAsync(); });
 api.MapGet("/reports/daily", async (IrpDb db) => {
     return await db.WeightOperations.AsNoTracking()
@@ -678,6 +855,59 @@ api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db)
     ws.Columns().AdjustToContents(); using var ms = new MemoryStream(); book.SaveAs(ms);
     return Results.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "IRP-Weight-Operations.xlsx");
 });
+static async Task<List<ContractorReportRow>> BuildContractorReportAsync(IrpDb db, DateOnly? from, DateOnly? to)
+{
+    var contractors = await db.Contractors.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+    var weightsQuery = from operation in db.WeightOperations.AsNoTracking()
+                       join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                       where device.ContractorId != null
+                       select new { operation, device.ContractorId };
+    if (from is not null) weightsQuery = weightsQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) weightsQuery = weightsQuery.Where(x => x.operation.OperationDate <= to);
+    var weights = await weightsQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Weight = g.Sum(x => x.operation.Weight), Services = g.Sum(x => x.operation.Services), Amount = g.Sum(x => x.operation.Amount) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var hoursQuery = from operation in db.HourOperations.AsNoTracking()
+                     join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                     where device.ContractorId != null
+                     select new { operation, device.ContractorId };
+    if (from is not null) hoursQuery = hoursQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) hoursQuery = hoursQuery.Where(x => x.operation.OperationDate <= to);
+    var hours = await hoursQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Regular = g.Sum(x => x.operation.RegularHours), Overtime = g.Sum(x => x.operation.OvertimeHours), Amount = g.Sum(x => x.operation.Amount) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var fuelQuery = from operation in db.FuelOperations.AsNoTracking()
+                    join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                    where device.ContractorId != null
+                    select new { operation, device.ContractorId };
+    if (from is not null) fuelQuery = fuelQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) fuelQuery = fuelQuery.Where(x => x.operation.OperationDate <= to);
+    var fuels = await fuelQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Purchase = g.Sum(x => x.operation.Purchase), Consumption = g.Sum(x => x.operation.Consumption) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var retentionPercent = await db.CompanySettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.RetentionPercent).SingleAsync();
+    return contractors.Select(contractor =>
+    {
+        weights.TryGetValue(contractor.Id, out var w);
+        hours.TryGetValue(contractor.Id, out var h);
+        fuels.TryGetValue(contractor.Id, out var f);
+        var weightAmount = w?.Amount ?? 0m;
+        var hoursAmount = h?.Amount ?? 0m;
+        var gross = weightAmount + hoursAmount;
+        var retention = decimal.Round(gross * retentionPercent / 100m, 2);
+        return new ContractorReportRow(
+            contractor.Id, contractor.Name, contractor.NationalId,
+            w?.Weight ?? 0m, w?.Services ?? 0,
+            h?.Regular ?? 0m, h?.Overtime ?? 0m,
+            weightAmount, hoursAmount, gross, retention, gross - retention,
+            f?.Purchase ?? 0m, f?.Consumption ?? 0m);
+    }).Where(x => x.Weight != 0 || x.Services != 0 || x.RegularHours != 0 || x.OvertimeHours != 0 || x.FuelPurchase != 0 || x.FuelConsumption != 0)
+      .ToList();
+}
+
 static string ScaleHeaderKey(string value) => (value??"").Trim().Replace("ي","ی").Replace("ك","ک").Replace("‌"," ").ToLowerInvariant();
 static string ScaleMatchKey(string cargo,string pella) => string.Join("|",new[]{cargo,pella}.Select(x=>System.Text.RegularExpressions.Regex.Replace((x??"").Normalize(System.Text.NormalizationForm.FormKC).Replace("ي","ی").Replace("ك","ک").Trim(),"\\s+"," ")).Select(x=>x.ToUpperInvariant()));
 static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

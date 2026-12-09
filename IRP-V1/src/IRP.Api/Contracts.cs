@@ -27,3 +27,9 @@ public sealed record PellaInput(string Name);
 public sealed record BaseCategoryInput(string Name);
 public sealed record ScaleImportRow(int ServiceNumber, string CargoType, DateOnly OperationDate, TimeOnly OperationTime, decimal Weight, string VehiclePlate, string? Pella, string? LoadingDeviceCode, string CarrierDeviceCode);
 public sealed record ScaleImportFinalizeInput(List<ScaleImportRow> Rows);
+
+public sealed record UserCreateInput(string Username, string Password, string Role);
+public sealed record UserUpdateInput(string Username, string Role);
+public sealed record UserStatusInput(bool IsActive);
+public sealed record UserPasswordInput(string CurrentPassword, string NewPassword);
+public sealed record UserResetPasswordInput(string NewPassword);

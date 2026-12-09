@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101c33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="آریا">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,7 +17,8 @@
 :root{--navy:#101c33;--navy2:#182944;--blue:#4778f5;--cyan:#2bb6bd;--ink:#17243a;--muted:#758198;--line:#e8edf4;--bg:#f4f6fa;--white:#fff;--green:#149b72;--red:#d85c65;--amber:#c58a27;--shadow:0 12px 35px rgba(21,39,70,.06);font-family:Tahoma,Arial,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}button,input,select{font:inherit}button{cursor:pointer}.layout{min-height:100vh;display:grid;grid-template-columns:258px 1fr}.sidebar{background:linear-gradient(180deg,var(--navy),#142541);color:#eaf0fb;padding:25px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}.sidebar-nav-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;padding-bottom:12px}.sidebar-nav-scroll::-webkit-scrollbar{width:5px}.sidebar-nav-scroll::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:8px}.brand{display:flex;align-items:center;gap:12px;padding:0 10px 28px;border-bottom:1px solid #ffffff17}.brandmark{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#5b8cff,#25b8bc);display:grid;place-items:center;color:white;box-shadow:0 8px 18px #3e78e755}.brandmark svg{width:29px;height:29px;display:block}.brand strong{display:block;font-size:18px;letter-spacing:.5px}.brand small{color:#8fa3c4;font-size:10px}.nav-label{font-size:10px;color:#7185a6;padding:24px 12px 9px;letter-spacing:1px}.nav{display:grid;gap:5px}.nav button{display:flex;align-items:center;gap:12px;text-align:right;color:#aab8cf;background:transparent;border:0;border-radius:11px;padding:12px 13px;transition:.2s}.nav button:hover,.nav button.active{background:#ffffff12;color:white}.nav button.active{box-shadow:inset -3px 0 #53c4c6}.nav .ico{width:21px;text-align:center;font-size:17px}.side-foot{margin-top:auto;border-top:1px solid #ffffff17;padding:17px 8px 0;color:#8294b1;font-size:11px;line-height:2}.main{min-width:0}.topbar{height:78px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 34px;position:sticky;top:0;z-index:5}.crumb{font-size:12px;color:var(--muted)}.crumb b{color:var(--ink);font-size:16px;margin-left:10px}.top-actions{display:flex;align-items:center;gap:12px}.status{display:flex;align-items:center;gap:7px;color:#637189;font-size:11px;background:#f6f8fb;padding:8px 12px;border-radius:30px}.dot{width:7px;height:7px;background:#25b98a;border-radius:50%;box-shadow:0 0 0 4px #25b98a1c}.avatar{width:37px;height:37px;border-radius:12px;background:#eaf0ff;color:#426ee0;display:grid;place-items:center;font-weight:700}.content{max-width:1500px;margin:auto;padding:30px 34px 50px}.welcome{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:25px;gap:15px}.welcome h1{font-size:22px;margin:0 0 5px;font-weight:700}.welcome p{color:var(--muted);margin:0;font-size:12px}.date-chip{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 13px;color:#65728a;font-size:11px}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}.kpi{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px 19px;box-shadow:var(--shadow);position:relative;overflow:hidden}.kpi:after{content:'';position:absolute;left:-18px;bottom:-25px;width:86px;height:86px;border-radius:50%;background:var(--tint)}.kpi-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px}.kpi-icon{width:34px;height:34px;border-radius:10px;background:var(--tint);display:grid;place-items:center;color:var(--accent);font-size:16px}.kpi-value{font-size:24px;font-weight:800;margin:12px 0 3px;letter-spacing:-.5px}.kpi-note{font-size:10px;color:#98a2b3}.grid-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.9fr);gap:16px;margin-bottom:18px}.panel{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);padding:19px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px}.panel-head h3{margin:0;font-size:14px}.panel-head small{color:var(--muted);font-size:10px}.chart{height:215px;display:flex;align-items:flex-end;gap:12px;padding:15px 4px 0;border-bottom:1px solid var(--line);background:repeating-linear-gradient(to top,transparent 0,transparent 52px,#eff2f7 53px)}.bar-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:8px;min-width:0}.bar{width:min(27px,70%);min-height:3px;border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#6e94ff,#4778f5);position:relative;transition:height .3s}.bar:hover{filter:brightness(1.07)}.bar-label{font-size:9px;color:#8a95a8;white-space:nowrap}.bar-val{font-size:9px;color:#66738a}.legend{display:flex;gap:18px;color:#8290a4;font-size:10px;margin-top:13px}.legend i{display:inline-block;width:7px;height:7px;border-radius:3px;background:var(--blue);margin-left:5px}.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.quick button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:13px;text-align:right;transition:.2s}.quick button:hover{border-color:#b9c9f8;background:#f8faff;transform:translateY(-1px)}.quick b{display:block;font-size:12px;margin:7px 0 2px}.quick small{color:var(--muted);font-size:10px}.quick span{color:var(--blue);font-size:17px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{font-size:10px;color:#8994a6;text-align:right;font-weight:500;padding:11px 12px;background:#f8f9fc}td{font-size:11px;padding:13px 12px;border-bottom:1px solid #f0f2f6;color:#4d5b70}tr:last-child td{border-bottom:0}.pill{display:inline-flex;padding:4px 9px;border-radius:20px;font-size:9px;background:#e9f8f2;color:#15946d}.pill.blue{background:#edf2ff;color:#5277dc}.pill.amber{background:#fff6e8;color:#b98224}.page{display:none}.page.active{display:block}.page-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.page-title h1{font-size:20px;margin:0}.page-title p{color:var(--muted);font-size:11px;margin:5px 0 0}.btn{border:0;border-radius:9px;padding:10px 16px;background:var(--blue);color:#fff;font-size:11px;font-weight:600;box-shadow:0 5px 12px #4778f52b}.btn:hover{filter:brightness(1.04)}.btn.secondary{background:#eef2fa;color:#51627d;box-shadow:none}.btn.ghost{background:transparent;color:#60718d;border:1px solid var(--line);box-shadow:none}.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.field label{display:block;color:#69768b;font-size:11px;margin-bottom:7px}.field input,.field select{width:100%;border:1px solid #dfe5ee;border-radius:9px;background:#fff;padding:11px 12px;outline:none;color:var(--ink);font-size:12px}.field input:focus,.field select:focus{border-color:#7897f5;box-shadow:0 0 0 3px #4778f51a}.form-actions{display:flex;gap:9px;margin-top:19px}.toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;font-size:11px}.notice{padding:12px 14px;border-radius:10px;background:#f1f5ff;color:#5671b5;font-size:11px;margin-bottom:15px}.toast{position:fixed;bottom:22px;left:22px;background:#172943;color:#fff;padding:13px 18px;border-radius:11px;box-shadow:0 10px 30px #15243b33;z-index:20;opacity:0;transform:translateY(12px);transition:.25s;pointer-events:none;font-size:12px;max-width:min(420px,90vw)}.toast.show{opacity:1;transform:translateY(0)}.hidden{display:none!important}.login-screen{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 20%,#2d4d7b 0,transparent 35%),linear-gradient(135deg,#101c33,#1b3153)}.login-card{width:min(420px,100%);background:#fff;border-radius:20px;padding:32px;box-shadow:0 25px 70px #08132666}.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:28px}.login-card h1{font-size:20px;margin:0 0 6px}.login-card p{font-size:11px;color:var(--muted);margin:0 0 23px}.login-card .field{margin-bottom:14px}.login-card .btn{width:100%;padding:13px;margin-top:8px}.login-error{font-size:11px;color:var(--red);margin-top:10px;min-height:18px}.mobile-menu{display:none;background:none;border:0;font-size:22px;color:var(--ink)}.empty{text-align:center;padding:28px;color:#9aa5b5;font-size:11px}.section-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.muted{color:var(--muted)}@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.grid-main{grid-template-columns:1fr}.content{padding:24px}.form-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:760px){.layout{grid-template-columns:1fr}.sidebar{position:fixed;right:-270px;width:258px;z-index:12;transition:.25s;box-shadow:-15px 0 40px #0a183044}.sidebar.open{right:0}.topbar{height:65px;padding:0 16px}.mobile-menu{display:block}.content{padding:20px 14px 35px}.welcome{align-items:flex-start;flex-direction:column}.kpis{gap:9px}.kpi{padding:13px}.kpi-value{font-size:20px}.kpi-top{font-size:10px}.form-grid{grid-template-columns:1fr}.page-title{align-items:flex-start;gap:10px}.date-chip{display:none}.status{display:none}.panel{padding:14px}.chart{gap:5px}.bar-label{font-size:8px}.top-actions{gap:8px}}@media(max-width:390px){.kpis{grid-template-columns:1fr 1fr}.kpi-value{font-size:17px}.quick{gap:7px}.quick button{padding:10px}}
 
-.scale-slicer{display:grid;grid-template-columns:minmax(180px,300px) 1fr;gap:8px;align-items:center;margin:10px 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafbfe}.scale-slicer label{font-size:11px;color:var(--ink)}.scale-slicer select{min-height:62px;border:1px solid #dfe5ee;border-radius:8px;padding:6px}.scale-slicer small{grid-column:1/-1;color:var(--muted);font-size:10px}.scale-table-wrap{max-height:62vh;border:1px solid var(--line);border-radius:10px}.scale-table{min-width:1120px}.scale-table thead{position:sticky;top:0;z-index:2}.scale-table th{background:#f7f9fd}.scale-table .scale-filters th{top:36px;background:#fff}.scale-filters input{width:100%;min-width:65px;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:10px}.scale-edit{min-width:100px;max-width:155px;border:1px solid #dfe5ee;border-radius:7px;padding:7px;font:inherit;font-size:11px;background:#fff}.scale-table td{padding:8px 9px}.scale-table tr:hover td{background:#fafcff}@media(max-width:760px){.scale-slicer{grid-template-columns:1fr}.scale-slicer small{grid-column:auto}}\n.date-control{display:block;width:100%;min-width:0}.date-display{cursor:pointer!important;background:#fff!important}
+.scale-slicer{display:grid;grid-template-columns:minmax(180px,300px) 1fr;gap:8px;align-items:center;margin:10px 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fafbfe}.scale-slicer label{font-size:11px;color:var(--ink)}.scale-slicer select{min-height:62px;border:1px solid #dfe5ee;border-radius:8px;padding:6px}.scale-slicer small{grid-column:1/-1;color:var(--muted);font-size:10px}.scale-table-wrap{max-height:62vh;border:1px solid var(--line);border-radius:10px}.scale-table{min-width:1120px}.scale-table thead{position:sticky;top:0;z-index:2}.scale-table th{background:#f7f9fd}.scale-table .scale-filters th{top:36px;background:#fff}.scale-filters input{width:100%;min-width:65px;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:10px}.scale-edit{min-width:100px;max-width:155px;border:1px solid #dfe5ee;border-radius:7px;padding:7px;font:inherit;font-size:11px;background:#fff}.scale-table td{padding:8px 9px}.scale-table tr:hover td{background:#fafcff}@media(max-width:760px){.scale-slicer{grid-template-columns:1fr}.scale-slicer small{grid-column:auto}}
+.date-control{display:block;width:100%;min-width:0}.date-display{cursor:pointer!important;background:#fff!important}
 .date-picker-popup{position:fixed;z-index:1000;width:286px;max-width:calc(100vw - 24px);padding:13px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px rgba(18,35,62,.2);direction:rtl}
 .date-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.date-picker-head strong{font-size:13px;color:var(--ink)}
 .date-picker-head button{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:#f7f9fc;color:var(--ink);font-size:18px}
@@ -150,12 +154,12 @@ tr:hover td{background:var(--surface-soft)}
  <div class="nav-label">گزارش‌گیری</div>
  <nav class="nav"><button data-page="reports"><span class="ico">▥</span>گزارش و خروجی Excel</button></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
+ <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
   <section class="page active" id="page-dashboard">
 <div class="arya-dashboard-shell">
@@ -269,7 +273,7 @@ tr:hover td{background:var(--surface-soft)}
   </section>
   <section class="page" id="page-reports">
    <div class="page-title"><div><h1>گزارش‌ها و خروجی اطلاعات</h1><p>گزارش عملکرد، کسورات و دریافت فایل Excel</p></div></div>
-   <div class="panel" style="margin-bottom:16px"><h3 style="font-size:14px;margin:0 0 14px">فیلتر بازه گزارش</h3><div class="toolbar"><label class="muted">از تاریخ</label><span class="date-control"><input type="text" id="reportFromDisplay" class="date-display" data-date-key="reportFrom" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="reportFrom" data-date-value="reportFrom"></span><label class="muted">تا تاریخ</label><span class="date-control"><input type="text" id="reportToDisplay" class="date-display" data-date-key="reportTo" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="reportTo" data-date-value="reportTo"></span><button class="btn" onclick="loadSummary()">محاسبه گزارش</button></div><div class="kpis" style="margin-top:15px">
+   <div class="panel" style="margin-bottom:16px"><h3 style="font-size:14px;margin:0 0 14px">فیلتر بازه گزارش</h3><div class="toolbar"><label class="muted">از تاریخ</label><span class="date-control"><input type="text" id="reportFromDisplay" class="date-display" data-date-key="reportFrom" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="reportFrom" data-date-value="reportFrom"></span><label class="muted">تا تاریخ</label><span class="date-control"><input type="text" id="reportToDisplay" class="date-display" data-date-key="reportTo" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="reportTo" data-date-value="reportTo"></span><button class="btn" onclick="loadSummary();loadContractorMonthlyReport()">محاسبه گزارش</button></div><div class="kpis" style="margin-top:15px">
     <div class="kpi" style="box-shadow:none;background:#f8faff"><div class="kpi-top" id="reportWeightLabel">وزن (تن)</div><div class="kpi-value" id="rWeight">۰</div></div>
     <div class="kpi" style="box-shadow:none;background:#f8faff"><div class="kpi-top">خدمات</div><div class="kpi-value" id="rServices">۰</div></div>
     <div class="kpi" style="box-shadow:none;background:#f8faff"><div class="kpi-top">ساعات کل</div><div class="kpi-value" id="rHours">۰</div></div>
@@ -278,10 +282,15 @@ tr:hover td{background:var(--surface-soft)}
     <div class="kpi" style="box-shadow:none;background:#fff9f0"><div class="kpi-top" id="rRetentionLabel">کسور ۱۰٪</div><div class="kpi-value" id="rRetention">۰</div></div>
     <div class="kpi" style="box-shadow:none;background:#f2fbf8"><div class="kpi-top">خالص</div><div class="kpi-value" id="rNet">۰</div></div>
    </div><div class="notice" id="reportScope"></div><div class="panel" style="margin-top:16px"><div class="panel-head"><h3>گزارش بر اساس دسته‌بندی مبنا</h3><button class="btn ghost" onclick="loadBaseCategoryReport()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>دسته‌بندی مبنا</th><th>وزن</th><th>خدمات</th><th>مبلغ</th><th>تعداد خلاصه‌ها</th></tr></thead><tbody id="baseCategoryReportRows"></tbody></table></div></div></div>
+   <div class="panel" style="margin-top:16px">
+    <div class="panel-head"><div><h3>گزارش ماهانه عملکرد پیمانکاران</h3><p class="muted">مبالغ وزنی و ساعتی، کسور حسن انجام کار و خالص قابل پرداخت در بازه انتخابی</p></div><div class="arya-row-actions"><button class="btn secondary" onclick="loadContractorMonthlyReport()">محاسبه</button><button class="btn" onclick="exportContractorMonthlyXlsx()">خروجی Excel</button></div></div>
+    <div class="table-wrap"><table><thead><tr><th>پیمانکار</th><th>وزن</th><th>خدمات</th><th>ساعات موظفی</th><th>اضافه‌کاری</th><th>خرید سوخت</th><th>مصرف سوخت</th><th>ناخالص</th><th>کسور</th><th>خالص پرداختی</th></tr></thead><tbody id="contractorMonthlyRows"><tr><td colspan="10" class="empty">برای محاسبه گزارش، دکمه محاسبه را بزنید.</td></tr></tbody></table></div>
+    <div class="notice" style="margin-top:10px">گزارش بر اساس پیمانکار متصل به دستگاه در زمان تهیه گزارش گروه‌بندی می‌شود. سوخت به‌صورت مقدار خرید و مصرف نمایش داده می‌شود و در مبلغ ناخالص وارد نمی‌شود.</div>
+   </div>
    <div class="grid-main">
     <div class="panel"><h3 style="font-size:14px;margin:0 0 8px">خروجی عملیات وزنی</h3><p class="muted" style="font-size:11px">دریافت فایل Excel از اطلاعات ثبت‌شده در بازه انتخابی</p><button class="btn" onclick="exportXlsx()">دریافت فایل Excel</button></div>
-    <div class="panel" style="grid-column:1/-1"><h3 style="font-size:14px;margin:0 0 8px">تعیین مبنا بر اساس نوع بار و پله</h3><p class="muted" style="font-size:11px">ترکیب نوع بار و پله به یک نام مبنا نگاشت می‌شود.</p><div class="form-grid"><div class="field"><label>نوع بار</label><input id="mapCargo" placeholder="مثلاً کلینکر"></div><div class="field"><label>پله</label><select id="mapPella"><option value="">انتخاب پله</option></select></div><div class="field"><label>نام مبنا</label><input id="mapBase" placeholder="نام مبنا"></div><div class="field"><label>دسته‌بندی مبنا</label><select id="mapBaseCategory"><option value="">انتخاب دسته‌بندی</option></select></div></div><div class="form-actions"><button class="btn" onclick="saveBaseMapping()">ثبت / به‌روزرسانی نگاشت</button></div><div class="table-wrap"><table><thead><tr><th>نوع بار</th><th>پله</th><th>نام مبنا</th><th>دسته‌بندی</th><th>عملیات</th></tr></thead><tbody id="baseMappingRows"></tbody></table></div></div>
-     <div class="panel" style="grid-column:1/-1"><div class="panel-head"><div><h3 style="font-size:14px;margin:0 0 6px">ورود و بازسازی اطلاعات باسکول</h3><small class="muted">۵ ستون اول اجباری هستند؛ پله و بارگیری برای هر ردیف قابل انتخاب و ویرایش‌اند.</small></div><button class="btn secondary" onclick="downloadTemplate()">دریافت قالب Excel</button></div><div class="toolbar"><input id="xlsxFile" type="file" accept=".xlsx"><button class="btn" onclick="previewScaleXlsx()">بارگذاری و نمایش اطلاعات</button></div><div id="scalePreviewArea" style="margin-top:16px"></div></div>
+    <div class="panel" id="baseMappingPanel" style="grid-column:1/-1"><h3 style="font-size:14px;margin:0 0 8px">تعیین مبنا بر اساس نوع بار و پله</h3><p class="muted" style="font-size:11px">ترکیب نوع بار و پله به یک نام مبنا نگاشت می‌شود.</p><div class="form-grid"><div class="field"><label>نوع بار</label><input id="mapCargo" placeholder="مثلاً کلینکر"></div><div class="field"><label>پله</label><select id="mapPella"><option value="">انتخاب پله</option></select></div><div class="field"><label>نام مبنا</label><input id="mapBase" placeholder="نام مبنا"></div><div class="field"><label>دسته‌بندی مبنا</label><select id="mapBaseCategory"><option value="">انتخاب دسته‌بندی</option></select></div></div><div class="form-actions"><button class="btn" onclick="saveBaseMapping()">ثبت / به‌روزرسانی نگاشت</button></div><div class="table-wrap"><table><thead><tr><th>نوع بار</th><th>پله</th><th>نام مبنا</th><th>دسته‌بندی</th><th>عملیات</th></tr></thead><tbody id="baseMappingRows"></tbody></table></div></div>
+     <div class="panel" id="scaleImportPanel" style="grid-column:1/-1"><div class="panel-head"><div><h3 style="font-size:14px;margin:0 0 6px">ورود و بازسازی اطلاعات باسکول</h3><small class="muted">۵ ستون اول اجباری هستند؛ پله و بارگیری برای هر ردیف قابل انتخاب و ویرایش‌اند.</small></div><button class="btn secondary" onclick="downloadTemplate()">دریافت قالب Excel</button></div><div class="toolbar"><input id="xlsxFile" type="file" accept=".xlsx"><button class="btn" onclick="previewScaleXlsx()">بارگذاری و نمایش اطلاعات</button></div><div id="scalePreviewArea" style="margin-top:16px"></div></div>
    </div>
   </section>
 
@@ -299,7 +308,7 @@ tr:hover td{background:var(--surface-soft)}
   </section>
   <section class="page" id="page-settings">
    <div class="page-title"><div><h1>تنظیمات شرکت</h1><p>تنظیمات عمومی نمایش، واحدها و محاسبات سامانه</p></div></div>
-   <div class="panel">
+   <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
      <div class="form-grid">
       <div class="field"><label>نام شرکت</label><input id="settingCompanyName" name="companyName" maxlength="200" required placeholder="نام رسمی شرکت یا پیمانکار"></div>
@@ -313,7 +322,40 @@ tr:hover td{background:var(--surface-soft)}
      <div class="form-actions"><button class="btn" type="submit" id="saveSettingsBtn">ذخیره تنظیمات</button><button class="btn ghost" type="button" onclick="loadSettings()">بازخوانی</button></div>
     </form>
    </div>
+   <div class="panel" style="margin-top:16px">
+    <h3 style="font-size:14px;margin:0 0 12px">تغییر رمز عبور حساب خود</h3>
+    <form id="selfPasswordForm">
+     <div class="form-grid">
+      <div class="field"><label>رمز عبور فعلی</label><input id="selfCurrentPassword" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label>رمز عبور جدید (حداقل ۱۰ نویسه)</label><input id="selfNewPassword" type="password" minlength="10" autocomplete="new-password" required></div>
+      <div class="field"><label>تکرار رمز جدید</label><input id="selfConfirmPassword" type="password" minlength="10" autocomplete="new-password" required></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit">تغییر رمز عبور</button></div>
+    </form>
+   </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
+  </section>
+  <section class="page" id="page-users">
+   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div></div>
+   <div class="panel">
+    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
+    <form id="userForm">
+     <div class="form-grid">
+      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
+      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
+      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
+    </form>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
+    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی JSON از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
+    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
+   </div>
   </section>
   <section class="page" id="page-appearance">
    <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
@@ -351,7 +393,8 @@ tr:hover td{background:var(--surface-soft)}
 <div id="toast" class="toast"></div>
 <script>
 'use strict';
-let token=localStorage.getItem('irp_token')||'',currentUser='',devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
+let deferredInstallPrompt=null;
+let token=localStorage.getItem('irp_token')||'',currentUser='',currentUserRole=localStorage.getItem('irp_role')||'',users=[],editingUserId=null,devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
 const appearanceDefaults={mode:'system',skin:'ocean'};
 const appearanceState={mode:localStorage.getItem('irp_theme_mode')||appearanceDefaults.mode,skin:localStorage.getItem('irp_theme_skin')||appearanceDefaults.skin};
 const systemThemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -455,7 +498,18 @@ const api=async(path,opts={})=>{
 };
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
-function showShell(user){currentUser=user||'کاربر';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;$('installAppBtn').hidden=false;});
+window.addEventListener('appinstalled',()=>{$('installAppBtn').hidden=true;deferredInstallPrompt=null;toast('برنامه آریا روی دستگاه نصب شد.')});
+async function installAryaApp(){
+ if(!deferredInstallPrompt)return;
+ deferredInstallPrompt.prompt();
+ const choice=await deferredInstallPrompt.userChoice;
+ if(choice?.outcome==='accepted')toast('درخواست نصب آریا پذیرفته شد.');
+ deferredInstallPrompt=null;$('installAppBtn').hidden=true;
+}
+
+function notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}
+function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';const isAdmin=currentUserRole==='Admin',canManage=isAdmin||currentUserRole==='Manager',isViewer=currentUserRole==='Viewer';document.body.dataset.role=currentUserRole;$('usersNav').hidden=!isAdmin;$('companySettingsPanel').hidden=!isAdmin;$('baseMappingPanel').hidden=!canManage;$('scaleImportPanel').hidden=!canManage;['deviceForm','contractorForm','rateForm','pellaForm','baseCategoryForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=!canManage}});if(isViewer)['weightForm','hoursForm','fuelForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=true}});$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
  if(btn.disabled)return;
@@ -474,17 +528,68 @@ async function login(){
   token=x.accessToken;
   localStorage.setItem('irp_token',token);
   localStorage.setItem('irp_user',x.username);
-  showShell(x.username);
+  localStorage.setItem('irp_role',x.role||'');
+  currentUserRole=x.role||'';
+  notifyServiceWorkerAuth();
+  showShell(x.username,x.role);
   // Authentication is complete here. Dashboard loading must never keep the login button spinning.
   void boot();
  }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
  finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
 }
-function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
+function logout(){navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_USER_CACHE'});token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
+
+$('selfPasswordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const currentPassword=$('selfCurrentPassword').value,newPassword=$('selfNewPassword').value,confirmPassword=$('selfConfirmPassword').value;
+ if(newPassword!==confirmPassword)return toast('رمز جدید و تکرار آن یکسان نیستند.');
+ try{
+  await post('/api/auth/change-password',{currentPassword,newPassword});
+  $('selfPasswordForm').reset();toast('رمز عبور حساب شما با موفقیت تغییر کرد.');
+ }catch(err){toast(err.message)}
+});
+let usersLoaded=false;
+const roleNames={Admin:'مدیر سامانه',Manager:'مدیر اجرایی',Operator:'اپراتور',Viewer:'فقط مشاهده'};
+async function loadUsers(){
+ if(currentUserRole!=='Admin')return;
+ try{
+  users=await api('/api/users');
+  $('userRows').innerHTML=users.map(u=>'<tr><td><b>'+esc(u.username)+'</b></td><td>'+esc(roleNames[u.role]||u.role)+'</td><td><span class="pill '+(u.isActive?'arya-active':'arya-inactive')+'">'+(u.isActive?'فعال':'غیرفعال')+'</span></td><td><div class="arya-row-actions"><button class="btn ghost" onclick="editUser('+u.id+')">ویرایش</button><button class="btn secondary" onclick="toggleUserStatus('+u.id+','+(!u.isActive)+')">'+(u.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button><button class="btn ghost" onclick="resetUserPassword('+u.id+')">تغییر رمز</button></div></td></tr>').join('')||emptyRow(4);
+  usersLoaded=true;
+ }catch(e){toast(e.message)}
+}
+function resetUserForm(){
+ editingUserId=null;$('userForm').reset();$('userPassword').required=true;$('userPasswordHint').textContent='حداقل ۱۰ نویسه';$('userFormTitle').textContent='ایجاد کاربر جدید';$('saveUserBtn').textContent='ثبت کاربر';$('cancelUserEdit').hidden=true;
+}
+function editUser(id){
+ const u=users.find(x=>x.id===id);if(!u)return;
+ editingUserId=id;$('userName').value=u.username;$('userRole').value=u.role;$('userPassword').value='';$('userPassword').required=false;$('userPasswordHint').textContent='برای حفظ رمز فعلی خالی بگذارید';$('userFormTitle').textContent='ویرایش حساب کاربری';$('saveUserBtn').textContent='ذخیره تغییرات';$('cancelUserEdit').hidden=false;go('users');
+}
+$('userForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const username=$('userName').value.trim(),password=$('userPassword').value,role=$('userRole').value;
+ try{
+  if(editingUserId){
+   await api('/api/users/'+editingUserId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,role})});
+   if(password)await post('/api/users/'+editingUserId+'/password',{newPassword:password});
+  }else await post('/api/users',{username,password,role});
+  resetUserForm();await loadUsers();toast('اطلاعات کاربر ذخیره شد.');
+ }catch(e){toast(e.message)}
+});
+async function toggleUserStatus(id,isActive){
+ try{await api('/api/users/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadUsers();toast('وضعیت حساب به‌روزرسانی شد.')}catch(e){toast(e.message)}
+}
+async function resetUserPassword(id){
+ const value=prompt('رمز عبور جدید را وارد کنید (حداقل ۱۰ نویسه):');if(value===null)return;
+ try{await post('/api/users/'+id+'/password',{newPassword:value});toast('رمز عبور تغییر کرد.')}catch(e){toast(e.message)}
+}
+async function downloadAdminBackup(){
+ try{const blob=await api('/api/admin/backup');downloadBlob(blob,'Arya-Backup-'+new Date().toISOString().slice(0,10)+'.json');toast('نسخه پشتیبان دریافت شد.')}catch(e){toast(e.message)}
+}
 
 async function loadSettings(){
  try{
@@ -619,6 +724,25 @@ async function loadBaseMappings(){try{const rows=await api('/api/base-mappings')
 function assignBaseMapping(id){const x=baseMappings.find(y=>y.id===id);if(!x)return;$('mapCargo').value=x.cargoType;$('mapPella').value=x.pella;$('mapBase').value=x.baseName||'';$('mapBaseCategory').value=x.baseCategoryId||'';$('mapBase').focus();toast('نام مبنا و دسته‌بندی این کلید را انتخاب و ثبت کنید.')}
 async function revalidateScaleRows(){const rows=window.irpScalePreviewRows||[];for(const row of rows){row.errors=(row.errors||[]).filter(e=>!e.includes('کلید مبنا')&&!e.includes('مبنای این نوع بار')&&!e.includes('دسته‌بندی فعال')&&!e.includes('انتخاب پله')&&!e.includes('پله انتخاب‌شده'));if(!row.pella){row.errors.push('انتخاب پله برای تعیین مبنا الزامی است.');}else if(!pellas.some(p=>p.name===row.pella)){row.errors.push('پله انتخاب‌شده در فهرست پله‌های فعال وجود ندارد؛ پله را اصلاح کنید.');}else{const m=baseMappings.find(x=>x.matchKey===scaleMappingKey(row.cargoType,row.pella));if(!m)row.errors.push('کلید مبنا تعریف نشده است؛ آن را دسته‌بندی کنید یا پله را اصلاح کنید.');else if(!m.isAssigned)row.errors.push('این کلید مبنا هنوز تخصیص نیافته است.');else{row.baseName=m.baseName;row.baseCategoryName=m.baseCategoryName;}}row.canImport=!(row.errors||[]).length;}if($('scaleReadyCount'))$('scaleReadyCount').textContent=fmt(rows.filter(x=>x.canImport).length);if($('scalePreviewRows'))filterScaleRows();}
 async function saveBaseMapping(){const cargo=$('mapCargo').value.trim(),pella=$('mapPella').value,base=$('mapBase').value.trim(),categoryId=Number($('mapBaseCategory').value);if(!cargo||!pella||!base||!categoryId)return toast('نوع بار، پله، نام مبنا و دسته‌بندی را کامل کنید.');try{await post('/api/base-mappings',{cargoType:cargo,pella,baseName:base,baseCategoryId:categoryId});$('mapCargo').value='';$('mapPella').value='';$('mapBase').value='';$('mapBaseCategory').value='';await loadBaseMappings();await revalidateScaleRows();toast('نگاشت مبنا و دسته‌بندی ذخیره شد؛ اعتبار ردیف‌های بارگذاری‌شده دوباره بررسی شد.')}catch(e){toast(e.message)}}
+let contractorReportRows=[];
+async function loadContractorMonthlyReport(){
+ try{
+  const q=new URLSearchParams();
+  if($('reportFrom')?.value)q.set('from',$('reportFrom').value);
+  if($('reportTo')?.value)q.set('to',$('reportTo').value);
+  contractorReportRows=await api('/api/reports/contractor-monthly'+(q.size?'?'+q:''));
+  $('contractorMonthlyRows').innerHTML=contractorReportRows.map(x=>'<tr><td><b>'+esc(x.contractorName)+'</b></td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmt(x.regularHours)+'</td><td>'+fmt(x.overtimeHours)+'</td><td>'+fmt(x.fuelPurchase)+'</td><td>'+fmt(x.fuelConsumption)+'</td><td>'+fmtMoney(x.grossAmount)+'</td><td>'+fmtMoney(x.retentionAmount)+'</td><td><b>'+fmtMoney(x.netAmount)+'</b></td></tr>').join('')||emptyRow(10);
+ }catch(e){toast(e.message)}
+}
+async function exportContractorMonthlyXlsx(){
+ try{
+  const q=new URLSearchParams();
+  if($('reportFrom')?.value)q.set('from',$('reportFrom').value);
+  if($('reportTo')?.value)q.set('to',$('reportTo').value);
+  const blob=await api('/api/reports/contractor-monthly-xlsx'+(q.size?'?'+q:''));
+  downloadBlob(blob,'Arya-Contractor-Monthly-Report.xlsx');
+ }catch(e){toast(e.message)}
+}
 async function loadBaseCategoryReport(){try{const q=new URLSearchParams();if($('reportFrom')?.value)q.set('from',$('reportFrom').value);if($('reportTo')?.value)q.set('to',$('reportTo').value);const rows=await api('/api/reports/base-categories'+(q.size?'?'+q:''));$('baseCategoryReportRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.category||'بدون دسته‌بندی')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtMoney(x.amount)+'</td><td>'+fmt(x.rows)+'</td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
 async function deleteBaseMapping(id){if(!confirm('نگاشت انتخاب‌شده حذف شود؟'))return;try{await api('/api/base-mappings/'+id,{method:'DELETE'});await loadBaseMappings()}catch(e){toast(e.message)}}
 async function previewScaleXlsx(){
@@ -684,9 +808,26 @@ async function finalizeScaleImport(){
 async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'Arya-Scale-Import-Template.xlsx')}catch(e){toast(e.message)}}
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
-if(token){showShell(localStorage.getItem('irp_user')||'کاربر');boot()} 
+if(token){try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot()} 
 </script>
 <script>
-if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+ window.addEventListener('load', async () => {
+  try {
+   const registration = await navigator.serviceWorker.register('/sw.js');
+   await navigator.serviceWorker.ready;
+   notifyServiceWorkerAuth();
+   navigator.serviceWorker.addEventListener('controllerchange', notifyServiceWorkerAuth);
+   window.addEventListener('online', () => navigator.serviceWorker.controller?.postMessage({type:'FLUSH_QUEUE'}));
+   navigator.serviceWorker.addEventListener('message', event => {
+    const data=event.data||{};
+    if(data.type==='OFFLINE_QUEUED')toast('ارتباط قطع است؛ عملیات در صف آفلاین ذخیره شد و پس از اتصال ارسال می‌شود.');
+    if(data.type==='OFFLINE_SYNC_FINISHED'&&data.completed)toast('همگام‌سازی انجام شد؛ عملیات ارسال‌شده: '+fmt(data.completed));
+    if(data.type==='OFFLINE_SYNC_REJECTED')toast('یکی از عملیات‌های آفلاین به دلیل اعتبارسنجی سرور پذیرفته نشد؛ شناسه صف: '+data.id);
+   });
+   if(token)(registration.active||registration.waiting||registration.installing)?.postMessage({type:'AUTH_TOKEN',token});
+  } catch {}
+ });
+}
 </script>
 </body></html>
