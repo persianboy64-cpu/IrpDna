@@ -2,7 +2,7 @@ const CACHE_NAME = 'arya-shell-v3';
 const API_CACHE = 'arya-api-v3';
 const DB_NAME = 'arya-offline-queue';
 const DB_VERSION = 1;
-let activeToken = '';
+let activeToken = '';\nlet activeUserId = '';\n\nfunction userIdFromToken(token) {\n  try {\n    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));\n    return String(payload.nameid || payload.sub || payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] || '');\n  } catch { return ''; }\n}
 
 const APP_SHELL = [
   '/',
