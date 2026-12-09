@@ -546,7 +546,8 @@ async function resetUserPassword(id){
 async function downloadAdminBackup(){
  try{const blob=await api('/api/admin/backup');downloadBlob(blob,'Arya-Backup-'+new Date().toISOString().slice(0,10)+'.json');toast('نسخه پشتیبان دریافت شد.')}catch(e){toast(e.message)}
 }
-\nasync function loadSettings(){
+
+async function loadSettings(){
  try{
   companySettings=await api('/api/settings');
   const companyName=companySettings.companyName||'سامانه عملیات پیمانکار';
