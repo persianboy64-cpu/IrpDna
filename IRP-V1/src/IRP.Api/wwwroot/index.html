@@ -375,7 +375,7 @@ async function saveBaseMapping(){const cargo=$('mapCargo').value.trim(),pella=$(
 async function deleteBaseMapping(id){if(!confirm('نگاشت انتخاب‌شده حذف شود؟'))return;try{await api('/api/base-mappings/'+id,{method:'DELETE'});await loadBaseMappings()}catch(e){toast(e.message)}}
 async function previewScaleXlsx(){
  const f=$('xlsxFile').files[0];if(!f)return toast('ابتدا فایل Excel را انتخاب کنید.');
- try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/scale-preview-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error(x.message||'اعتبارسنجی فایل ناموفق بود.');scaleImportDevices=x.devices||[];renderScalePreview(x);toast('اطلاعات بارگذاری شد؛ ردیف‌های معتبر: '+fmt(x.ready)+' از '+fmt(x.total))}
+ try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/scale-preview-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error(x.message||'اعتبارسنجی فایل ناموفق بود.');scaleImportDevices=x.devices||[];baseMappings=await api('/api/base-mappings');renderScalePreview(x);toast('اطلاعات بارگذاری شد؛ ردیف‌های معتبر: '+fmt(x.ready)+' از '+fmt(x.total))}
  catch(e){toast(e.message)}
 }
 function scaleCellFilter(row,field){return String(row[field]??'').toLocaleLowerCase('fa').includes(String($('scaleFilter_'+field)?.value||'').trim().toLocaleLowerCase('fa'))}
@@ -391,9 +391,11 @@ function filterScaleRows(){
   return '<tr><td>'+esc(x.cargoType)+'</td><td>'+fmt(x.weight)+'</td><td>'+esc(x.operationTime)+'</td><td>'+esc(x.operationDate)+'</td><td>'+esc(x.vehiclePlate)+'</td><td><input class="scale-edit" value="'+esc(x.pella||'')+'" placeholder="پله" onchange="updateScaleRow('+i+',\'pella\',this.value)"></td><td><select class="scale-edit" onchange="updateScaleRow('+i+',\'loadingDeviceCode\',this.value)">'+opts+'</select></td><td>'+fmt(x.service)+'</td><td>'+esc(x.carrierDeviceCode||'—')+'</td><td>'+error+'</td></tr>';
  }).join('')||'<tr><td colspan="10" class="empty">ردیفی با این فیلترها یافت نشد.</td></tr>';
 }
+function scaleMappingKey(c,p){const clean=x=>String(x||'').normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').trim().replace(/\\s+/g,' ').toUpperCase();return clean(c)+'|'+clean(p)}
 function updateScaleRow(index,field,value){
  const row=window.irpScalePreviewRows?.[index];if(!row)return;row[field]=value;
  if(field==='loadingDeviceCode'){row.errors=(row.errors||[]).filter(x=>!x.includes('دستگاه بارگیری'));if(value&&!scaleImportDevices.some(d=>d.code===value))row.errors.push('کد دستگاه بارگیری معتبر یا فعال نیست.')}
+ if(field==='pella'){row.errors=(row.errors||[]).filter(x=>!x.includes('مبنای این نوع بار'));row.baseName='';if(value.trim()){const m=baseMappings.find(x=>x.matchKey===scaleMappingKey(row.cargoType,value));if(m)row.baseName=m.baseName;else row.errors.push('مبنای این نوع بار و پله تعریف نشده است.')}}
  row.canImport=!(row.errors||[]).length;
  $('scaleReadyCount').textContent=fmt(window.irpScalePreviewRows.filter(x=>x.canImport).length);
  filterScaleRows();
