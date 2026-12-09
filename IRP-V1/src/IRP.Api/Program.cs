@@ -54,24 +54,33 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api") &&
-        HttpMethods.IsPost(context.Request.Method) ||
-        context.Request.Path.StartsWithSegments("/api") &&
-        (HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method)))
+    var isApiWrite = context.Request.Path.StartsWithSegments("/api") &&
+        (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) ||
+         HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method));
+    if (isApiWrite)
     {
         var path = context.Request.Path.Value ?? "";
-        var role = context.User.FindFirst(ClaimTypes.Role)?.Value ?? "";
-        var adminOnly = path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
-        var allowed = adminOnly
-            ? string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            : role is "Admin" or "Manager" or "Operator";
-        if (!allowed) { context.Response.StatusCode = StatusCodes.Status403Forbidden; await context.Response.WriteAsync("سطح دسترسی برای این عملیات کافی نیست."); return; }
+        var publicLogin = path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+        var selfService = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase);
+        if (!publicLogin)
+        {
+            var role = context.User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+            var adminOnly = path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
+            var allowed = selfService || (adminOnly
+                ? string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+                : role is "Admin" or "Manager" or "Operator");
+            if (!allowed)
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync("سطح دسترسی برای این عملیات کافی نیست.");
+                return;
+            }
+        }
     }
     await next();
 });
-
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
