@@ -1,4 +1,6 @@
-# IRP V1 — Operational MVP
+# سامانه هوشمند مدیریت پیمانکار آریا
+
+نسخه آزمایشی سامانه مدیریت عملیات و گزارش‌های پیمانکاران.
 
 This is the first working server-side slice of IRP. It is not a mock UI: it persists contractors, devices, rates, weight operations and hour records in PostgreSQL; calculates weight-operation amounts using the latest effective rate; produces summary totals with the 10% retention; and imports/exports Excel workbooks.
 
