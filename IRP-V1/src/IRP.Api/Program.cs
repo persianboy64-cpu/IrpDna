@@ -62,15 +62,17 @@ app.Use(async (context, next) =>
         var path = context.Request.Path.Value ?? "";
         var publicLogin = path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
         var selfService = path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase);
-        if (!publicLogin)
+        if (!publicLogin && !selfService)
         {
             var role = context.User.FindFirst(ClaimTypes.Role)?.Value ?? "";
             var adminOnly = path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
-            var allowed = selfService || (adminOnly
-                ? string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-                : role is "Admin" or "Manager" or "Operator");
+            var operatorAllowed = path.StartsWith("/api/operations", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/import/scale-preview-xlsx", StringComparison.OrdinalIgnoreCase);
+            var allowed = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+                || (!adminOnly && string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase))
+                || (!adminOnly && string.Equals(role, "Operator", StringComparison.OrdinalIgnoreCase) && operatorAllowed);
             if (!allowed)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
