@@ -27,7 +27,6 @@ var workRoot = Path.Combine(
 var stageDirectory = Path.Combine(parentDirectory, ".arya-update-" + Guid.NewGuid().ToString("N"));
 var backupDirectory = Path.Combine(workRoot, "backup-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"));
 var copiedFiles = new List<string>();
-var backedUpFiles = new List<string>();
 
 try
 {
@@ -67,10 +66,9 @@ try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
             File.Copy(destination, backup, overwrite: true);
-            backedUpFiles.Add(relative);
         }
-        File.Copy(source, destination, overwrite: true);
         copiedFiles.Add(relative);
+        File.Copy(source, destination, overwrite: true);
     }
 
     var start = new ProcessStartInfo(Path.Combine(installDirectory, "AryaContractorManagement.exe"))
