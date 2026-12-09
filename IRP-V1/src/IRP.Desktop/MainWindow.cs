@@ -1,6 +1,6 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
-using System.Diagnostics;
+using System.Diagnostics;\nusing System.Net;\nusing System.Net.NetworkInformation;
 using System.Net;
 
 namespace AryaContractorManagement;
@@ -13,7 +13,7 @@ public sealed class MainWindow : Form
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AryaContractorManagement", "Data");
     private Process? _server;
-    private const string LocalUrl = "http://127.0.0.1:5187";
+    private const string LocalUrl = "http://127.0.0.1:5187";\n    private readonly bool _lanMode = Environment.GetCommandLineArgs().Any(x => string.Equals(x, "--lan", StringComparison.OrdinalIgnoreCase));
 
     public MainWindow()
     {
@@ -54,7 +54,7 @@ public sealed class MainWindow : Form
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            start.Environment["ASPNETCORE_URLS"] = LocalUrl;
+            start.Environment["ASPNETCORE_URLS"] = _lanMode ? "http://0.0.0.0:5187" : LocalUrl;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             start.Environment["IRP_STORAGE"] = "sqlite";
             start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
@@ -96,7 +96,7 @@ public sealed class MainWindow : Form
                     ? "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite"
                     : "بارگذاری رابط آریا ناموفق بود.";
             };
-            _web.Source = new Uri(LocalUrl);
+            _web.Source = new Uri(LocalUrl);\n            if (_lanMode)\n            {\n                var addresses = GetLanAddresses();\n                var message = addresses.Count == 0 ? "نشانی IPv4 شبکه پیدا نشد." : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));\n                BeginInvoke(() => MessageBox.Show(this, "میزبان شبکه آریا فعال شد. دستگاه‌های متصل به همین شبکه می‌توانند از نشانی زیر وارد شوند.\n\n" + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.", "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information));\n            }
         }
         catch (Exception ex)
         {
@@ -107,7 +107,7 @@ public sealed class MainWindow : Form
         }
     }
 
-    private async Task WaitForServerAsync()
+    private static List<string> GetLanAddresses()\n    {\n        return NetworkInterface.GetAllNetworkInterfaces()\n            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)\n            .SelectMany(n => n.GetIPProperties().UnicastAddresses)\n            .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))\n            .Select(a => a.Address.ToString()).Distinct().ToList();\n    }\n\n    private async Task WaitForServerAsync()
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
         for (var attempt = 0; attempt < 60; attempt++)
