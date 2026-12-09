@@ -1,8 +1,13 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Reflection;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace AryaContractorManagement;
 
@@ -14,7 +19,10 @@ public sealed class MainWindow : Form
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AryaContractorManagement", "Data");
     private Process? _server;
+    private bool _updateCheckRunning;
     private const string LocalUrl = "http://127.0.0.1:5187";
+    private const string UpdateManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
+    private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
     private readonly bool _lanMode = Environment.GetCommandLineArgs().Any(x => string.Equals(x, "--lan", StringComparison.OrdinalIgnoreCase));
 
     public MainWindow()
@@ -27,12 +35,21 @@ public sealed class MainWindow : Form
         BackColor = Color.FromArgb(16, 28, 51);
         Icon = SystemIcons.Application;
 
+        var menu = new MenuStrip { BackColor = Color.FromArgb(235, 240, 248), RightToLeft = RightToLeft.Yes };
+        var appMenu = new ToolStripMenuItem("برنامه");
+        var updateItem = new ToolStripMenuItem("بررسی بروزرسانی");
+        updateItem.Click += async (_, _) => await CheckForUpdatesAsync(showNoUpdate: true);
+        appMenu.DropDownItems.Add(updateItem);
+        menu.Items.Add(appMenu);
+
         var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
         _status.ForeColor = Color.White;
         strip.Items.Add(_status);
         Controls.Add(_web);
+        Controls.Add(menu);
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
+        menu.Dock = DockStyle.Top;
 
         Load += async (_, _) => await InitializeOfflineAsync();
         FormClosed += (_, _) => StopLocalServer();
@@ -62,7 +79,7 @@ public sealed class MainWindow : Form
             start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
-            start.Environment["Jwt__SigningKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+            start.Environment["Jwt__SigningKey"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
             start.Environment["IRP_ADMIN_USERNAME"] = "admin";
             start.Environment["IRP_ADMIN_PASSWORD"] = "Arya@12345";
             start.Environment["Cors__Origins__0"] = LocalUrl;
@@ -111,6 +128,9 @@ public sealed class MainWindow : Form
                     + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.",
                     "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
             }
+
+            // Check quietly at startup; users can also run the check from the Program menu.
+            _ = CheckForUpdatesAsync(showNoUpdate: false);
         }
         catch (Exception ex)
         {
@@ -119,6 +139,159 @@ public sealed class MainWindow : Form
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private async Task CheckForUpdatesAsync(bool showNoUpdate)
+    {
+        if (_updateCheckRunning) return;
+        _updateCheckRunning = true;
+        try
+        {
+            _status.Text = "در حال بررسی نسخه جدید...";
+            using var response = await UpdateHttp.GetAsync(UpdateManifestUrl, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            var manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>();
+            if (manifest is null || !Version.TryParse(NormalizeVersion(manifest.Version), out var latest))
+                throw new InvalidDataException("اطلاعات نسخه جدید معتبر نیست.");
+            if (!Uri.TryCreate(manifest.DownloadUrl, UriKind.Absolute, out var downloadUri) ||
+                downloadUri.Scheme != Uri.UriSchemeHttps ||
+                downloadUri.Host != "github.com" ||
+                !IsSha256(manifest.Sha256))
+                throw new InvalidDataException("نشانی یا شناسه صحت فایل به‌روزرسانی معتبر نیست.");
+
+            var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0);
+            if (latest <= current)
+            {
+                _status.Text = "نسخه آریا به‌روز است.";
+                if (showNoUpdate)
+                    MessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + current.ToString(3),
+                        "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
+            var answer = MessageBox.Show(this,
+                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
+                + "\nنسخه جدید: " + latest.ToString(3)
+                + (manifest.SizeBytes > 0 ? "\nحجم تقریبی: " + FormatBytes(manifest.SizeBytes) : "")
+                + "\n\nتغییرات:\n" + notes
+                + "\n\nپس از دانلود، برنامه بسته و نسخه جدید نصب می‌شود. پایگاه‌داده و اطلاعات شما در مسیر جداگانه باقی می‌ماند.\n\nاکنون به‌روزرسانی شود؟",
+                "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (answer != DialogResult.Yes)
+            {
+                _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
+                return;
+            }
+
+            await DownloadAndInstallUpdateAsync(downloadUri, manifest.Sha256);
+        }
+        catch (HttpRequestException)
+        {
+            _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
+            if (showNoUpdate) MessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
+                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (TaskCanceledException)
+        {
+            _status.Text = "بررسی یا دانلود به‌روزرسانی لغو شد.";
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
+            if (showNoUpdate) MessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
+                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _updateCheckRunning = false;
+        }
+    }
+
+    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash)
+    {
+        var updateDirectory = Path.Combine(_dataDirectory, "Updates");
+        Directory.CreateDirectory(updateDirectory);
+        var archivePath = Path.Combine(updateDirectory, "arya-update-" + Guid.NewGuid().ToString("N") + ".zip");
+        using var progressDialog = new UpdateProgressDialog();
+        progressDialog.Show(this);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+            using var response = await UpdateHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, progressDialog.CancellationToken);
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength;
+            await using var input = await response.Content.ReadAsStreamAsync(progressDialog.CancellationToken);
+            await using var output = new FileStream(archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
+            var buffer = new byte[1024 * 128];
+            long received = 0;
+            while (true)
+            {
+                var count = await input.ReadAsync(buffer, progressDialog.CancellationToken);
+                if (count == 0) break;
+                await output.WriteAsync(buffer.AsMemory(0, count), progressDialog.CancellationToken);
+                received += count;
+                progressDialog.Report(received, total);
+            }
+            await output.FlushAsync(progressDialog.CancellationToken);
+            progressDialog.Complete();
+        }
+        catch
+        {
+            try { if (File.Exists(archivePath)) File.Delete(archivePath); } catch { }
+            throw;
+        }
+
+        await using (var file = File.OpenRead(archivePath))
+        {
+            var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file));
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
+                throw new InvalidDataException("فایل دانلودشده با اطلاعات انتشار مطابقت ندارد؛ نصب متوقف شد.");
+        }
+
+        var helperDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AryaContractorManagement", "Updater");
+        Directory.CreateDirectory(helperDirectory);
+        var helperName = "AryaUpdater-" + Guid.NewGuid().ToString("N") + ".exe";
+        var helperPath = Path.Combine(helperDirectory, helperName);
+        using (var package = ZipFile.OpenRead(archivePath))
+        {
+            var updaterEntry = package.GetEntry("AryaUpdater.exe")
+                ?? throw new InvalidDataException("ابزار نصب در بسته به‌روزرسانی پیدا نشد.");
+            await using var updaterInput = updaterEntry.Open();
+            await using var updaterOutput = new FileStream(helperPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await updaterInput.CopyToAsync(updaterOutput);
+        }
+
+        var start = new ProcessStartInfo(helperPath) { UseShellExecute = true, WorkingDirectory = helperDirectory };
+        start.ArgumentList.Add(Environment.ProcessId.ToString());
+        start.ArgumentList.Add(archivePath);
+        start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        start.ArgumentList.Add(expectedHash);
+        if (_lanMode) start.ArgumentList.Add("--lan");
+        var updaterProcess = Process.Start(start) ?? throw new InvalidOperationException("ابزار نصب به‌روزرسانی اجرا نشد.");
+        updaterProcess.Dispose();
+        _status.Text = "به‌روزرسانی آماده نصب است؛ برنامه در حال بسته‌شدن...";
+        Close();
+    }
+
+    private static string NormalizeVersion(string value)
+    {
+        var parts = (value ?? "").Split('.');
+        return parts.Length == 3 ? value + ".0" : value;
+    }
+
+    private static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB"];
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
+        return size.ToString("0.0") + " " + units[unit];
     }
 
     private static List<string> GetLanAddresses()
@@ -157,5 +330,78 @@ public sealed class MainWindow : Form
             _server?.Dispose();
         }
         catch { }
+    }
+
+    private sealed class UpdateManifest
+    {
+        public string Version { get; set; } = "";
+        public string DownloadUrl { get; set; } = "";
+        public string Sha256 { get; set; } = "";
+        public string ReleaseNotes { get; set; } = "";
+        public long SizeBytes { get; set; }
+    }
+
+    private sealed class UpdateProgressDialog : Form
+    {
+        private readonly ProgressBar _bar = new() { Dock = DockStyle.Top, Height = 24, Style = ProgressBarStyle.Marquee };
+        private readonly Label _label = new() { Dock = DockStyle.Top, Height = 36, Text = "در حال دریافت فایل به‌روزرسانی...", TextAlign = ContentAlignment.MiddleCenter };
+        private readonly Button _cancel = new() { Text = "لغو دانلود", Dock = DockStyle.Bottom, Height = 34 };
+        private readonly CancellationTokenSource _cts = new();
+        private bool _allowClose;
+        public CancellationToken CancellationToken => _cts.Token;
+
+        public UpdateProgressDialog()
+        {
+            Text = "دریافت به‌روزرسانی آریا";
+            Width = 430;
+            Height = 155;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterParent;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            RightToLeft = RightToLeft.Yes;
+            Controls.Add(_bar);
+            Controls.Add(_label);
+            Controls.Add(_cancel);
+            _cancel.Click += (_, _) => _cts.Cancel();
+            FormClosing += (_, e) =>
+            {
+                if (!_allowClose && !_cts.IsCancellationRequested)
+                {
+                    _cts.Cancel();
+                    e.Cancel = true;
+                }
+            };
+        }
+
+        public void Complete()
+        {
+            _allowClose = true;
+            if (!IsDisposed) Close();
+        }
+
+        public void Report(long received, long? total)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => Report(received, total))); return; }
+            if (total is > 0)
+            {
+                _bar.Style = ProgressBarStyle.Continuous;
+                _bar.Maximum = 1000;
+                _bar.Value = (int)Math.Clamp(received * 1000 / total.Value, 0, 1000);
+                _label.Text = $"دریافت {FormatBytes(received)} از {FormatBytes(total.Value)}";
+            }
+            else
+            {
+                _bar.Style = ProgressBarStyle.Marquee;
+                _label.Text = "دریافت‌شده: " + FormatBytes(received);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _cts.Dispose();
+            base.Dispose(disposing);
+        }
     }
 }
