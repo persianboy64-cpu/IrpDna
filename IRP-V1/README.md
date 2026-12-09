@@ -1,60 +1,74 @@
 # سامانه هوشمند مدیریت پیمانکار آریا
 
-نسخه آزمایشی سامانه مدیریت عملیات و گزارش‌های پیمانکاران.
+سامانه مدیریت عملیات پیمانکاران معدن با رابط فارسی راست‌به‌چپ و یک کد رابط مشترک برای نسخه وب، PWA و دسکتاپ ویندوز.
 
-This is the first working server-side slice of IRP. It is not a mock UI: it persists contractors, devices, rates, weight operations and hour records in PostgreSQL; calculates weight-operation amounts using the latest effective rate; produces summary totals with the 10% retention; and imports/exports Excel workbooks.
+## امکانات موجود
+- داشبورد عملیاتی و فیلترهای سال، ماه، دستگاه، مبنا و پله
+- ثبت و سوابق عملیات وزنی، ساعات کارکرد و سوخت
+- مدیریت دستگاه‌ها، مالک و پیمانکار دستگاه
+- مدیریت پیمانکاران و تاریخچه وضعیت قرارداد
+- مدیریت تعرفه‌ها با تاریخ اثر
+- مدیریت پله‌ها، دسته‌بندی مبنا و نگاشت نوع بار/پله
+- ورود و بازسازی اطلاعات باسکول از Excel با پیش‌نمایش و اعتبارسنجی
+- گزارش خلاصه، گزارش دسته‌بندی مبنا و گزارش ماهانه پیمانکاران
+- خروجی Excel برای عملیات وزنی و گزارش ماهانه پیمانکاران
+- محاسبه کسور حسن انجام کار از تنظیمات شرکت (پیش‌فرض ۱۰٪)
+- مدیریت کاربران و نقش‌های Admin، Manager، Operator و Viewer
+- پشتیبان‌گیری JSON از اطلاعات عملیاتی و تنظیمات؛ هش رمز کاربران در فایل پشتیبان صادر نمی‌شود
+- پوسته روشن/تیره و رابط واکنش‌گرا
 
-## Included now
-- ASP.NET Core 10 API and Persian RTL browser interface
-- PostgreSQL persistence
-- JWT login with seeded first administrator
-- Contractor and device registration
-- Effective-date rate lookup (device-specific rate wins over general rate on the same effective date)
-- Weight and hour operation entry
-- Summary report: weight, services, hours, gross, 10% retention and net
-- XLSX weight-operation import with all-or-nothing validation
-- XLSX export
-- Docker Compose deployment
+## حالت‌های اجرا
 
-## Run with Docker
-1. Copy `.env.example` to `.env`.
-2. Replace all three secrets/passwords. Use a unique random JWT signing key of at least 32 characters.
-3. Run `docker compose up --build -d`.
-4. Open `http://localhost:8080`, sign in with the administrator credentials from `.env`.
-5. Health check: `http://localhost:8080/health`.
+### وب و آنلاین
+ASP.NET Core 10 API با PostgreSQL و رابط وب در مسیر IRP-V1/src/IRP.Api/wwwroot. استقرار آنلاین با Docker Compose و تنظیمات محیطی پروژه انجام می‌شود.
 
-For production, put the service behind a TLS reverse proxy or VPN/ZTNA gateway. Do not expose PostgreSQL to the Internet. Configure HTTPS, firewall rules, backups, monitoring and a managed identity policy before enabling remote users. The built-in JWT user table is the MVP identity provider; production deployment should connect to the organization's OIDC provider and enforce MFA. The desktop client is built with Avalonia and can be launched with `dotnet run --project src/IRP.Desktop/IRP.Desktop.csproj`; set `IRP_API_URL` if the API is not at `http://localhost:8080`.
+### PWA
+فایل manifest و Service Worker برای نصب وب‌اپ و اجرای پوسته ذخیره‌شده فراهم است. پاسخ‌های خواندنی API برای هر نشست در دستگاه cache می‌شوند و درخواست‌های تغییردهنده مجاز هنگام قطع شبکه در صف محلی قرار می‌گیرند تا پس از اتصال و ورود دوباره همان کاربر ارسال شوند. ورود، تغییر رمز، بازیابی پشتیبان و ورود فایل‌ها در صف آفلاین قرار نمی‌گیرند.
 
-## Excel import contract
-The first worksheet must contain these exact headers: `تاریخ`, `کد دستگاه`, `مبنا`, `وزن`, `خدمات`, `گروه کاری`. Dates are ISO Gregorian `yyyy-MM-dd` in this initial importer. The importer validates every row and commits none if any row is invalid. All referenced devices must already exist.
+### دسکتاپ آفلاین ویندوز
+برنامه Windows x64 با WebView2 رابط مشترک آریا را نمایش می‌دهد و سرویس API محلی را به‌صورت خودکار اجرا می‌کند. پایگاه‌داده SQLite در مسیر زیر نگهداری می‌شود:
 
-## Important calculation boundary
-This initial engine implements a documented baseline, not a claim of full parity with every legacy VBA/Power Query edge case. The exact legacy rules still require the complete workbook, all dependent VBA modules and standalone M queries, plus regression fixtures. In particular, hourly tariff calculation, Jalali date parsing, fuel reconciliation, device-role exclusions, pella/base special cases and finalized statement locking are not yet migrated.
+    %LOCALAPPDATA%\AryaContractorManagement\Data\arya.db
 
-## Next implementation increments
-1. Import the remaining source modules and create legacy-vs-new regression fixtures.
-2. Complete hourly, special-work and fuel engines.
-3. Add role/permission administration and audit history.
-4. Add OIDC/MFA, TLS reverse proxy and hybrid disaster-recovery automation.
-5. Add Avalonia desktop client against the same API.
-6. Load-test 50/100 concurrent sessions and tune PostgreSQL/API capacity.
+ورود اولیه نسخه آفلاین:
+- نام کاربری: admin
+- رمز عبور اولیه: Arya@12345
 
-## Development
-```bash
-dotnet restore src/IRP.Api/IRP.Api.csproj
-dotnet build src/IRP.Api/IRP.Api.csproj -c Release
-```
-The database is initialized for this MVP with `EnsureCreated`. Before production, replace this with versioned EF Core migrations and a controlled migration job.
+پس از اولین ورود، رمز اولیه را از صفحه «کاربران و دسترسی‌ها» تغییر دهید. برای نصب، ZIP خروجی GitHub Actions را کامل استخراج کنید و در صورت نیاز WebView2 Runtime را نصب کنید.
 
+### میزبان شبکه محلی (LAN)
+روی رایانه میزبان، از پوشه برنامه اجرا کنید:
 
-## Build validation
-GitHub Actions workflow: `/.github/workflows/irp-v1.yml` builds both the API and Avalonia desktop client on pull requests.
+    AryaContractorManagement.exe --lan
 
-CI note: dependency advisories from the first run were addressed with patched package versions.
+برنامه نشانی‌های IPv4 را نمایش می‌دهد و سرویس را روی پورت TCP 5187 در شبکه محلی در دسترس قرار می‌دهد. دستگاه‌های دیگر باید به همان شبکه متصل باشند و از مرورگر به نشانی نمایش‌داده‌شده بروند. مجوز فایروال ویندوز را فقط برای شبکه خصوصی و پورت موردنیاز فعال کنید. این حالت برای شبکه مورداعتماد است و به‌تنهایی جایگزین TLS/VPN برای شبکه عمومی نیست.
 
+## نقش‌ها و دسترسی
+- **Admin:** مدیریت کاربران، تنظیمات، پشتیبان و تمام عملیات
+- **Manager:** عملیات اجرایی و مدیریت داده‌های کاری
+- **Operator:** ثبت و ویرایش عملیات کاری
+- **Viewer:** مشاهده اطلاعات بدون امکان تغییر
 
-## مدیریت سوخت
-- ثبت گردش سوخت بر اساس تاریخ و کد دستگاه، با دو مقدار مستقل خرید و مصرف (لیتر).
-- محاسبه مانده هر دستگاه از گردش تجمعی خرید منهای مصرف؛ مانده به‌صورت دستی ویرایش نمی‌شود.
-- جست‌وجو، فیلتر بازه تاریخ، ویرایش و حذف گردش‌ها از صفحه «مدیریت سوخت».
-- APIهای محافظت‌شده: `GET/POST /api/operations/fuel` و `PUT/DELETE /api/operations/fuel/{id}`.
+محدودیت‌ها در سمت API نیز اعمال می‌شوند؛ مخفی‌کردن کنترل در رابط کاربری تنها سازوکار امنیتی نیست.
+
+## پشتیبان‌گیری
+از صفحه «کاربران و دسترسی‌ها» می‌توان خروجی JSON تهیه کرد. فایل شامل تنظیمات، پیمانکاران، دستگاه‌ها، تعرفه‌ها، عملیات، پله‌ها و نگاشت‌های مبنا است. بازیابی این فایل از داخل برنامه هنوز پیاده‌سازی نشده است. در نسخه آفلاین، برای پشتیبان کامل و فوری می‌توان برنامه را بست و از فایل SQLite نیز کپی جداگانه تهیه کرد.
+
+## ساخت و اعتبارسنجی
+- API: dotnet build IRP-V1/src/IRP.Api/IRP.Api.csproj -c Release
+- دسکتاپ: dotnet build IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj -c Release
+- تست یکپارچه Windows/SQLite: scripts/smoke-test-offline.ps1
+- بسته ویندوزی: .github/workflows/arya-windows.yml
+- اعتبارسنجی عمومی: .github/workflows/irp-v1.yml
+
+تست خودکار SQLite ورود مدیر، مدیریت کاربر، محدودیت نقش Viewer، تغییر رمز، گزارش ماهانه و خروجی پشتیبان را بررسی می‌کند.
+
+## موارد تکمیل‌نشده پیش از بهره‌برداری عملیاتی
+- بازیابی پشتیبان JSON از داخل برنامه
+- همگام‌سازی دوسویه و تعارض‌زدایی بین SQLite محلی و PostgreSQL آنلاین
+- آزمون میدانی LAN با چند دستگاه و شبکه‌های واقعی
+- آزمون کامل صف آفلاین PWA، به‌ویژه در برابر درخواست‌های تکراری و تعارض هم‌زمان
+- مهاجرت نسخه‌بندی‌شده EF Core به‌جای EnsureCreated برای ارتقای امن پایگاه‌داده‌های موجود
+- آزمون برابری جامع همه محاسبات با فایل‌های مرجع Excel/VBA/Power Query و تست بار چندکاربره
+
+این نسخه برای تست و تکمیل است؛ قبل از ورود داده واقعی، نسخه پشتیبان بگیرید، رمز پیش‌فرض را عوض کنید و آزمون‌های عملیاتی و امنیتی باقی‌مانده را انجام دهید.
