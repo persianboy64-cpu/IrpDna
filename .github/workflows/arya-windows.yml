@@ -5,6 +5,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Api/**"
+      - "scripts/**"
       - ".github/workflows/arya-windows.yml"
   pull_request:
     paths:
@@ -28,6 +29,9 @@ jobs:
         run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
       - name: Publish local API with SQLite
         run: dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/local-server
+      - name: Smoke test local SQLite API, RBAC and backup
+        shell: pwsh
+        run: ./scripts/smoke-test-offline.ps1
       - name: Restore desktop
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
       - name: Publish Windows desktop
