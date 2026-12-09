@@ -497,7 +497,10 @@ async function login(){
   token=x.accessToken;
   localStorage.setItem('irp_token',token);
   localStorage.setItem('irp_user',x.username);
-  showShell(x.username);
+  localStorage.setItem('irp_role',x.role||'');
+  currentUserRole=x.role||'';
+  notifyServiceWorkerAuth();
+  showShell(x.username,x.role);
   // Authentication is complete here. Dashboard loading must never keep the login button spinning.
   void boot();
  }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
