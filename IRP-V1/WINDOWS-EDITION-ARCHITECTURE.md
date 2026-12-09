@@ -1,22 +1,22 @@
-# Windows Edition Architecture — Offline, LAN, Online
+# IRP Cross-Platform Web Application Architecture — Offline, LAN, Online
 
 Status: implementation specification for the Windows edition.
 Base: irp-v1-mvp at bb5d324c2e500e5c189ce0382c34e1a055c37ccc.
 
 ## Product goals
 
-Ship one Windows desktop application with three selectable operating modes:
+Ship one cross-platform web application with three selectable deployment/connection modes:
 1. Standalone: all services and data local to one PC; no Internet, Docker, or separately installed database required.
 2. LAN host/client: one Windows PC hosts the local API and shared database; other PCs connect over the private LAN. Internet is not required.
 3. Online: connect to the configured hosted IRP API.
 
-The desktop package must contain everything needed to run locally. Startup must not require network access in standalone mode. Mode changes must never silently overwrite or merge databases.
+The same responsive web application is the primary product UI. It must be installable on Windows and other supported desktop/mobile operating systems as an app-like experience. Startup and core workflows must not require Internet in standalone mode. Mode changes must never silently overwrite or merge databases.
 
 ## Consistent experience and feature parity across modes
 
 Standalone, LAN host, LAN client, and Online are deployment/connection modes of the same IRP product, not separate editions with different feature sets.
 
-- Use one shared desktop UI, navigation structure, page layouts, terminology, interaction patterns, and design system in every mode. Do not create a reduced offline UI or a separate LAN/online application.
+- Use one shared web UI, navigation structure, page layouts, terminology, interaction patterns, and design system in every mode and on every supported operating system. Do not create a reduced offline UI or a separate LAN/online application.
 - All business modules and user-facing capabilities must be available in every mode, including master data, operational entry, imports, report designer/library, saved reports, Excel/PDF export, print preview/settings, user/role/permission management, audit, backup/restore, and configuration, subject only to the user's permissions.
 - Switching modes may change the active data profile, connection status, and a small set of mode-specific connection/host controls; it must not change the overall UI or hide modules merely because the user is offline or connected through LAN.
 - Keep business rules, validation, calculations, report definitions, and authorization semantics identical across providers. SQLite and PostgreSQL differences must be handled behind provider/repository abstractions, not exposed as different product behavior.
@@ -30,11 +30,11 @@ Standalone, LAN host, LAN client, and Online are deployment/connection modes of 
 
 - Keep the existing ASP.NET Core API as the application service boundary and the Avalonia desktop app as the Windows shell.
 - Introduce a database-provider abstraction. SQLite is the embedded provider for standalone and LAN-host deployments; PostgreSQL remains the hosted online provider.
-- The desktop app owns a local service supervisor: start/stop the bundled local API, wait for its health endpoint, open the UI, and shut it down cleanly.
+- In standalone mode, the installed PWA connects to a local API service. A supported desktop host/installer may manage starting, stopping, health-checking, and updating that service; a browser-only install must explain how the local service is installed and started. Do not claim a browser PWA alone can run an embedded server or bypass browser sandbox restrictions.
 - Standalone data path: %ProgramData%\\IRP\\Data\\irp.db (with per-user logs under %LocalAppData%\\IRP\\Logs).
 - LAN host binds only to a configured private interface, has an explicit firewall setup step, and uses the same SQLite database. LAN clients do not keep an independent authoritative database.
 - Online mode connects only to a user-configured HTTPS endpoint. Credentials and tokens are stored using Windows DPAPI/Credential Manager, never in plain text.
-- Package offline prerequisites and static assets; no CDN fonts, scripts, or runtime downloads.
+- Bundle all critical static assets, fonts, scripts, and offline resources; no CDN dependency or runtime downloads for core offline operation.
 - Use versioned EF Core migrations. Do not rely on EnsureCreated or PostgreSQL-specific SQL in the cross-provider path.
 - Backup/restore before migrations and before any data-mode conversion. Make export/import explicit and auditable.
 
@@ -131,11 +131,11 @@ Required saved-report behavior:
 
 ## Acceptance criteria
 
-- Fresh Windows install runs standalone with Wi-Fi disabled and no external services installed.
+- IRP is installable as a PWA on supported Windows and other supported operating systems, and launches in an app-like standalone window where the platform supports it.\n- Windows desktop package (if required for local-service/native integration) installs and runs standalone with Wi-Fi disabled and no separately installed database; platform packages for macOS/Linux are validated on their target operating systems.
 - Data survives app restart and Windows restart.
 - Two LAN clients can work concurrently through the host; no shared-file SQLite access.
 - Online mode connects to the configured hosted API and fails safely when unavailable.
-- The same modules, navigation, UI, business rules, and user-facing features are available in Standalone, LAN, and Online modes; only connection/host configuration and data profile/status may differ.
+- The same web frontend, modules, navigation, UI, business rules, and user-facing features are available in installed PWA, browser, optional desktop wrapper, Standalone, LAN, and Online modes; only connection/host configuration and data profile/status may differ.\n- Installable app experience is validated on supported Windows, macOS, Linux, Android, and iOS/iPadOS browser/platform combinations; unsupported OS-level features are clearly documented.
 - Feature-parity automated tests pass against SQLite standalone, SQLite LAN host/client, and PostgreSQL online providers.
 - Read-only user cannot create, edit, delete, export, or print unless each relevant permission is granted.
 - A report can be designed from approved related sources, saved under a custom title, found in the report library, and rerun with editable prefilled parameters.
