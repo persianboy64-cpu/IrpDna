@@ -126,6 +126,9 @@ try {
     if ([decimal]$contractorReport.weight -ne 2 -or [int]$contractorReport.services -ne 1) { throw "Monthly report weight/service totals are incorrect." }
     if ([decimal]$contractorReport.grossAmount -ne 2000 -or [decimal]$contractorReport.retentionAmount -ne 200 -or [decimal]$contractorReport.netAmount -ne 1800) { throw "Monthly report gross, retention or net calculation is incorrect." }
 
+    $xlsxReport = Invoke-WebRequest -Uri "$url/api/reports/contractor-monthly-xlsx" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing
+    if ($xlsxReport.StatusCode -ne 200 -or $xlsxReport.Headers["Content-Type"] -notlike "*spreadsheetml*") { throw "Monthly contractor Excel export failed." }
+
     $backupPath = Join-Path $temp "backup.json"
     $backup = Invoke-WebRequest -Uri "$url/api/admin/backup" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing
     if ($backup.StatusCode -ne 200) { throw "Admin JSON backup export failed." }
