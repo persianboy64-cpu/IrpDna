@@ -1,9 +1,13 @@
-using Avalonia;
+using System.Windows.Forms;
 
-namespace IRP.Desktop;
+namespace AryaContractorManagement;
+
 internal static class Program
 {
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new MainWindow());
+    }
 }

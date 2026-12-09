@@ -1,79 +1,138 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Layout;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Diagnostics;
+using System.Net;
 
-namespace IRP.Desktop;
+namespace AryaContractorManagement;
 
-public sealed class MainWindow : Window
+public sealed class MainWindow : Form
 {
-    private readonly HttpClient _http = new();
-    private readonly string _baseUrl = Environment.GetEnvironmentVariable("IRP_API_URL") ?? "http://localhost:8080";
-    private readonly TextBox _user = new() { Watermark = "نام کاربری", Text = "admin" };
-    private readonly TextBox _password = new() { Watermark = "رمز عبور", PasswordChar = '●' };
-    private readonly TextBox _date = new() { Text = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd") };
-    private readonly TextBox _device = new() { Watermark = "کد دستگاه" };
-    private readonly TextBox _base = new() { Watermark = "مبنا" };
-    private readonly TextBox _weight = new() { Watermark = "وزن" };
-    private readonly TextBox _services = new() { Watermark = "تعداد خدمات", Text = "1" };
-    private readonly TextBlock _status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private string? _token;
+    private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
+    private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...");
+    private readonly string _dataDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Data");
+    private Process? _server;
+    private const string LocalUrl = "http://127.0.0.1:5187";
 
     public MainWindow()
     {
-        Title = "سامانه هوشمند مدیریت پیمانکار آریا";
-        Width = 760; Height = 680;
-        FlowDirection = Avalonia.Media.FlowDirection.RightToLeft;
-        var panel = new StackPanel { Margin = new Thickness(22), Spacing = 10 };
-        panel.Children.Add(new TextBlock { Text = "سامانه هوشمند مدیریت پیمانکار آریا", FontSize = 25, FontWeight = Avalonia.Media.FontWeight.Bold });
-        panel.Children.Add(new TextBlock { Text = "اتصال به سرور مرکزی؛ اطلاعات در PostgreSQL ذخیره و در موتور سرور محاسبه می‌شوند." });
-        panel.Children.Add(new TextBlock { Text = "ورود" });
-        panel.Children.Add(_user); panel.Children.Add(_password);
-        var login = new Button { Content = "ورود به سامانه" }; login.Click += async (_, _) => await Login(); panel.Children.Add(login);
-        panel.Children.Add(new TextBlock { Text = "ثبت عملیات وزنی" , FontSize = 18, Margin = new Thickness(0,14,0,0) });
-        panel.Children.Add(_date); panel.Children.Add(_device); panel.Children.Add(_base); panel.Children.Add(_weight); panel.Children.Add(_services);
-        var save = new Button { Content = "ثبت عملیات و محاسبه مبلغ" }; save.Click += async (_, _) => await SaveWeight(); panel.Children.Add(save);
-        var report = new Button { Content = "دریافت خلاصه عملکرد" }; report.Click += async (_, _) => await Report(); panel.Children.Add(report);
-        panel.Children.Add(_status);
-        Content = new ScrollViewer { Content = panel };
+        Text = "سامانه هوشمند مدیریت پیمانکار آریا";
+        WindowState = FormWindowState.Maximized;
+        MinimumSize = new Size(1024, 700);
+        StartPosition = FormStartPosition.CenterScreen;
+        RightToLeft = RightToLeft.No;
+        BackColor = Color.FromArgb(16, 28, 51);
+        Icon = SystemIcons.Application;
+
+        var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
+        _status.ForeColor = Color.White;
+        strip.Items.Add(_status);
+        Controls.Add(_web);
+        Controls.Add(strip);
+        strip.Dock = DockStyle.Bottom;
+
+        Load += async (_, _) => await InitializeOfflineAsync();
+        FormClosed += (_, _) => StopLocalServer();
     }
 
-    private async Task Login()
+    private async Task InitializeOfflineAsync()
     {
-        try {
-            var response = await _http.PostAsJsonAsync(_baseUrl + "/api/auth/login", new { username = _user.Text, password = _password.Text });
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException("ورود ناموفق بود؛ نشانی سرور یا مشخصات کاربری را بررسی کنید.");
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            _token = json.RootElement.GetProperty("accessToken").GetString();
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _token);
-            _status.Text = "ورود موفق؛ اتصال به سرور برقرار شد.";
-        } catch (Exception ex) { _status.Text = ex.Message; }
+        try
+        {
+            Directory.CreateDirectory(_dataDirectory);
+            var serverDirectory = Path.Combine(AppContext.BaseDirectory, "LocalServer");
+            var serverExe = Path.Combine(serverDirectory, "IRP.Api.exe");
+            if (!File.Exists(serverExe))
+                throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
+
+            var databasePath = Path.Combine(_dataDirectory, "arya.db");
+            var start = new ProcessStartInfo(serverExe)
+            {
+                WorkingDirectory = serverDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            start.Environment["ASPNETCORE_URLS"] = LocalUrl;
+            start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+            start.Environment["IRP_STORAGE"] = "sqlite";
+            start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
+            start.Environment["Jwt__Issuer"] = "Arya.Local";
+            start.Environment["Jwt__Audience"] = "Arya.Desktop";
+            start.Environment["Jwt__SigningKey"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+            start.Environment["IRP_ADMIN_USERNAME"] = "admin";
+            start.Environment["IRP_ADMIN_PASSWORD"] = "Arya@12345";
+            start.Environment["Cors__Origins__0"] = LocalUrl;
+
+            _server = Process.Start(start) ?? throw new InvalidOperationException("سرویس محلی اجرا نشد.");
+            _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
+            await WaitForServerAsync();
+
+            var userData = Path.Combine(_dataDirectory, "WebView2");
+            Directory.CreateDirectory(userData);
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
+            await _web.EnsureCoreWebView2Async(environment);
+            _web.CoreWebView2.Settings.IsStatusBarEnabled = false;
+            _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+            _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
+            _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            _web.CoreWebView2.NavigationStarting += (_, e) =>
+            {
+                if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) &&
+                    (uri.Scheme == Uri.UriSchemeMailto || uri.Scheme == "tel"))
+                {
+                    e.Cancel = true;
+                    Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
+                }
+                else if (uri is not null && uri.Host != "127.0.0.1" && uri.Host != "localhost")
+                {
+                    e.Cancel = true;
+                }
+            };
+            _web.CoreWebView2.NavigationCompleted += (_, e) =>
+            {
+                _status.Text = e.IsSuccess
+                    ? "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite"
+                    : "بارگذاری رابط آریا ناموفق بود.";
+            };
+            _web.Source = new Uri(LocalUrl);
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "راه‌اندازی نسخه آفلاین ناموفق بود.";
+            MessageBox.Show(
+                "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
+                "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
-    private async Task SaveWeight()
+    private async Task WaitForServerAsync()
     {
-        if (_token is null) { _status.Text = "ابتدا وارد سامانه شوید."; return; }
-        try {
-            var payload = new { operationDate = DateOnly.Parse(_date.Text!), deviceCode = _device.Text, baseName = _base.Text, workGroup = "", weight = decimal.Parse(_weight.Text!), services = int.Parse(_services.Text!) };
-            var response = await _http.PostAsJsonAsync(_baseUrl + "/api/operations/weight", payload);
-            var body = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException(body);
-            using var json = JsonDocument.Parse(body);
-            _status.Text = "عملیات ذخیره شد. مبلغ: " + json.RootElement.GetProperty("amount").GetDecimal().ToString("N0");
-        } catch (Exception ex) { _status.Text = ex.Message; }
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        for (var attempt = 0; attempt < 60; attempt++)
+        {
+            if (_server is null || _server.HasExited)
+                throw new InvalidOperationException("سرویس محلی متوقف شد. فایل‌های بسته نصب را دوباره استخراج کنید.");
+            try
+            {
+                using var response = await client.GetAsync(LocalUrl + "/health");
+                if (response.IsSuccessStatusCode) return;
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) { }
+            await Task.Delay(500);
+        }
+        throw new TimeoutException("سرویس محلی در زمان مقرر آماده نشد.");
     }
 
-    private async Task Report()
+    private void StopLocalServer()
     {
-        if (_token is null) { _status.Text = "ابتدا وارد سامانه شوید."; return; }
-        try {
-            var response = await _http.GetAsync(_baseUrl + "/api/reports/summary");
-            response.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            var r = json.RootElement;
-            _status.Text = $"وزن: {r.GetProperty("weight").GetDecimal():N3} | خدمات: {r.GetProperty("services").GetInt32()} | مبلغ ثبت‌شده وزنی: {r.GetProperty("grossAmount").GetDecimal():N0} | خالص وزنی پس از ۱۰٪: {r.GetProperty("netAmount").GetDecimal():N0}";
-        } catch (Exception ex) { _status.Text = ex.Message; }
+        try
+        {
+            if (_server is { HasExited: false }) _server.Kill(entireProcessTree: true);
+            _server?.Dispose();
+        }
+        catch { }
     }
 }

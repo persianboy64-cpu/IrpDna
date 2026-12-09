@@ -1,9 +1,15 @@
-name: Arya Windows Desktop
+name: Arya Windows Offline Desktop
 on:
   push:
     branches: ["irp-v1-mvp"]
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Api/**"
+      - ".github/workflows/arya-windows.yml"
+  pull_request:
+    paths:
+      - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Api/**"
       - ".github/workflows/arya-windows.yml"
   workflow_dispatch:
 permissions:
@@ -18,17 +24,47 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Restore
+      - name: Restore API
+        run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
+      - name: Publish local API with SQLite
+        run: dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/local-server
+      - name: Restore desktop
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
-      - name: Publish self-contained Windows x64
-        run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/arya-windows-x64
-      - name: Package
+      - name: Publish Windows desktop
+        run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/desktop
+      - name: Download WebView2 runtime bootstrapper
         shell: pwsh
-        run: Compress-Archive -Path artifacts/arya-windows-x64/* -DestinationPath Arya-Windows-x64.zip -Force
-      - name: Upload Windows app
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+      - name: Package offline installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package/LocalServer | Out-Null
+          Copy-Item artifacts/desktop/* package/
+          Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse
+          Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/
+          @'
+          سامانه هوشمند مدیریت پیمانکار آریا - نسخه آفلاین ویندوز x64
+
+          نصب و اجرا:
+          1) فایل ZIP را کامل در یک پوشه استخراج کنید.
+          2) اگر WebView2 Runtime روی ویندوز نصب نیست، فایل MicrosoftEdgeWebView2RuntimeInstallerX64.exe را اجرا کنید.
+          3) AryaContractorManagement.exe را اجرا کنید. اتصال اینترنت لازم نیست.
+
+          ورود اولیه:
+          نام کاربری: admin
+          رمز عبور: Arya@12345
+
+          اطلاعات در پایگاه‌داده SQLite روی همین رایانه ذخیره می‌شود:
+          %LOCALAPPDATA%\AryaContractorManagement\Data\arya.db
+
+          برای پشتیبان‌گیری، برنامه را ببندید و از پوشه Data یک کپی تهیه کنید.
+          این نسخه مستقل و آفلاین است؛ همگام‌سازی خودکار با سرور آنلاین در این بسته فعال نیست.
+          '@ | Set-Content -Encoding UTF8 package/راهنمای-نصب.txt
+          Compress-Archive -Path package/* -DestinationPath Arya-Offline-Windows-x64.zip -Force
+      - name: Upload offline Windows app
         uses: actions/upload-artifact@v4
         with:
-          name: Arya-Windows-x64
-          path: Arya-Windows-x64.zip
+          name: Arya-Offline-Windows-x64
+          path: Arya-Offline-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
