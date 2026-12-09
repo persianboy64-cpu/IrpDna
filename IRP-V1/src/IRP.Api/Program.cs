@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using IRP.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 var signingKey = builder.Configuration["Jwt:SigningKey"] ?? throw new InvalidOperationException("Jwt:SigningKey is required.");
 if (signingKey.Length < 32 || signingKey.StartsWith("CHANGE_", StringComparison.Ordinal))
     throw new InvalidOperationException("Set Jwt:SigningKey to a random secret of at least 32 characters.");
@@ -41,6 +42,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 builder.Services.AddAuthorization(o => o.AddPolicy("Admin", p => p.RequireRole("Admin")));
 builder.Services.AddEndpointsApiExplorer();
 var app = builder.Build();
+app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -61,6 +63,8 @@ await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
     await db.Database.ExecuteSqlRawAsync("""
+        ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
+        CREATE INDEX IF NOT EXISTS "IX_Devices_ContractorId" ON "Devices" ("ContractorId");
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "IdentityMode" character varying(12) NOT NULL DEFAULT 'name';
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "LicensePlate" character varying(40) NULL;
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "LicensePlateNormalized" character varying(40) NULL;
@@ -232,7 +236,7 @@ api.MapDelete("/contractors/{id:int}", async (int id, IrpDb db) => {
     if(await db.ContractorStatusHistories.AnyAsync(x=>x.ContractorId==id))db.ContractorStatusHistories.RemoveRange(db.ContractorStatusHistories.Where(x=>x.ContractorId==id));
     db.Contractors.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
 });
-api.MapGet("/devices", async (IrpDb db) => await db.Devices.Include(x => x.Contractor).OrderBy(x => x.Code).ToListAsync());
+api.MapGet("/devices", async (IrpDb db) => await db.Devices.AsNoTracking().OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name, x.Type, x.WorkRole, x.ContractorId, x.OwnerName, x.IdentityMode, x.LicensePlate, x.LicensePlateNormalized, x.IsActive, contractor = x.Contractor == null ? null : new { x.Contractor.Name } }).ToListAsync());
 api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
     var code = input.Code?.Trim();
     var mode = (input.IdentityMode ?? "name").Trim().ToLowerInvariant();
@@ -242,6 +246,8 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
     if (mode == "name" && string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("نام یا مدل دستگاه الزامی است.");
     if (mode == "plate" && string.IsNullOrWhiteSpace(plate)) return Results.BadRequest("برای روش شناسایی با پلاک، شماره پلاک الزامی است.");
     if (input.ContractorId is int cid && !await db.Contractors.AnyAsync(x => x.Id == cid)) return Results.BadRequest("پیمانکار معتبر نیست.");
+    if (input.OwnerName?.Trim().Length > 200) return Results.BadRequest("نام مالک حداکثر ۲۰۰ نویسه باشد.");
+    if (input.OwnerName?.Trim().Length > 200) return Results.BadRequest("نام مالک حداکثر ۲۰۰ نویسه باشد.");
     var normalizedPlate = mode == "plate" ? DevicePlateNormalizer.Normalize(plate!) : null;
     if (mode == "plate" && string.IsNullOrWhiteSpace(normalizedPlate)) return Results.BadRequest("شماره پلاک معتبر نیست.");
     if (await db.Devices.AnyAsync(x => x.Code == code)) return Results.Conflict("این کد دستگاه قبلاً ثبت شده است.");
@@ -253,6 +259,7 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
         Type = input.Type?.Trim() ?? "",
         WorkRole = input.WorkRole?.Trim() ?? "",
         ContractorId = input.ContractorId,
+        OwnerName = string.IsNullOrWhiteSpace(input.OwnerName) ? null : input.OwnerName.Trim(),
         IdentityMode = mode,
         LicensePlate = mode == "plate" ? plate : null,
         LicensePlateNormalized = normalizedPlate
@@ -272,7 +279,7 @@ api.MapPut("/devices/{id:int}", async (int id, DeviceInput input, IrpDb db) => {
     var normalized = mode == "plate" ? DevicePlateNormalizer.Normalize(plate!) : null;
     if (await db.Devices.AnyAsync(x => x.Id != id && x.Code == code)) return Results.Conflict("کد دستگاه تکراری است.");
     if (normalized is not null && await db.Devices.AnyAsync(x => x.Id != id && x.LicensePlateNormalized == normalized)) return Results.Conflict("شماره پلاک تکراری است.");
-    entity.Code=code; entity.Name=string.IsNullOrWhiteSpace(input.Name)?plate!:input.Name.Trim(); entity.Type=input.Type.Trim(); entity.WorkRole=input.WorkRole.Trim(); entity.ContractorId=input.ContractorId; entity.IdentityMode=mode; entity.LicensePlate=mode=="plate"?plate:null; entity.LicensePlateNormalized=normalized;
+    entity.Code=code; entity.Name=string.IsNullOrWhiteSpace(input.Name)?plate!:input.Name.Trim(); entity.Type=input.Type.Trim(); entity.WorkRole=input.WorkRole.Trim(); entity.ContractorId=input.ContractorId; entity.OwnerName=string.IsNullOrWhiteSpace(input.OwnerName)?null:input.OwnerName.Trim(); entity.IdentityMode=mode; entity.LicensePlate=mode=="plate"?plate:null; entity.LicensePlateNormalized=normalized;
     try { await db.SaveChangesAsync(); } catch(DbUpdateException) { return Results.Conflict("کد یا پلاک تکراری است."); }
     return Results.Ok(entity);
 });
@@ -294,7 +301,7 @@ api.MapPost("/rates", async (RateInput input, IrpDb db) => {
     var entity = new Rate { EffectiveDate = input.EffectiveDate, DeviceCode = input.DeviceCode.Trim(), RateType = input.RateType.Trim(), Amount = storedAmount };
     db.Rates.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/rates/{entity.Id}", entity);
 });
-api.MapGet("/rates", async (IrpDb db) => await db.Rates.OrderByDescending(x => x.EffectiveDate).ToListAsync());
+api.MapGet("/rates", async (IrpDb db) => await db.Rates.AsNoTracking().OrderByDescending(x => x.EffectiveDate).ToListAsync());
 api.MapPut("/rates/{id:int}", async (int id, RateInput input, IrpDb db) => {
     var entity=await db.Rates.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
     if(input.Amount<0||string.IsNullOrWhiteSpace(input.RateType))return Results.BadRequest("نوع تعرفه و مبلغ معتبر الزامی است.");
