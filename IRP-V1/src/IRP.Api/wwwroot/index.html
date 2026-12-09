@@ -563,8 +563,10 @@ function resetBaseCategoryForm(){editingBaseCategoryId=null;$('baseCategoryForm'
 function editBaseCategory(id){const x=baseCategories.find(y=>y.id===id);if(!x)return;editingBaseCategoryId=id;$('baseCategoryName').value=x.name;$('saveBaseCategoryBtn').textContent='ذخیره تغییرات';$('cancelBaseCategoryEdit').style.display=''}
 async function setBaseCategoryStatus(id,isActive){try{await api('/api/base-categories/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadBaseCategories();toast(isActive?'دسته‌بندی فعال شد.':'دسته‌بندی غیرفعال شد؛ سوابق قبلی بدون تغییر می‌مانند.')}catch(e){toast(e.message)}}
 $('baseCategoryForm').addEventListener('submit',async e=>{e.preventDefault();try{await api(editingBaseCategoryId?'/api/base-categories/'+editingBaseCategoryId:'/api/base-categories',{method:editingBaseCategoryId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('baseCategoryName').value.trim()})});resetBaseCategoryForm();await loadBaseCategories();toast('دسته‌بندی ذخیره شد.')}catch(e){toast(e.message)}});
-async function loadBaseMappings(){try{const rows=await api('/api/base-mappings');baseMappings=rows;$('baseMappingRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.cargoType)+'</td><td>'+esc(x.pella)+'</td><td>'+esc(x.baseName)+'</td><td>'+esc(x.baseCategoryName||'—')+'</td><td><button class="btn ghost" onclick="deleteBaseMapping('+x.id+')">حذف</button></td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
-async function saveBaseMapping(){const cargo=$('mapCargo').value.trim(),pella=$('mapPella').value,base=$('mapBase').value.trim(),categoryId=Number($('mapBaseCategory').value);if(!cargo||!pella||!base||!categoryId)return toast('نوع بار، پله، نام مبنا و دسته‌بندی را کامل کنید.');try{await post('/api/base-mappings',{cargoType:cargo,pella,baseName:base,baseCategoryId:categoryId});$('mapCargo').value='';$('mapPella').value='';$('mapBase').value='';$('mapBaseCategory').value='';await loadBaseMappings();toast('نگاشت مبنا و دسته‌بندی ذخیره شد.')}catch(e){toast(e.message)}}
+async function loadBaseMappings(){try{const rows=await api('/api/base-mappings');baseMappings=rows;$('baseMappingRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.cargoType)+'</td><td>'+esc(x.pella)+'</td><td>'+esc(x.baseName||'—')+'</td><td>'+esc(x.baseCategoryName||(x.isAssigned?'—':'نیازمند تعیین مبنا'))+'</td><td>'+(x.isAssigned?'<span class="pill">تخصیص‌یافته</span>':'<button class="btn" onclick="assignBaseMapping('+x.id+')">تعیین مبنا</button>')+' <button class="btn ghost" onclick="deleteBaseMapping('+x.id+')">حذف</button></td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
+function assignBaseMapping(id){const x=baseMappings.find(y=>y.id===id);if(!x)return;$('mapCargo').value=x.cargoType;$('mapPella').value=x.pella;$('mapBase').value=x.baseName||'';$('mapBaseCategory').value=x.baseCategoryId||'';$('mapBase').focus();toast('نام مبنا و دسته‌بندی این کلید را انتخاب و ثبت کنید.')}
+async function revalidateScaleRows(){const rows=window.irpScalePreviewRows||[];for(const row of rows){row.errors=(row.errors||[]).filter(e=>!e.includes('کلید مبنا')&&!e.includes('مبنای این نوع بار')&&!e.includes('دسته‌بندی فعال')&&!e.includes('انتخاب پله')&&!e.includes('پله انتخاب‌شده'));if(!row.pella){row.errors.push('انتخاب پله برای تعیین مبنا الزامی است.');}else if(!pellas.some(p=>p.name===row.pella)){row.errors.push('پله انتخاب‌شده در فهرست پله‌های فعال وجود ندارد؛ پله را اصلاح کنید.');}else{const m=baseMappings.find(x=>x.matchKey===scaleMappingKey(row.cargoType,row.pella));if(!m)row.errors.push('کلید مبنا تعریف نشده است؛ آن را دسته‌بندی کنید یا پله را اصلاح کنید.');else if(!m.isAssigned)row.errors.push('این کلید مبنا هنوز تخصیص نیافته است.');else{row.baseName=m.baseName;row.baseCategoryName=m.baseCategoryName;}}row.canImport=!(row.errors||[]).length;}if($('scaleReadyCount'))$('scaleReadyCount').textContent=fmt(rows.filter(x=>x.canImport).length);if($('scalePreviewRows'))filterScaleRows();}
+async function saveBaseMapping(){const cargo=$('mapCargo').value.trim(),pella=$('mapPella').value,base=$('mapBase').value.trim(),categoryId=Number($('mapBaseCategory').value);if(!cargo||!pella||!base||!categoryId)return toast('نوع بار، پله، نام مبنا و دسته‌بندی را کامل کنید.');try{await post('/api/base-mappings',{cargoType:cargo,pella,baseName:base,baseCategoryId:categoryId});$('mapCargo').value='';$('mapPella').value='';$('mapBase').value='';$('mapBaseCategory').value='';await loadBaseMappings();await revalidateScaleRows();toast('نگاشت مبنا و دسته‌بندی ذخیره شد؛ اعتبار ردیف‌های بارگذاری‌شده دوباره بررسی شد.')}catch(e){toast(e.message)}}
 async function loadBaseCategoryReport(){try{const q=new URLSearchParams();if($('reportFrom')?.value)q.set('from',$('reportFrom').value);if($('reportTo')?.value)q.set('to',$('reportTo').value);const rows=await api('/api/reports/base-categories'+(q.size?'?'+q:''));$('baseCategoryReportRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.category||'بدون دسته‌بندی')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtMoney(x.amount)+'</td><td>'+fmt(x.rows)+'</td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
 async function deleteBaseMapping(id){if(!confirm('نگاشت انتخاب‌شده حذف شود؟'))return;try{await api('/api/base-mappings/'+id,{method:'DELETE'});await loadBaseMappings()}catch(e){toast(e.message)}}
 async function previewScaleXlsx(){
@@ -586,10 +588,22 @@ function filterScaleRows(){
  }).join('')||'<tr><td colspan="10" class="empty">ردیفی با این فیلترها یافت نشد.</td></tr>';
 }
 function scaleMappingKey(c,p){const clean=x=>String(x||'').normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').trim().replace(/\s+/g,' ').toUpperCase();return clean(c)+'|'+clean(p)}
-function updateScaleRow(index,field,value){
+async function updateScaleRow(index,field,value){
  const row=window.irpScalePreviewRows?.[index];if(!row)return;row[field]=value;
  if(field==='loadingDeviceCode'){row.errors=(row.errors||[]).filter(x=>!x.includes('دستگاه بارگیری'));if(value&&!scaleImportDevices.some(d=>d.code===value&&(d.workRole||'').trim()==='بارکننده'))row.errors.push('دستگاه بارگیری باید فعال و دارای نقش بارکننده.')}
- if(field==='pella'){row.errors=(row.errors||[]).filter(x=>!x.includes('مبنای این نوع بار')&&!x.includes('پله در فهرست'));row.baseName='';if(value.trim()){if(!pellas.some(p=>p.name===value))row.errors.push('پله در فهرست فعال وجود ندارد.');const m=baseMappings.find(x=>x.matchKey===scaleMappingKey(row.cargoType,value));if(m)row.baseName=m.baseName;else row.errors.push('مبنای این نوع بار و پله تعریف نشده است.')}}
+ if(field==='pella'){
+  row.errors=(row.errors||[]).filter(x=>!x.includes('کلید مبنا')&&!x.includes('مبنای این نوع بار')&&!x.includes('پله در فهرست')&&!x.includes('پله انتخاب‌شده')&&!x.includes('انتخاب پله')&&!x.includes('دسته‌بندی فعال'));
+  row.baseName='';
+  if(!value.trim())row.errors.push('انتخاب پله برای تعیین مبنا الزامی است.');
+  else if(!pellas.some(p=>p.name===value))row.errors.push('پله انتخاب‌شده در فهرست فعال وجود ندارد؛ پله را اصلاح کنید.');
+  else{
+   await post('/api/base-mappings/discover',{items:[{cargoType:row.cargoType,pella:value}]});
+   await loadBaseMappings();
+   const m=baseMappings.find(x=>x.matchKey===scaleMappingKey(row.cargoType,value));
+   if(!m||!m.isAssigned)row.errors.push('کلید مبنا برای این نوع بار و پله تعریف/تخصیص نیافته است؛ آن را در بخش مبنا دسته‌بندی کنید یا پله را اصلاح کنید.');
+   else{row.baseName=m.baseName;row.baseCategoryName=m.baseCategoryName;}
+  }
+ }
  row.canImport=!(row.errors||[]).length;
  $('scaleReadyCount').textContent=fmt(window.irpScalePreviewRows.filter(x=>x.canImport).length);
  filterScaleRows();
@@ -603,8 +617,8 @@ function renderScalePreview(result){
 function registerUnknownPlate(value){const plate=decodeURIComponent(value);go('devices');$('deviceIdentityMode').value='plate';$('deviceIdentityMode').dispatchEvent(new Event('change'));$('devicePlate').value=plate;$('deviceName').value='';toast('پلاک به فرم دستگاه منتقل شد؛ کد، نوع و سایر مشخصات را کامل و ثبت کنید.')}
 async function finalizeScaleImport(){
  const rows=window.irpScalePreviewRows||[];if(!rows.length)return;
- const invalid=rows.filter(x=>!x.cargoType||!x.vehiclePlate||!x.operationDate||!x.operationTime||!(Number(x.weight)>0)||!x.carrierDeviceCode||(x.errors||[]).length);
- if(invalid.length)return toast('تعداد '+fmt(invalid.length)+' ردیف هنوز اطلاعات اجباری معتبر ندارند یا پلاک آن‌ها به دستگاه وصل نیست.');
+ const invalid=rows.filter(x=>!x.cargoType||!x.pella||!x.vehiclePlate||!x.operationDate||!x.operationTime||!(Number(x.weight)>0)||!x.carrierDeviceCode||(x.errors||[]).length);
+ if(invalid.length){const baseErrors=invalid.filter(x=>(x.errors||[]).some(e=>e.includes('کلید مبنا')||e.includes('مبنای')||e.includes('پله'))).length;return toast('ثبت متوقف شد: '+fmt(invalid.length)+' ردیف نامعتبر است؛ '+fmt(baseErrors)+' ردیف خطای پله/مبنا دارند. ابتدا کلیدها را در بخش مبنا تعیین کنید یا پله را اصلاح کنید.');}
  const btn=$('rebuildScaleBtn');btn.disabled=true;btn.textContent='در حال بازسازی دیتابیس...';
  try{
   const payload=rows.map(x=>({serviceNumber:x.service,cargoType:x.cargoType,operationDate:x.operationDate,operationTime:x.operationTime,weight:Number(x.weight),vehiclePlate:x.vehiclePlate,pella:x.pella||null,loadingDeviceCode:x.loadingDeviceCode||null,carrierDeviceCode:x.carrierDeviceCode}));
