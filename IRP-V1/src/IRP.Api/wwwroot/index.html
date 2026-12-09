@@ -308,7 +308,7 @@ tr:hover td{background:var(--surface-soft)}
   </section>
   <section class="page" id="page-settings">
    <div class="page-title"><div><h1>تنظیمات شرکت</h1><p>تنظیمات عمومی نمایش، واحدها و محاسبات سامانه</p></div></div>
-   <div class="panel">
+   <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
      <div class="form-grid">
       <div class="field"><label>نام شرکت</label><input id="settingCompanyName" name="companyName" maxlength="200" required placeholder="نام رسمی شرکت یا پیمانکار"></div>
@@ -320,6 +320,17 @@ tr:hover td{background:var(--surface-soft)}
      </div>
      <div class="notice" style="margin-top:18px">درصد حسن انجام کار در گزارش خالص و کسورات اعمال می‌شود. مقادیر مالی پایه در پایگاه داده به ریال نگهداری می‌شوند و انتخاب تومان صرفاً واحد نمایش است.</div>
      <div class="form-actions"><button class="btn" type="submit" id="saveSettingsBtn">ذخیره تنظیمات</button><button class="btn ghost" type="button" onclick="loadSettings()">بازخوانی</button></div>
+    </form>
+   </div>
+   <div class="panel" style="margin-top:16px">
+    <h3 style="font-size:14px;margin:0 0 12px">تغییر رمز عبور حساب خود</h3>
+    <form id="selfPasswordForm">
+     <div class="form-grid">
+      <div class="field"><label>رمز عبور فعلی</label><input id="selfCurrentPassword" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label>رمز عبور جدید (حداقل ۱۰ نویسه)</label><input id="selfNewPassword" type="password" minlength="10" autocomplete="new-password" required></div>
+      <div class="field"><label>تکرار رمز جدید</label><input id="selfConfirmPassword" type="password" minlength="10" autocomplete="new-password" required></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit">تغییر رمز عبور</button></div>
     </form>
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
@@ -498,7 +509,7 @@ async function installAryaApp(){
 }
 
 function notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}
-function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
+function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('companySettingsPanel').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
  if(btn.disabled)return;
@@ -532,6 +543,15 @@ function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remo
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
+$('selfPasswordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const currentPassword=$('selfCurrentPassword').value,newPassword=$('selfNewPassword').value,confirmPassword=$('selfConfirmPassword').value;
+ if(newPassword!==confirmPassword)return toast('رمز جدید و تکرار آن یکسان نیستند.');
+ try{
+  await post('/api/auth/change-password',{currentPassword,newPassword});
+  $('selfPasswordForm').reset();toast('رمز عبور حساب شما با موفقیت تغییر کرد.');
+ }catch(err){toast(err.message)}
+});
 let usersLoaded=false;
 const roleNames={Admin:'مدیر سامانه',Manager:'مدیر اجرایی',Operator:'اپراتور',Viewer:'فقط مشاهده'};
 async function loadUsers(){
