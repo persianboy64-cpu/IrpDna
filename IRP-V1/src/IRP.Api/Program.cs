@@ -51,7 +51,8 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
-app.UseAuthorization();\napp.Use(async (context, next) =>
+app.UseAuthorization();
+app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api") &&
         HttpMethods.IsPost(context.Request.Method) ||
@@ -86,7 +87,8 @@ app.UseStaticFiles(new StaticFileOptions
 });
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
-    await db.Database.EnsureCreatedAsync();\n    await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \\\"IX_Users_Username\\\" ON \\\"Users\\\" (\\\"Username\\\");");
+    await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \\\"IX_Users_Username\\\" ON \\\"Users\\\" (\\\"Username\\\");");
     if (!useSqlite)
     {
     await db.Database.ExecuteSqlRawAsync("""
