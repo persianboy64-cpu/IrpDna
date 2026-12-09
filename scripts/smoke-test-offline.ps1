@@ -62,6 +62,17 @@ try {
     $managerContractor = Invoke-Api POST "/api/contractors" $managerToken @{ name = "Manager Smoke Contractor" }
     if ($managerContractor.StatusCode -ne 201) { throw "Manager should be able to manage contractor master data." }
 
+    $managerContractorData = $managerContractor.Content | ConvertFrom-Json
+    $contractorId = $managerContractorData.id
+    $device = Invoke-Api POST "/api/devices" $managerToken @{
+        code = "SMOKE-TRUCK"; name = "Smoke Truck"; type = "کامیون"; workRole = "بارگیرنده"; contractorId = $contractorId; identityMode = "name"
+    }
+    if ($device.StatusCode -ne 201) { throw "Manager could not register a contractor device." }
+    $rate = Invoke-Api POST "/api/rates" $managerToken @{
+        effectiveDate = "2026-12-09"; deviceCode = ""; rateType = "وزنی"; amount = 1000
+    }
+    if ($rate.StatusCode -ne 201) { throw "Manager could not register an effective weight rate." }
+
     $operatorCreated = Invoke-Api POST "/api/users" $adminToken @{ username = "operator"; password = "OperatorSmoke@12345"; role = "Operator" }
     if ($operatorCreated.StatusCode -ne 201) { throw "Admin could not create an Operator account." }
     $operatorLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "operator"; password = "OperatorSmoke@12345" }
@@ -78,6 +89,11 @@ try {
         if ($status -eq 400) { $operatorOperationAllowed = $true } elseif ($status -ne 403) { throw }
     }
     if (!$operatorOperationAllowed) { throw "Operator role should be allowed to submit operational entries." }
+
+    $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; baseName = "Smoke Base"; workGroup = "Test"; weight = 2; services = 1
+    }
+    if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
 
     $operatorMasterDataDenied = $false
     try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
@@ -104,6 +120,11 @@ try {
 
     $report = Invoke-Api GET "/api/reports/contractor-monthly" $adminToken
     if ($report.StatusCode -ne 200) { throw "Monthly contractor report endpoint failed." }
+    $reportRows = @($report.Content | ConvertFrom-Json)
+    $contractorReport = $reportRows | Where-Object { $_.contractorName -eq "Manager Smoke Contractor" } | Select-Object -First 1
+    if (!$contractorReport) { throw "Monthly report did not include the contractor's operation." }
+    if ([decimal]$contractorReport.weight -ne 2 -or [int]$contractorReport.services -ne 1) { throw "Monthly report weight/service totals are incorrect." }
+    if ([decimal]$contractorReport.grossAmount -ne 2000 -or [decimal]$contractorReport.retentionAmount -ne 200 -or [decimal]$contractorReport.netAmount -ne 1800) { throw "Monthly report gross, retention or net calculation is incorrect." }
 
     $backupPath = Join-Path $temp "backup.json"
     $backup = Invoke-WebRequest -Uri "$url/api/admin/backup" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing -OutFile $backupPath
