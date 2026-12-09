@@ -5,6 +5,10 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - ".github/workflows/arya-windows.yml"
+  pull_request:
+    paths:
+      - "IRP-V1/src/IRP.Desktop/**"
+      - ".github/workflows/arya-windows.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,9 +26,30 @@ jobs:
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
       - name: Publish self-contained Windows x64
         run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/arya-windows-x64
+      - name: Download WebView2 runtime bootstrapper
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+      - name: Create setup instructions
+        shell: pwsh
+        run: |
+          @'
+          سامانه هوشمند مدیریت پیمانکار آریا - نسخه ویندوز x64
+
+          1) فایل ZIP را در یک پوشه استخراج کنید.
+          2) اگر WebView2 Runtime نصب نیست، فایل MicrosoftEdgeWebView2RuntimeInstallerX64.exe را اجرا کنید.
+          3) AryaContractorManagement.exe را اجرا کنید.
+
+          این نسخه رابط کامل وب آریا را در پنجره دسکتاپ نمایش می‌دهد و برای ورود و کارکرد به اینترنت و دسترسی به سرور نیاز دارد.
+          برای تغییر نشانی سرور، متغیر محیطی ARYA_APP_URL را قبل از اجرا تنظیم کنید.
+          '@ | Set-Content -Encoding UTF8 artifacts/راهنمای-نصب.txt
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path artifacts/arya-windows-x64/* -DestinationPath Arya-Windows-x64.zip -Force
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item artifacts/arya-windows-x64/* package/
+          Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/
+          Copy-Item artifacts/راهنمای-نصب.txt package/
+          Compress-Archive -Path package/* -DestinationPath Arya-Windows-x64.zip -Force
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
