@@ -12,6 +12,20 @@ Ship one Windows desktop application with three selectable operating modes:
 
 The desktop package must contain everything needed to run locally. Startup must not require network access in standalone mode. Mode changes must never silently overwrite or merge databases.
 
+## Consistent experience and feature parity across modes
+
+Standalone, LAN host, LAN client, and Online are deployment/connection modes of the same IRP product, not separate editions with different feature sets.
+
+- Use one shared desktop UI, navigation structure, page layouts, terminology, interaction patterns, and design system in every mode. Do not create a reduced offline UI or a separate LAN/online application.
+- All business modules and user-facing capabilities must be available in every mode, including master data, operational entry, imports, report designer/library, saved reports, Excel/PDF export, print preview/settings, user/role/permission management, audit, backup/restore, and configuration, subject only to the user's permissions.
+- Switching modes may change the active data profile, connection status, and a small set of mode-specific connection/host controls; it must not change the overall UI or hide modules merely because the user is offline or connected through LAN.
+- Keep business rules, validation, calculations, report definitions, and authorization semantics identical across providers. SQLite and PostgreSQL differences must be handled behind provider/repository abstractions, not exposed as different product behavior.
+- A feature must not be silently unavailable in one mode. If a capability genuinely depends on infrastructure unavailable in that mode, show the same UI entry point with a clear explanation and safe disabled state; document the dependency and provide an equivalent local workflow where feasible.
+- Apply the same role and per-user permission model in all modes. The identity store and authorization enforcement may be hosted locally or remotely according to the active profile, but permission keys and their meaning must remain identical.
+- Use the same versioned report-definition format and report rendering/export pipeline in all modes. Saved report definitions should be portable between profiles, subject to explicit import/export and compatibility checks.
+- Maintain feature-parity tests across Standalone SQLite, LAN SQLite host/client, and Online PostgreSQL. A feature accepted in one mode must pass equivalent functional tests in the others before release.
+- Keep version numbers and release cadence aligned. Do not ship mode-specific feature omissions as permanent edition restrictions.
+
 ## Architecture
 
 - Keep the existing ASP.NET Core API as the application service boundary and the Avalonia desktop app as the Windows shell.
@@ -121,6 +135,8 @@ Required saved-report behavior:
 - Data survives app restart and Windows restart.
 - Two LAN clients can work concurrently through the host; no shared-file SQLite access.
 - Online mode connects to the configured hosted API and fails safely when unavailable.
+- The same modules, navigation, UI, business rules, and user-facing features are available in Standalone, LAN, and Online modes; only connection/host configuration and data profile/status may differ.
+- Feature-parity automated tests pass against SQLite standalone, SQLite LAN host/client, and PostgreSQL online providers.
 - Read-only user cannot create, edit, delete, export, or print unless each relevant permission is granted.
 - A report can be designed from approved related sources, saved under a custom title, found in the report library, and rerun with editable prefilled parameters.
 - Per-run filter edits do not change the saved report definition unless explicitly saved.
