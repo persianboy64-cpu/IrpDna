@@ -22,7 +22,8 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
     {
         b.Entity<CompanySettings>().HasKey(x => x.Id);
         b.Entity<CompanySettings>().Property(x => x.CompanyName).HasMaxLength(200);
-        b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();\n        b.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
+        b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
         b.Entity<Contractor>().Property(x => x.Name).HasMaxLength(200);
         b.Entity<Contractor>().Property(x => x.Address).HasMaxLength(500);
         b.Entity<Contractor>().Property(x => x.Phone).HasMaxLength(40);
