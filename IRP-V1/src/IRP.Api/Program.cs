@@ -440,6 +440,7 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
         if (!string.IsNullOrWhiteSpace(loader) && loaderDevice is null) errors.Add("کد دستگاه بارگیری معتبر یا فعال نیست.");
         if (loaderDevice is not null) loader = loaderDevice.Code;
         var baseName = string.IsNullOrWhiteSpace(pella) ? "" : maps.GetValueOrDefault(ScaleMatchKey(cargo, pella)) ?? "";
+        if (!string.IsNullOrWhiteSpace(pella) && string.IsNullOrWhiteSpace(baseName)) errors.Add("مبنای این نوع بار و پله تعریف نشده است.");
         if (errors.Count == 0) ready++;
         rows.Add(new { row = r, service = r - 1, cargoType = cargo, weight, operationTime = time.ToString("HH:mm:ss"),
             operationDate = date == default ? "" : date.ToString("yyyy-MM-dd"), vehiclePlate = plate, pella,
@@ -471,6 +472,7 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
         if (carrier.Contractor is not null && !await ContractorAllowsOperationAsync(db, carrier.Contractor, row.OperationDate))
             return Results.BadRequest($"پیمانکار دستگاه {carrier.Code} در تاریخ عملیات مجاز نیست.");
         var baseName = string.IsNullOrWhiteSpace(row.Pella) ? "" : maps.GetValueOrDefault(ScaleMatchKey(row.CargoType, row.Pella)) ?? "";
+        if (!string.IsNullOrWhiteSpace(row.Pella) && string.IsNullOrWhiteSpace(baseName)) return Results.BadRequest($"مبنای نوع بار {row.CargoType} و پله {row.Pella} تعریف نشده است.");
         raw.Add(new RawScaleRecord
         {
             ServiceNumber = row.ServiceNumber, CargoType = row.CargoType.Trim(), OperationDate = row.OperationDate,
