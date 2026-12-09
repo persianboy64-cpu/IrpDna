@@ -23,11 +23,11 @@ public sealed class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "IRP Desktop";
+        Title = "سامانه هوشمند مدیریت پیمانکار آریا";
         Width = 760; Height = 680;
         FlowDirection = Avalonia.Media.FlowDirection.RightToLeft;
         var panel = new StackPanel { Margin = new Thickness(22), Spacing = 10 };
-        panel.Children.Add(new TextBlock { Text = "سامانه عملیاتی IRP", FontSize = 25, FontWeight = Avalonia.Media.FontWeight.Bold });
+        panel.Children.Add(new TextBlock { Text = "سامانه هوشمند مدیریت پیمانکار آریا", FontSize = 25, FontWeight = Avalonia.Media.FontWeight.Bold });
         panel.Children.Add(new TextBlock { Text = "اتصال به سرور مرکزی؛ اطلاعات در PostgreSQL ذخیره و در موتور سرور محاسبه می‌شوند." });
         panel.Children.Add(new TextBlock { Text = "ورود" });
         panel.Children.Add(_user); panel.Children.Add(_password);
