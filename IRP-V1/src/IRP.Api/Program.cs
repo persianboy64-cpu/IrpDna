@@ -580,6 +580,42 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db) => {
     var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = input.RegularHours, OvertimeHours = input.OvertimeHours };
     db.HourOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/hours/{entity.Id}", entity);
 });
+api.MapGet("/reports/contractor-monthly", async (DateOnly? from, DateOnly? to, IrpDb db) =>
+    Results.Ok(await BuildContractorReportAsync(db, from, to)));
+
+api.MapGet("/reports/contractor-monthly-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db) =>
+{
+    var rows = await BuildContractorReportAsync(db, from, to);
+    using var book = new XLWorkbook();
+    var ws = book.Worksheets.Add("گزارش پیمانکاران");
+    var headers = new[] { "پیمانکار", "کد ملی", "وزن", "خدمات", "ساعات موظفی", "اضافه‌کاری", "مبلغ وزنی", "مبلغ ساعتی", "ناخالص", "کسور حسن انجام کار", "خالص پرداختی", "خرید سوخت", "مصرف سوخت" };
+    for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
+    var rowIndex = 2;
+    foreach (var row in rows)
+    {
+        ws.Cell(rowIndex, 1).Value = row.ContractorName;
+        ws.Cell(rowIndex, 2).Value = row.NationalId ?? "";
+        ws.Cell(rowIndex, 3).Value = (double)row.Weight;
+        ws.Cell(rowIndex, 4).Value = row.Services;
+        ws.Cell(rowIndex, 5).Value = (double)row.RegularHours;
+        ws.Cell(rowIndex, 6).Value = (double)row.OvertimeHours;
+        ws.Cell(rowIndex, 7).Value = (double)row.WeightAmount;
+        ws.Cell(rowIndex, 8).Value = (double)row.HoursAmount;
+        ws.Cell(rowIndex, 9).Value = (double)row.GrossAmount;
+        ws.Cell(rowIndex, 10).Value = (double)row.RetentionAmount;
+        ws.Cell(rowIndex, 11).Value = (double)row.NetAmount;
+        ws.Cell(rowIndex, 12).Value = (double)row.FuelPurchase;
+        ws.Cell(rowIndex, 13).Value = (double)row.FuelConsumption;
+        rowIndex++;
+    }
+    ws.Row(1).Style.Font.Bold = true;
+    ws.SheetView.FreezeRows(1);
+    ws.Columns().AdjustToContents();
+    using var stream = new MemoryStream();
+    book.SaveAs(stream);
+    return Results.File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Arya-Contractor-Monthly-Report.xlsx");
+});
+
 api.MapGet("/reports/base-categories", async (DateOnly? from, DateOnly? to, IrpDb db) => { var q=db.WeightOperations.AsNoTracking();if(from is not null)q=q.Where(x=>x.OperationDate>=from);if(to is not null)q=q.Where(x=>x.OperationDate<=to);return await q.GroupBy(x=>x.BaseCategoryName).Select(g=>new {Category=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services),Amount=g.Sum(x=>x.Amount),Rows=g.Count()}).OrderByDescending(x=>x.Weight).ToListAsync(); });
 api.MapGet("/reports/daily", async (IrpDb db) => {
     return await db.WeightOperations.AsNoTracking()
@@ -808,6 +844,59 @@ api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db)
     ws.Columns().AdjustToContents(); using var ms = new MemoryStream(); book.SaveAs(ms);
     return Results.File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "IRP-Weight-Operations.xlsx");
 });
+static async Task<List<ContractorReportRow>> BuildContractorReportAsync(IrpDb db, DateOnly? from, DateOnly? to)
+{
+    var contractors = await db.Contractors.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+    var weightsQuery = from operation in db.WeightOperations.AsNoTracking()
+                       join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                       where device.ContractorId != null
+                       select new { operation, device.ContractorId };
+    if (from is not null) weightsQuery = weightsQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) weightsQuery = weightsQuery.Where(x => x.operation.OperationDate <= to);
+    var weights = await weightsQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Weight = g.Sum(x => x.operation.Weight), Services = g.Sum(x => x.operation.Services), Amount = g.Sum(x => x.operation.Amount) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var hoursQuery = from operation in db.HourOperations.AsNoTracking()
+                     join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                     where device.ContractorId != null
+                     select new { operation, device.ContractorId };
+    if (from is not null) hoursQuery = hoursQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) hoursQuery = hoursQuery.Where(x => x.operation.OperationDate <= to);
+    var hours = await hoursQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Regular = g.Sum(x => x.operation.RegularHours), Overtime = g.Sum(x => x.operation.OvertimeHours), Amount = g.Sum(x => x.operation.Amount) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var fuelQuery = from operation in db.FuelOperations.AsNoTracking()
+                    join device in db.Devices.AsNoTracking() on operation.DeviceCode equals device.Code
+                    where device.ContractorId != null
+                    select new { operation, device.ContractorId };
+    if (from is not null) fuelQuery = fuelQuery.Where(x => x.operation.OperationDate >= from);
+    if (to is not null) fuelQuery = fuelQuery.Where(x => x.operation.OperationDate <= to);
+    var fuels = await fuelQuery.GroupBy(x => x.ContractorId!.Value)
+        .Select(g => new { Id = g.Key, Purchase = g.Sum(x => x.operation.Purchase), Consumption = g.Sum(x => x.operation.Consumption) })
+        .ToDictionaryAsync(x => x.Id);
+
+    var retentionPercent = await db.CompanySettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.RetentionPercent).SingleAsync();
+    return contractors.Select(contractor =>
+    {
+        weights.TryGetValue(contractor.Id, out var w);
+        hours.TryGetValue(contractor.Id, out var h);
+        fuels.TryGetValue(contractor.Id, out var f);
+        var weightAmount = w?.Amount ?? 0m;
+        var hoursAmount = h?.Amount ?? 0m;
+        var gross = weightAmount + hoursAmount;
+        var retention = decimal.Round(gross * retentionPercent / 100m, 2);
+        return new ContractorReportRow(
+            contractor.Id, contractor.Name, contractor.NationalId,
+            w?.Weight ?? 0m, w?.Services ?? 0,
+            h?.Regular ?? 0m, h?.Overtime ?? 0m,
+            weightAmount, hoursAmount, gross, retention, gross - retention,
+            f?.Purchase ?? 0m, f?.Consumption ?? 0m);
+    }).Where(x => x.Weight != 0 || x.Services != 0 || x.RegularHours != 0 || x.OvertimeHours != 0 || x.FuelPurchase != 0 || x.FuelConsumption != 0)
+      .ToList();
+}
+
 static string ScaleHeaderKey(string value) => (value??"").Trim().Replace("ي","ی").Replace("ك","ک").Replace("‌"," ").ToLowerInvariant();
 static string ScaleMatchKey(string cargo,string pella) => string.Join("|",new[]{cargo,pella}.Select(x=>System.Text.RegularExpressions.Regex.Replace((x??"").Normalize(System.Text.NormalizationForm.FormKC).Replace("ي","ی").Replace("ك","ک").Trim(),"\\s+"," ")).Select(x=>x.ToUpperInvariant()));
 static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
