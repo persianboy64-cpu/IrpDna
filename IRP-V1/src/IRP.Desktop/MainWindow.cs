@@ -270,7 +270,8 @@ public sealed class MainWindow : Form
         start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         start.ArgumentList.Add(expectedHash);
         if (_lanMode) start.ArgumentList.Add("--lan");
-        Process.Start(start) ?? throw new InvalidOperationException("ابزار نصب به‌روزرسانی اجرا نشد.");
+        var updaterProcess = Process.Start(start) ?? throw new InvalidOperationException("ابزار نصب به‌روزرسانی اجرا نشد.");
+        updaterProcess.Dispose();
         _status.Text = "به‌روزرسانی آماده نصب است؛ برنامه در حال بسته‌شدن...";
         Close();
     }
