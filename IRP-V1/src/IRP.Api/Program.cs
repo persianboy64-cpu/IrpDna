@@ -471,7 +471,19 @@ api.MapGet("/base-categories", async (IrpDb db) => await db.BaseCategories.AsNoT
 api.MapPost("/base-categories", async (BaseCategoryInput input, IrpDb db) => { var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی الزامی است.");if(await db.BaseCategories.AnyAsync(x=>x.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");var x=new BaseCategory{Name=name};db.BaseCategories.Add(x);await db.SaveChangesAsync();return Results.Created($"/api/base-categories/{x.Id}",x); });
 api.MapPut("/base-categories/{id:int}", async (int id, BaseCategoryInput input, IrpDb db) => { var x=await db.BaseCategories.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی معتبر نیست.");if(await db.BaseCategories.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
 api.MapPut("/base-categories/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => { var x=await db.BaseCategories.FindAsync(id);if(x is null)return Results.NotFound();x.IsActive=input.IsActive;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
-api.MapGet("/base-mappings", async (IrpDb db) => await db.BaseMappings.AsNoTracking().OrderBy(x=>x.CargoType).ThenBy(x=>x.Pella).Select(x=>new {x.Id,x.CargoType,x.Pella,x.MatchKey,x.BaseName,x.BaseCategoryId,BaseCategoryName=db.BaseCategories.Where(c=>c.Id==x.BaseCategoryId).Select(c=>c.Name).FirstOrDefault()}).ToListAsync());
+api.MapGet("/base-mappings", async (IrpDb db) => await db.BaseMappings.AsNoTracking().OrderBy(x=>x.CargoType).ThenBy(x=>x.Pella).Select(x=>new {x.Id,x.CargoType,x.Pella,x.MatchKey,x.BaseName,x.BaseCategoryId,IsAssigned=!string.IsNullOrWhiteSpace(x.BaseName)&&x.BaseCategoryId!=null,BaseCategoryName=db.BaseCategories.Where(c=>c.Id==x.BaseCategoryId).Select(c=>c.Name).FirstOrDefault()}).ToListAsync());
+api.MapPost("/base-mappings/discover", async (BaseMappingDiscoverInput input, IrpDb db) => {
+    var items=(input.Items??[]).Where(x=>!string.IsNullOrWhiteSpace(x.CargoType)&&!string.IsNullOrWhiteSpace(x.Pella))
+        .Select(x=>new {Cargo=x.CargoType.Trim(),Pella=x.Pella.Trim()})
+        .DistinctBy(x=>ScaleMatchKey(x.Cargo,x.Pella)).ToList();
+    var keys=items.Select(x=>ScaleMatchKey(x.Cargo,x.Pella)).ToArray();
+    var existing=await db.BaseMappings.AsNoTracking().Where(x=>keys.Contains(x.MatchKey)).Select(x=>x.MatchKey).ToListAsync();
+    var known=existing.ToHashSet(StringComparer.Ordinal);
+    var added=items.Where(x=>!known.Contains(ScaleMatchKey(x.Cargo,x.Pella)))
+        .Select(x=>new BaseMapping{CargoType=x.Cargo,Pella=x.Pella,MatchKey=ScaleMatchKey(x.Cargo,x.Pella),BaseName="",BaseCategoryId=null}).ToList();
+    if(added.Count>0){db.BaseMappings.AddRange(added);await db.SaveChangesAsync();}
+    return Results.Ok(new {discovered=added.Count});
+});
 api.MapPost("/base-mappings", async (BaseMappingInput input, IrpDb db) => {
     if(string.IsNullOrWhiteSpace(input.CargoType)||string.IsNullOrWhiteSpace(input.Pella)||string.IsNullOrWhiteSpace(input.BaseName))return Results.BadRequest("نوع بار، پله و نام مبنا الزامی است.");
     if(input.BaseCategoryId is null||!await db.BaseCategories.AnyAsync(x=>x.Id==input.BaseCategoryId&&x.IsActive))return Results.BadRequest("انتخاب دسته‌بندی فعال الزامی است.");
@@ -511,6 +523,7 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
     var plates = activeDevices.Where(x => string.Equals(x.WorkRole?.Trim(),"بارگیرنده",StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(x.LicensePlateNormalized))
         .GroupBy(x => x.LicensePlateNormalized!).ToDictionary(x => x.Key, x => x.First().Code);
     var rows = new List<object>();
+    var newlyDiscovered = new Dictionary<string, BaseMapping>(StringComparer.Ordinal);
     var last = ws.LastRowUsed()?.RowNumber() ?? 1;
     var ready = 0;
     for (var r = 2; r <= last; r++)
@@ -535,15 +548,30 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
         var loaderDevice = activeLoaders.FirstOrDefault(x => x.Code == loader || x.Name == loader);
         if (!string.IsNullOrWhiteSpace(loader) && loaderDevice is null) errors.Add("دستگاه بارگیری باید فعال و دارای نقش بارکننده باشد.");
         if (loaderDevice is not null) loader = loaderDevice.Code;
-        if (!string.IsNullOrWhiteSpace(pella) && !activePellas.Contains(pella,StringComparer.Ordinal)) errors.Add("پله در فهرست پله‌های فعال تعریف نشده است.");
+        if (string.IsNullOrWhiteSpace(pella)) errors.Add("انتخاب پله برای تعیین مبنا الزامی است.");
+        else if (!activePellas.Contains(pella,StringComparer.Ordinal)) errors.Add("پله انتخاب‌شده در فهرست پله‌های فعال وجود ندارد؛ پله را اصلاح کنید.");
         var mapping = string.IsNullOrWhiteSpace(pella) ? null : maps.GetValueOrDefault(ScaleMatchKey(cargo, pella));
         var baseName = mapping?.BaseName ?? "";
-        if (!string.IsNullOrWhiteSpace(pella) && mapping is null) errors.Add("مبنای این نوع بار و پله تعریف نشده است.");
-        if (mapping is not null && (mapping.BaseCategoryId is null || !await db.BaseCategories.AnyAsync(c=>c.Id==mapping.BaseCategoryId&&c.IsActive))) errors.Add("دسته‌بندی فعال برای مبنای انتخاب‌شده تعریف نشده است.");
+        if (!string.IsNullOrWhiteSpace(pella) && activePellas.Contains(pella,StringComparer.Ordinal) && mapping is null)
+        {
+            errors.Add($"کلید مبنا تعریف نشده است: نوع بار «{cargo}» + پله «{pella}». آن را در بخش مبنا دسته‌بندی کنید یا مقدار پله را اصلاح کنید.");
+            var key=ScaleMatchKey(cargo,pella);
+            if(!newlyDiscovered.ContainsKey(key))
+                newlyDiscovered[key]=new BaseMapping{CargoType=cargo,Pella=pella,MatchKey=key,BaseName="",BaseCategoryId=null};
+        }
+        if (mapping is not null && (string.IsNullOrWhiteSpace(mapping.BaseName) || mapping.BaseCategoryId is null || !await db.BaseCategories.AnyAsync(c=>c.Id==mapping.BaseCategoryId&&c.IsActive)))
+            errors.Add("این کلید مبنا هنوز به نام مبنا و دسته‌بندی فعال اختصاص داده نشده است.");
         if (errors.Count == 0) ready++;
         rows.Add(new { row = r, service = r - 1, cargoType = cargo, weight, operationTime = time.ToString("HH:mm:ss"),
             operationDate = date == default ? "" : date.ToString("yyyy-MM-dd"), vehiclePlate = plate, pella,
             loadingDeviceCode = loader, baseName, carrierDeviceCode = carrier, errors, canImport = errors.Count == 0 });
+    }
+    if(newlyDiscovered.Count>0)
+    {
+        var existingKeys=await db.BaseMappings.AsNoTracking().Where(x=>newlyDiscovered.Keys.Contains(x.MatchKey)).Select(x=>x.MatchKey).ToListAsync();
+        var existingSet=existingKeys.ToHashSet(StringComparer.Ordinal);
+        var additions=newlyDiscovered.Where(x=>!existingSet.Contains(x.Key)).Select(x=>x.Value).ToList();
+        if(additions.Count>0){db.BaseMappings.AddRange(additions);await db.SaveChangesAsync();}
     }
     return Results.Ok(new { total = rows.Count, ready, rows,
         devices = activeLoaders.Select(x => new { code = x.Code, name = x.Name, workRole = x.WorkRole, type = x.Type }), pellas = activePellas });
@@ -572,11 +600,13 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
         if (!string.IsNullOrWhiteSpace(row.LoadingDeviceCode) && (!devices.TryGetValue(row.LoadingDeviceCode,out var loader) || !string.Equals(loader.WorkRole?.Trim(),"بارکننده",StringComparison.Ordinal))) return Results.BadRequest($"دستگاه بارگیری {row.LoadingDeviceCode} باید فعال و دارای نقش بارکننده باشد.");
         if (carrier.Contractor is not null && !await ContractorAllowsOperationAsync(db, carrier.Contractor, row.OperationDate))
             return Results.BadRequest($"پیمانکار دستگاه {carrier.Code} در تاریخ عملیات مجاز نیست.");
-        if (!string.IsNullOrWhiteSpace(row.Pella) && !activePellas.Contains(row.Pella.Trim(),StringComparer.Ordinal)) return Results.BadRequest($"پله {row.Pella} ثبت نشده یا غیرفعال است.");
-        var mapping = string.IsNullOrWhiteSpace(row.Pella) ? null : maps.GetValueOrDefault(ScaleMatchKey(row.CargoType, row.Pella));
-        if (!string.IsNullOrWhiteSpace(row.Pella) && mapping is null) return Results.BadRequest($"مبنای نوع بار {row.CargoType} و پله {row.Pella} تعریف نشده است.");
-        if (mapping is not null && (mapping.BaseCategoryId is null || !await db.BaseCategories.AnyAsync(c=>c.Id==mapping.BaseCategoryId&&c.IsActive))) return Results.BadRequest("دسته‌بندی فعال مبنا تعریف نشده است.");
-        var baseName = mapping?.BaseName ?? "";
+        if (string.IsNullOrWhiteSpace(row.Pella)) return Results.BadRequest($"برای نوع بار {row.CargoType} انتخاب پله الزامی است؛ ثبت انجام نشد.");
+        if (!activePellas.Contains(row.Pella.Trim(),StringComparer.Ordinal)) return Results.BadRequest($"پله {row.Pella} ثبت نشده یا غیرفعال است؛ مقدار پله را اصلاح کنید.");
+        var mapping = maps.GetValueOrDefault(ScaleMatchKey(row.CargoType, row.Pella));
+        if (mapping is null) return Results.BadRequest($"خطای ثبت: کلید مبنا برای نوع بار «{row.CargoType}» و پله «{row.Pella}» وجود ندارد. ابتدا آن را در بخش مبنا دسته‌بندی کنید یا پله را اصلاح کنید.");
+        if (string.IsNullOrWhiteSpace(mapping.BaseName) || mapping.BaseCategoryId is null || !await db.BaseCategories.AnyAsync(c=>c.Id==mapping.BaseCategoryId&&c.IsActive))
+            return Results.BadRequest($"خطای ثبت: کلید مبنای نوع بار «{row.CargoType}» و پله «{row.Pella}» هنوز به مبنا و دسته‌بندی فعال اختصاص نیافته است.");
+        var baseName = mapping.BaseName;
         var baseCategoryName = mapping is null ? "" : await db.BaseCategories.Where(c=>c.Id==mapping.BaseCategoryId).Select(c=>c.Name).FirstOrDefaultAsync() ?? "";
         raw.Add(new RawScaleRecord
         {
