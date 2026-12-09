@@ -51,7 +51,26 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
-app.UseAuthorization();
+app.UseAuthorization();\napp.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api") &&
+        HttpMethods.IsPost(context.Request.Method) ||
+        context.Request.Path.StartsWithSegments("/api") &&
+        (HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method)))
+    {
+        var path = context.Request.Path.Value ?? "";
+        var role = context.User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+        var adminOnly = path.StartsWith("/api/users", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
+        var allowed = adminOnly
+            ? string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
+            : role is "Admin" or "Manager" or "Operator";
+        if (!allowed) { context.Response.StatusCode = StatusCodes.Status403Forbidden; await context.Response.WriteAsync("سطح دسترسی برای این عملیات کافی نیست."); return; }
+    }
+    await next();
+});
+
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -67,7 +86,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
-    await db.Database.EnsureCreatedAsync();
+    await db.Database.EnsureCreatedAsync();\n    await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \\\"IX_Users_Username\\\" ON \\\"Users\\\" (\\\"Username\\\");");
     if (!useSqlite)
     {
     await db.Database.ExecuteSqlRawAsync("""
@@ -161,6 +180,115 @@ app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHashe
 });
 
 var api = app.MapGroup("/api").RequireAuthorization();
+
+api.MapGet("/users", async (IrpDb db) =>
+    await db.Users.AsNoTracking().OrderBy(x => x.Username)
+        .Select(x => new { x.Id, x.Username, x.Role, x.IsActive }).ToListAsync()
+).RequireAuthorization("Admin");
+
+api.MapPost("/users", async (UserCreateInput input, IrpDb db, IPasswordHasher<AppUser> hasher) =>
+{
+    var username = input.Username?.Trim();
+    var role = input.Role?.Trim();
+    if (string.IsNullOrWhiteSpace(username) || username.Length > 80 || username.Any(char.IsWhiteSpace))
+        return Results.BadRequest("نام کاربری باید ۱ تا ۸۰ نویسه و بدون فاصله باشد.");
+    if (input.Password is null || input.Password.Length < 10)
+        return Results.BadRequest("رمز عبور باید حداقل ۱۰ نویسه باشد.");
+    if (role is not ("Admin" or "Manager" or "Operator" or "Viewer"))
+        return Results.BadRequest("نقش کاربر معتبر نیست.");
+    if (await db.Users.AnyAsync(x => x.Username == username))
+        return Results.Conflict("این نام کاربری قبلاً ثبت شده است.");
+    var user = new AppUser { Username = username, Role = role, IsActive = true };
+    user.PasswordHash = hasher.HashPassword(user, input.Password);
+    db.Users.Add(user);
+    await db.SaveChangesAsync();
+    return Results.Created($"/api/users/{user.Id}", new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPut("/users/{id:int}", async (int id, UserUpdateInput input, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    var username = input.Username?.Trim();
+    var role = input.Role?.Trim();
+    if (string.IsNullOrWhiteSpace(username) || username.Length > 80 || username.Any(char.IsWhiteSpace))
+        return Results.BadRequest("نام کاربری باید ۱ تا ۸۰ نویسه و بدون فاصله باشد.");
+    if (role is not ("Admin" or "Manager" or "Operator" or "Viewer"))
+        return Results.BadRequest("نقش کاربر معتبر نیست.");
+    if (await db.Users.AnyAsync(x => x.Id != id && x.Username == username))
+        return Results.Conflict("این نام کاربری قبلاً ثبت شده است.");
+    if (user.Role == "Admin" && role != "Admin" && user.IsActive &&
+        await db.Users.CountAsync(x => x.IsActive && x.Role == "Admin") <= 1)
+        return Results.Conflict("حداقل یک مدیر فعال باید در سامانه باقی بماند.");
+    user.Username = username;
+    user.Role = role;
+    await db.SaveChangesAsync();
+    return Results.Ok(new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPut("/users/{id:int}/status", async (int id, UserStatusInput input, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    var currentId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    if (!input.IsActive && currentId == id)
+        return Results.BadRequest("امکان غیرفعال‌کردن حساب کاربری خودتان وجود ندارد.");
+    if (!input.IsActive && user.Role == "Admin" &&
+        await db.Users.CountAsync(x => x.IsActive && x.Role == "Admin") <= 1)
+        return Results.Conflict("حداقل یک مدیر فعال باید در سامانه باقی بماند.");
+    user.IsActive = input.IsActive;
+    await db.SaveChangesAsync();
+    return Results.Ok(new { user.Id, user.Username, user.Role, user.IsActive });
+}).RequireAuthorization("Admin");
+
+api.MapPost("/users/{id:int}/password", async (int id, UserResetPasswordInput input, IrpDb db, IPasswordHasher<AppUser> hasher) =>
+{
+    if (input.NewPassword is null || input.NewPassword.Length < 10)
+        return Results.BadRequest("رمز عبور باید حداقل ۱۰ نویسه باشد.");
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id);
+    if (user is null) return Results.NotFound();
+    user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+}).RequireAuthorization("Admin");
+
+api.MapPost("/auth/change-password", async (UserPasswordInput input, IrpDb db, IPasswordHasher<AppUser> hasher, ClaimsPrincipal principal) =>
+{
+    var id = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id && x.IsActive);
+    if (user is null) return Results.Unauthorized();
+    if (input.NewPassword is null || input.NewPassword.Length < 10)
+        return Results.BadRequest("رمز عبور جدید باید حداقل ۱۰ نویسه باشد.");
+    if (hasher.VerifyHashedPassword(user, user.PasswordHash, input.CurrentPassword) == PasswordVerificationResult.Failed)
+        return Results.BadRequest("رمز عبور فعلی صحیح نیست.");
+    user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+api.MapGet("/admin/backup", async (IrpDb db) =>
+{
+    var backup = new
+    {
+        format = "arya-json-backup-v1",
+        createdAtUtc = DateTime.UtcNow,
+        settings = await db.CompanySettings.AsNoTracking().ToListAsync(),
+        contractors = await db.Contractors.AsNoTracking().ToListAsync(),
+        contractorStatusHistories = await db.ContractorStatusHistories.AsNoTracking().ToListAsync(),
+        devices = await db.Devices.AsNoTracking().ToListAsync(),
+        rates = await db.Rates.AsNoTracking().ToListAsync(),
+        weightOperations = await db.WeightOperations.AsNoTracking().ToListAsync(),
+        hourOperations = await db.HourOperations.AsNoTracking().ToListAsync(),
+        fuelOperations = await db.FuelOperations.AsNoTracking().ToListAsync(),
+        pellas = await db.Pellas.AsNoTracking().ToListAsync(),
+        baseCategories = await db.BaseCategories.AsNoTracking().ToListAsync(),
+        baseMappings = await db.BaseMappings.AsNoTracking().ToListAsync(),
+        rawScaleRecords = await db.RawScaleRecords.AsNoTracking().ToListAsync(),
+        users = await db.Users.AsNoTracking().Select(x => new { x.Id, x.Username, x.Role, x.IsActive }).ToListAsync()
+    };
+    var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(backup, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    return Results.File(bytes, "application/json; charset=utf-8", $"Arya-Backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
+}).RequireAuthorization("Admin");
 
 api.MapGet("/settings", async (IrpDb db) =>
     await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1));
