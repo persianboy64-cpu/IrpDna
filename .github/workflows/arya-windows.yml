@@ -1,0 +1,34 @@
+name: Arya Windows Desktop
+on:
+  push:
+    branches: ["irp-v1-mvp"]
+    paths:
+      - "IRP-V1/src/IRP.Desktop/**"
+      - ".github/workflows/arya-windows.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
+      - name: Publish self-contained Windows x64
+        run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true --output artifacts/arya-windows-x64
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/arya-windows-x64/* -DestinationPath Arya-Windows-x64.zip -Force
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-Windows-x64
+          path: Arya-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
