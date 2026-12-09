@@ -11,6 +11,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Api/**"
+      - "scripts/**"
       - ".github/workflows/arya-windows.yml"
   workflow_dispatch:
 permissions:
