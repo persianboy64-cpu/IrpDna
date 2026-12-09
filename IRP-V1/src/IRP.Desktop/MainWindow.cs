@@ -106,10 +106,10 @@ public sealed class MainWindow : Form
                 var message = addresses.Count == 0
                     ? "نشانی IPv4 شبکه پیدا نشد."
                     : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));
-                BeginInvoke(() => MessageBox.Show(this,
+                BeginInvoke(new Action(() => MessageBox.Show(this,
                     "میزبان شبکه آریا فعال شد. دستگاه‌های متصل به همین شبکه می‌توانند از نشانی زیر وارد شوند.\n\n"
                     + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.",
-                    "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information));
+                    "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
             }
         }
         catch (Exception ex)
