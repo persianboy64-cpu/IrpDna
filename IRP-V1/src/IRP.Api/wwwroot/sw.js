@@ -1,21 +1,223 @@
-const CACHE_NAME = 'irp-shell-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/irp-192.svg', '/icons/irp-512.svg'];
+const CACHE_NAME = 'arya-shell-v3';
+const API_CACHE = 'arya-api-v3';
+const DB_NAME = 'arya-offline-queue';
+const DB_VERSION = 1;
+let activeToken = '';
+
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/icons/arya-192.svg',
+  '/icons/arya-512.svg'
+];
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE_NAME)
+    .then(cache => cache.addAll(APP_SHELL))
+    .then(() => self.skipWaiting()));
 });
+
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys
+      .filter(key => ![CACHE_NAME, API_CACHE].includes(key))
+      .map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
 });
+
+function openQueueDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('queue')) {
+        const store = db.createObjectStore('queue', { keyPath: 'id' });
+        store.createIndex('createdAt', 'createdAt');
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function queuePut(item) {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('queue', 'readwrite');
+    tx.objectStore('queue').put(item);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+async function queueAll() {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('queue', 'readonly');
+    const request = tx.objectStore('queue').getAll();
+    request.onsuccess = () => { db.close(); resolve(request.result || []); };
+    request.onerror = () => { db.close(); reject(request.error); };
+  });
+}
+
+async function queueDelete(id) {
+  const db = await openQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('queue', 'readwrite');
+    tx.objectStore('queue').delete(id);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
+async function notifyClients(message) {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const client of clients) client.postMessage(message);
+}
+
+async function userCacheKey(request) {
+  const url = new URL(request.url);
+  const authorization = request.headers.get('Authorization') || '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authorization));
+  const fingerprint = [...new Uint8Array(digest)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+  url.searchParams.set('__arya_user', fingerprint);
+  return new Request(url.toString(), { method: 'GET' });
+}
+
+async function handleApiRead(request) {
+  const key = await userCacheKey(request);
+  try {
+    const response = await fetch(request.clone());
+    if (response.ok) {
+      const cache = await caches.open(API_CACHE);
+      await cache.put(key, response.clone());
+    }
+    return response;
+  } catch {
+    const cached = await caches.match(key);
+    if (cached) return cached;
+    return new Response(JSON.stringify({ message: 'این اطلاعات هنوز روی این دستگاه ذخیره نشده است. پس از اتصال، یک‌بار صفحه را بازخوانی کنید.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+}
+
+async function handleApiWrite(request) {
+  try {
+    return await fetch(request.clone());
+  } catch {
+    const url = new URL(request.url);
+    const contentType = request.headers.get('Content-Type') || '';
+    const excluded = url.pathname.includes('/auth/login')
+      || url.pathname.includes('/auth/change-password')
+      || url.pathname.includes('/admin/')
+      || url.pathname.includes('/import/')
+      || contentType.includes('multipart/form-data');
+    if (excluded) {
+      return new Response(JSON.stringify({ message: 'این عملیات در حالت آفلاین قابل انجام نیست.' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' }
+      });
+    }
+
+    const id = crypto.randomUUID();
+    const body = await request.clone().arrayBuffer();
+    const headers = {};
+    for (const [name, value] of request.headers.entries()) {
+      if (name.toLowerCase() !== 'content-length') headers[name] = value;
+    }
+    await queuePut({
+      id,
+      url: request.url,
+      method: request.method,
+      headers,
+      body,
+      createdAt: Date.now()
+    });
+    try { await self.registration.sync.register('arya-offline-sync'); } catch {}
+    await notifyClients({ type: 'OFFLINE_QUEUED', id });
+    return new Response(JSON.stringify({
+      queued: true,
+      queueId: id,
+      message: 'عملیات در دستگاه ذخیره شد و پس از اتصال دوباره ارسال می‌شود.'
+    }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+}
+
+async function flushQueue() {
+  const items = (await queueAll()).sort((a, b) => a.createdAt - b.createdAt);
+  let completed = 0;
+  for (const item of items) {
+    const headers = new Headers(item.headers || {});
+    if (activeToken) headers.set('Authorization', 'Bearer ' + activeToken);
+    try {
+      const response = await fetch(item.url, {
+        method: item.method,
+        headers,
+        body: item.method === 'DELETE' ? undefined : item.body
+      });
+      if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 401)) {
+        await queueDelete(item.id);
+        completed++;
+        if (!response.ok) await notifyClients({ type: 'OFFLINE_SYNC_REJECTED', id: item.id, status: response.status });
+      } else {
+        break;
+      }
+    } catch {
+      break;
+    }
+  }
+  await notifyClients({ type: 'OFFLINE_SYNC_FINISHED', completed, remaining: (await queueAll()).length });
+}
+
+self.addEventListener('sync', event => {
+  if (event.tag === 'arya-offline-sync') event.waitUntil(flushQueue());
+});
+
+self.addEventListener('message', event => {
+  const data = event.data || {};
+  if (data.type === 'AUTH_TOKEN') {
+    activeToken = data.token || '';
+    if (activeToken) event.waitUntil(flushQueue());
+  }
+  if (data.type === 'FLUSH_QUEUE') event.waitUntil(flushQueue());
+  if (data.type === 'CLEAR_USER_CACHE') {
+    event.waitUntil(Promise.all([caches.delete(API_CACHE), notifyClients({ type: 'USER_CACHE_CLEARED' })]));
+  }
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin) return;
+
+  if (request.method === 'GET' && url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/admin/')) return;
+    event.respondWith(handleApiRead(request));
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
+    event.respondWith(handleApiWrite(request));
+    return;
+  }
+
+  if (request.method !== 'GET') return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then(response => {
-      if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then(cache => cache.put('/', copy)); }
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put('/', copy));
+      }
       return response;
     }).catch(async () => (await caches.match('/')) || Response.error()));
     return;
   }
+
   event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
 });
