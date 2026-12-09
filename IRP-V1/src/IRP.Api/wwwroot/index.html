@@ -409,7 +409,7 @@ function renderScalePreview(result){
 function registerUnknownPlate(value){const plate=decodeURIComponent(value);go('devices');$('deviceIdentityMode').value='plate';$('deviceIdentityMode').dispatchEvent(new Event('change'));$('devicePlate').value=plate;$('deviceName').value='';toast('پلاک به فرم دستگاه منتقل شد؛ کد، نوع و سایر مشخصات را کامل و ثبت کنید.')}
 async function finalizeScaleImport(){
  const rows=window.irpScalePreviewRows||[];if(!rows.length)return;
- const invalid=rows.filter(x=>!x.cargoType||!x.vehiclePlate||!x.operationDate||!x.operationTime||!(Number(x.weight)>0)||!x.carrierDeviceCode);
+ const invalid=rows.filter(x=>!x.cargoType||!x.vehiclePlate||!x.operationDate||!x.operationTime||!(Number(x.weight)>0)||!x.carrierDeviceCode||(x.errors||[]).length);
  if(invalid.length)return toast('تعداد '+fmt(invalid.length)+' ردیف هنوز اطلاعات اجباری معتبر ندارند یا پلاک آن‌ها به دستگاه وصل نیست.');
  const btn=$('rebuildScaleBtn');btn.disabled=true;btn.textContent='در حال بازسازی دیتابیس...';
  try{
