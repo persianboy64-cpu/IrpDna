@@ -477,7 +477,7 @@ const api=async(path,opts={})=>{
 };
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
-function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
+function notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}\nfunction showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';$('usersNav').hidden=currentUserRole!=='Admin';$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
  if(btn.disabled)return;
@@ -502,7 +502,7 @@ async function login(){
  }catch(e){$('loginError').textContent=e.message||'خطای پیش‌بینی‌نشده در ورود.'}
  finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
 }
-function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
+function logout(){navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_USER_CACHE'});token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
@@ -748,6 +748,23 @@ async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابت�
 if(token){try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot()} 
 </script>
 <script>
-if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+ window.addEventListener('load', async () => {
+  try {
+   const registration = await navigator.serviceWorker.register('/sw.js');
+   await navigator.serviceWorker.ready;
+   notifyServiceWorkerAuth();
+   navigator.serviceWorker.addEventListener('controllerchange', notifyServiceWorkerAuth);
+   window.addEventListener('online', () => navigator.serviceWorker.controller?.postMessage({type:'FLUSH_QUEUE'}));
+   navigator.serviceWorker.addEventListener('message', event => {
+    const data=event.data||{};
+    if(data.type==='OFFLINE_QUEUED')toast('ارتباط قطع است؛ عملیات در صف آفلاین ذخیره شد و پس از اتصال ارسال می‌شود.');
+    if(data.type==='OFFLINE_SYNC_FINISHED'&&data.completed)toast('همگام‌سازی انجام شد؛ عملیات ارسال‌شده: '+fmt(data.completed));
+    if(data.type==='OFFLINE_SYNC_REJECTED')toast('یکی از عملیات‌های آفلاین به دلیل اعتبارسنجی سرور پذیرفته نشد؛ شناسه صف: '+data.id);
+   });
+   if(token)(registration.active||registration.waiting||registration.installing)?.postMessage({type:'AUTH_TOKEN',token});
+  } catch {}
+ });
+}
 </script>
 </body></html>
