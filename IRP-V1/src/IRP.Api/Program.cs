@@ -391,7 +391,10 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
 
 api.MapGet("/pellas", async (IrpDb db) => await db.Pellas.AsNoTracking().OrderBy(x=>x.Name).ToListAsync());
 api.MapPost("/pellas", async (PellaInput input, IrpDb db) => { var name=input.Name?.Trim(); if(string.IsNullOrWhiteSpace(name)||name.Length>100)return Results.BadRequest("نام پله الزامی است."); if(await db.Pellas.AnyAsync(x=>x.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این پله قبلاً ثبت شده است."); var x=new Pella{Name=name};db.Pellas.Add(x);await db.SaveChangesAsync();return Results.Created($"/api/pellas/{x.Id}",x); });
-api.MapPut("/pellas/{id:int}", async (int id, PellaInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>100)return Results.BadRequest("نام پله معتبر نیست.");if(await db.Pellas.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این پله قبلاً ثبت شده است.");x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
+api.MapPut("/pellas/{id:int}", async (int id, PellaInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>100)return Results.BadRequest("نام پله معتبر نیست.");if(await db.Pellas.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این پله قبلاً ثبت شده است.");var oldName=x.Name;
+    var linkedMappings=await db.BaseMappings.Where(m=>m.Pella==oldName).ToListAsync();
+    foreach(var mapping in linkedMappings){var newKey=ScaleMatchKey(mapping.CargoType,name);if(await db.BaseMappings.AnyAsync(m=>m.Id!=mapping.Id&&m.MatchKey==newKey))return Results.Conflict("تغییر نام پله باعث تداخل در نگاشت نوع بار و پله می‌شود.");mapping.Pella=name;mapping.MatchKey=newKey;mapping.UpdatedAtUtc=DateTime.UtcNow;}
+    x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
 api.MapPut("/pellas/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();x.IsActive=input.IsActive;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
 api.MapGet("/base-categories", async (IrpDb db) => await db.BaseCategories.AsNoTracking().OrderBy(x=>x.Name).ToListAsync());
 api.MapPost("/base-categories", async (BaseCategoryInput input, IrpDb db) => { var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی الزامی است.");if(await db.BaseCategories.AnyAsync(x=>x.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");var x=new BaseCategory{Name=name};db.BaseCategories.Add(x);await db.SaveChangesAsync();return Results.Created($"/api/base-categories/{x.Id}",x); });
@@ -434,7 +437,7 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
     var activePellas = await db.Pellas.AsNoTracking().Where(x=>x.IsActive).Select(x=>x.Name).ToListAsync();
     var activeDevices = await db.Devices.AsNoTracking().Where(x => x.IsActive).ToListAsync();
     var activeLoaders = activeDevices.Where(x=>string.Equals(x.WorkRole?.Trim(),"بارکننده",StringComparison.Ordinal)).ToList();
-    var plates = activeDevices.Where(x => !string.IsNullOrWhiteSpace(x.LicensePlateNormalized))
+    var plates = activeDevices.Where(x => string.Equals(x.WorkRole?.Trim(),"بارگیرنده",StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(x.LicensePlateNormalized))
         .GroupBy(x => x.LicensePlateNormalized!).ToDictionary(x => x.Key, x => x.First().Code);
     var rows = new List<object>();
     var last = ws.LastRowUsed()?.RowNumber() ?? 1;
