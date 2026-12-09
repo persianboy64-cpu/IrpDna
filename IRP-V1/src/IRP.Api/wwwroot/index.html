@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101c33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/irp-192.svg" type="image/svg+xml">
 <title>IRP | سامانه هوشمند مدیریت پیمانکار</title>
 <style>
 /* Local fonts avoid third-party font loading delays. */
@@ -17,6 +22,62 @@
 .date-picker-day{height:33px;border:0;border-radius:8px;background:#f6f8fc;color:var(--ink);font-size:11px}.date-picker-day:hover{background:#e8efff}
 .date-picker-day.selected{background:var(--blue);color:#fff;font-weight:700}.date-picker-day.today{outline:1px solid #8da7fa}.date-picker-day.empty{visibility:hidden}
 .date-picker-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.date-picker-foot button{border:0;background:transparent;color:var(--blue);font-size:11px;padding:5px 8px}
+
+/* Appearance themes and color palettes */
+:root{--surface:#fff;--surface-soft:#f8f9fc;--input-bg:#fff;--table-head:#f8f9fc;--border-soft:#e8edf4}
+:root[data-skin="ocean"]{--blue:#4778f5;--cyan:#2bb6bd;--navy:#101c33;--navy2:#182944}
+:root[data-skin="emerald"]{--blue:#159b75;--cyan:#35b89b;--navy:#102d2b;--navy2:#17413b}
+:root[data-skin="violet"]{--blue:#7955d9;--cyan:#a18ae8;--navy:#211a3c;--navy2:#302454}
+:root[data-skin="amber"]{--blue:#c18422;--cyan:#d7a64e;--navy:#332714;--navy2:#49371b}
+:root[data-skin="rose"]{--blue:#d05279;--cyan:#e58aa5;--navy:#351c2b;--navy2:#4a2639}
+:root[data-skin="graphite"]{--blue:#64748b;--cyan:#94a3b8;--navy:#202a38;--navy2:#303d50}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#e6edf7;--muted:#9aa9bd;--line:#344256;--bg:#111a28;--white:#1b2738;--surface:#1b2738;--surface-soft:#202e42;--input-bg:#152235;--table-head:#202e42;--border-soft:#344256;--shadow:0 12px 35px rgba(0,0,0,.2)}
+:root[data-theme="light"]{color-scheme:light}
+html,body{transition:background-color .2s,color .2s}
+body{background:var(--bg);color:var(--ink)}
+.topbar,.panel,.kpi,.date-chip,.quick button,.login-card{background:var(--surface)}
+.topbar{border-color:var(--line)}
+.status{background:var(--surface-soft);color:var(--muted)}
+.avatar{background:color-mix(in srgb,var(--blue) 14%,var(--surface));color:var(--blue)}
+th{background:var(--table-head);color:var(--muted)}
+td{color:var(--ink);border-color:var(--line)}
+tr:hover td{background:var(--surface-soft)}
+.field label{color:var(--muted)}
+.field input,.field select,.toolbar input,.toolbar select,.scale-edit,.scale-slicer select,.scale-filters input{background:var(--input-bg);color:var(--ink);border-color:var(--line)}
+.date-display{background:var(--input-bg)!important}
+.quick button{border-color:var(--line);color:var(--ink)}
+.quick button:hover{background:var(--surface-soft);border-color:var(--blue)}
+.btn.secondary{background:var(--surface-soft);color:var(--ink)}
+.btn.ghost{color:var(--muted);border-color:var(--line)}
+.notice{background:color-mix(in srgb,var(--blue) 10%,var(--surface));color:var(--ink)}
+.scale-slicer{background:var(--surface-soft);border-color:var(--line)}
+.scale-table th,.scale-table .scale-filters th{background:var(--table-head)}
+.scale-table tr:hover td{background:var(--surface-soft)}
+.chart{background:repeating-linear-gradient(to top,transparent 0,transparent 52px,var(--line) 53px);border-color:var(--line)}
+.date-picker-popup{background:var(--surface);border-color:var(--line)}
+.date-picker-head button,.date-picker-day{background:var(--surface-soft);color:var(--ink);border-color:var(--line)}
+.date-picker-day:hover{background:color-mix(in srgb,var(--blue) 16%,var(--surface))}
+.login-card{color:var(--ink)}
+.login-card .field input{background:var(--input-bg);color:var(--ink);border-color:var(--line)}
+.theme-mode-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.theme-mode-option{border:1px solid var(--line);border-radius:12px;padding:13px;background:var(--surface);color:var(--ink);text-align:center;cursor:pointer}
+.theme-mode-option[aria-pressed="true"]{border:2px solid var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--surface));padding:12px}
+.theme-mode-option strong{display:block;font-size:12px;margin:6px 0 3px}
+.theme-mode-option small{font-size:10px;color:var(--muted)}
+.theme-skin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.theme-skin-option{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:right}
+.theme-skin-option[aria-pressed="true"]{border:2px solid var(--blue);padding:11px;background:color-mix(in srgb,var(--blue) 7%,var(--surface))}
+.theme-skin-dots{display:flex;gap:4px;flex-shrink:0}
+.theme-skin-dots i{width:17px;height:17px;border-radius:50%;display:block}
+.theme-preview{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.theme-preview-head{height:34px;background:var(--surface-soft);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:6px}
+.theme-preview-head i{width:7px;height:7px;border-radius:50%;background:var(--blue)}
+.theme-preview-body{display:flex;min-height:90px}
+.theme-preview-side{width:24%;background:var(--navy);padding:10px}
+.theme-preview-side i{display:block;height:5px;border-radius:4px;background:#ffffff55;margin:7px 0}
+.theme-preview-content{flex:1;padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.theme-preview-content i{height:48px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);border-top:3px solid var(--blue)}
+@media(max-width:760px){.theme-mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.theme-skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -41,6 +102,7 @@
  <nav class="nav">
   <button data-page="weight"><span class="ico">◈</span>ثبت عملیات وزنی</button>
   <button data-page="hours"><span class="ico">◷</span>ثبت ساعات کارکرد</button>
+  <button data-page="fuel"><span class="ico">⛽</span>مدیریت سوخت</button>
   <button data-page="records"><span class="ico">▤</span>سوابق عملیات</button>
  </nav>
  <div class="nav-label">مدیریت اطلاعات</div>
@@ -54,7 +116,7 @@
  <div class="nav-label">گزارش‌گیری</div>
  <nav class="nav"><button data-page="reports"><span class="ico">▥</span>گزارش و خروجی Excel</button></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
+ <nav class="nav"><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش IRP · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
@@ -109,6 +171,26 @@
     <div class="field"><label>ساعات اضافه‌کاری</label><input name="overtimeHours" type="number" min="0" step="0.25" value="0" required></div>
    </div><div class="form-actions"><button class="btn" type="submit">ثبت ساعات کارکرد</button></div></form><div class="notice" style="margin-top:18px">در نسخه فعلی، ثبت ساعات و نمایش مجموع ساعات فعال است؛ محاسبه مبلغ ساعتی و قواعد اضافه‌کاری هنوز در موتور مالی نهایی نشده است.</div></div>
   </section>
+  <section class="page" id="page-fuel">
+   <div class="page-title"><div><h1>مدیریت سوخت</h1><p>ثبت جداگانه خرید و مصرف سوخت و محاسبه خودکار مانده هر دستگاه</p></div><button class="btn ghost" onclick="refreshFuel(this)">↻ به‌روزرسانی</button></div>
+   <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع خرید (لیتر)</div><div class="kpi-value" id="fuelTotalPurchase">۰</div></div>
+    <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع مصرف (لیتر)</div><div class="kpi-value" id="fuelTotalConsumption">۰</div></div>
+    <div class="kpi" style="box-shadow:none"><div class="kpi-top">مانده کل (لیتر)</div><div class="kpi-value" id="fuelTotalBalance">۰</div></div>
+   </div>
+   <div class="panel" style="margin-bottom:16px"><h3 style="margin:0 0 16px;font-size:14px">ثبت خرید / مصرف سوخت</h3>
+    <form id="fuelForm"><div class="form-grid">
+     <div class="field"><label>تاریخ ثبت</label><span class="date-control"><input type="text" id="fuelDateDisplay" class="date-display" data-date-key="fuelDate" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="fuelDate" data-date-required="true"></span></div>
+     <div class="field"><label>کد ماشین / دستگاه</label><select name="deviceCode" id="fuelDevice" required><option value="">انتخاب دستگاه</option></select></div>
+     <div class="field"><label>خرید سوخت (لیتر)</label><input name="purchase" type="number" min="0" step="0.001" value="0" required></div>
+     <div class="field"><label>مصرف سوخت (لیتر)</label><input name="consumption" type="number" min="0" step="0.001" value="0" required></div>
+    </div><div class="form-actions"><button class="btn" type="submit" id="saveFuelBtn">ثبت گردش سوخت</button><button class="btn secondary" type="reset" onclick="resetFuelForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelFuelEdit" style="display:none" onclick="resetFuelForm()">انصراف از ویرایش</button></div></form>
+    <div class="notice" style="margin-top:14px">خرید و مصرف مستقل ثبت می‌شوند؛ مانده به‌صورت خودکار از مجموع خرید منهای مصرف هر دستگاه محاسبه می‌شود. خرید سوخت به مبنا یا پله متصل نیست.</div>
+   </div>
+   <div class="panel"><div class="toolbar"><input id="fuelSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterFuelRows()"><span class="date-control"><input type="text" id="fuelFromDisplay" class="date-display" data-date-key="fuelFrom" readonly placeholder="از تاریخ"><input type="hidden" id="fuelFrom" data-date-value="fuelFrom"></span><span class="date-control"><input type="text" id="fuelToDisplay" class="date-display" data-date-key="fuelTo" readonly placeholder="تا تاریخ"><input type="hidden" id="fuelTo" data-date-value="fuelTo"></span><button class="btn" onclick="loadFuel()">اعمال فیلتر</button></div>
+    <div class="table-wrap"><table><thead><tr><th>ردیف</th><th>تاریخ</th><th>کد ماشین</th><th>خرید (لیتر)</th><th>مصرف (لیتر)</th><th>مانده (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
+   </div>
+  </section>
   <section class="page" id="page-records">
    <div class="page-title"><div><h1>سوابق عملیات وزنی</h1><p>جست‌وجو و مشاهده سوابق ثبت‌شده</p></div><button class="btn ghost" onclick="refreshRecords(this)">↻ به‌روزرسانی</button></div>
    <div class="panel"><div class="toolbar"><input id="recordSearch" placeholder="جست‌وجو در کد دستگاه یا مبنا..." oninput="filterRecords()"><span class="date-control"><input type="text" id="recordFromDisplay" class="date-display" data-date-key="recordFrom" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordFrom" data-date-value="recordFrom"></span><span class="date-control"><input type="text" id="recordToDisplay" class="date-display" data-date-key="recordTo" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordTo" data-date-value="recordTo"></span><button class="btn" onclick="loadRecords()">اعمال فیلتر</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>مبنا</th><th>گروه کاری</th><th>وزن</th><th>خدمات</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="recordRows"><tr><td colspan="8" class="empty">برای دریافت سوابق، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div></div><div class="panel" style="margin-top:16px"><div class="panel-head"><h3>سوابق ساعات کارکرد</h3><button class="btn ghost" onclick="refreshHours(this)">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>موظفی</th><th>اضافه‌کاری</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="hourRows"></tbody></table></div></div>
@@ -123,8 +205,9 @@
     <div class="field"><label>نوع دستگاه</label><select name="type"><option>کامیون</option><option>بیل</option><option>لودر</option><option>سایر</option></select></div>
     <div class="field"><label>نوع کارکرد</label><select name="workRole"><option>بارگیرنده</option><option>بارکننده</option><option>غیره</option></select></div>
     <div class="field"><label>پیمانکار</label><select name="contractorId" id="deviceContractor"><option value="">بدون پیمانکار</option></select></div>
+    <div class="field"><label>مالک دستگاه</label><input name="ownerName" id="deviceOwner" maxlength="200" placeholder="نام شخص یا شرکت مالک"></div>
    </div><div class="notice" style="margin-top:12px">کد دستگاه در هر دو روش باید یکتا باشد. اگر روش پلاک را انتخاب کنید، شماره پلاک نیز در کل سامانه یکتا خواهد بود.</div><div class="form-actions"><button class="btn" type="submit">ثبت دستگاه</button></div></form></div>
-   <div class="panel"><div class="panel-head"><h3>فهرست دستگاه‌ها</h3><button class="btn ghost" onclick="loadDevices()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>کد</th><th>شناسه اصلی</th><th>نام / مدل</th><th>نوع</th><th>نوع کارکرد</th><th>پیمانکار</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="deviceRows"></tbody></table></div></div>
+   <div class="panel"><div class="panel-head"><h3>فهرست دستگاه‌ها</h3><button class="btn ghost" onclick="loadDevices()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>کد</th><th>شناسه اصلی</th><th>نام / مدل</th><th>نوع</th><th>نوع کارکرد</th><th>پیمانکار</th><th>مالک</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="deviceRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-contractors">
    <div class="page-title"><div><h1>مدیریت پیمانکاران</h1><p>ثبت، ویرایش و مدیریت وضعیت و قرارداد پیمانکاران</p></div></div>
@@ -198,6 +281,35 @@
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
   </section>
+  <section class="page" id="page-appearance">
+   <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>حالت نمایش</h3><small>انتخاب کنید روشنایی برنامه چگونه تنظیم شود</small></div>
+    <div class="theme-mode-grid">
+     <button type="button" class="theme-mode-option" data-theme-mode="light" aria-pressed="false"><span style="font-size:22px">☀️</span><strong>روشن</strong><small>همیشه روشن</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="dark" aria-pressed="false"><span style="font-size:22px">🌙</span><strong>تاریک</strong><small>همیشه تاریک</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="system" aria-pressed="false"><span style="font-size:22px">💻</span><strong>پیروی از سیستم</strong><small>هماهنگ با دستگاه</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="auto" aria-pressed="false"><span style="font-size:22px">🌗</span><strong>خودکار</strong><small>روشن ۷ تا ۱۹، تاریک در ساعات دیگر</small></button>
+    </div>
+    <p class="muted" id="themeModeHelp" style="font-size:11px;margin:14px 0 0">حالت نمایش انتخاب‌شده ذخیره می‌شود.</p>
+   </div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>رنگ‌بندی پوسته</h3><small>رنگ اصلی و نوار کناری برنامه</small></div>
+    <div class="theme-skin-grid">
+     <button type="button" class="theme-skin-option" data-skin-choice="ocean" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#4778f5"></i><i style="background:#2bb6bd"></i><i style="background:#101c33"></i></span><span><b>اقیانوسی</b><br><small class="muted">آبی و فیروزه‌ای</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="emerald" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#159b75"></i><i style="background:#35b89b"></i><i style="background:#102d2b"></i></span><span><b>زمردی</b><br><small class="muted">سبز و فیروزه‌ای</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="violet" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#7955d9"></i><i style="background:#a18ae8"></i><i style="background:#211a3c"></i></span><span><b>بنفش</b><br><small class="muted">بنفش و یاسی</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="amber" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#c18422"></i><i style="background:#d7a64e"></i><i style="background:#332714"></i></span><span><b>کهربایی</b><br><small class="muted">طلایی و قهوه‌ای</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="rose" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#d05279"></i><i style="background:#e58aa5"></i><i style="background:#351c2b"></i></span><span><b>رز</b><br><small class="muted">صورتی و زرشکی</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="graphite" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#64748b"></i><i style="background:#94a3b8"></i><i style="background:#202a38"></i></span><span><b>گرافیتی</b><br><small class="muted">خاکستری و نقره‌ای</small></span></button>
+    </div>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><h3>پیش‌نمایش زنده</h3><small>نمونه‌ای از رنگ‌بندی انتخاب‌شده</small></div>
+    <div class="theme-preview"><div class="theme-preview-head"><i></i><i></i><i></i><span class="muted" style="font-size:10px;margin-right:8px">IRP · پیش‌نمایش محیط کار</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i></i><i style="width:75%"></i><i style="width:90%"></i></div><div class="theme-preview-content"><i></i><i></i><i></i></div></div></div>
+    <div class="form-actions"><button type="button" class="btn ghost" onclick="resetAppearance()">بازگشت به پوسته پیش‌فرض</button></div>
+   </div>
+  </section>
  </div>
 </main>
 </div>
@@ -206,6 +318,32 @@
 <script>
 'use strict';
 let token=localStorage.getItem('irp_token')||'',currentUser='',devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
+const appearanceDefaults={mode:'system',skin:'ocean'};
+const appearanceState={mode:localStorage.getItem('irp_theme_mode')||appearanceDefaults.mode,skin:localStorage.getItem('irp_theme_skin')||appearanceDefaults.skin};
+const systemThemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+function resolveAppearanceMode(){
+ if(appearanceState.mode==='dark')return 'dark';
+ if(appearanceState.mode==='light')return 'light';
+ if(appearanceState.mode==='auto'){const hour=new Date().getHours();return hour>=7&&hour<19?'light':'dark'}
+ return systemThemeQuery?.matches?'dark':'light';
+}
+function applyAppearance(){
+ const root=document.documentElement,mode=resolveAppearanceMode();
+ root.dataset.theme=mode;root.dataset.skin=appearanceState.skin;
+ root.style.colorScheme=mode;
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=mode==='dark'?'#111a28':getComputedStyle(root).getPropertyValue('--navy').trim()||'#101c33';
+ document.querySelectorAll('[data-theme-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeMode===appearanceState.mode)));
+ document.querySelectorAll('[data-skin-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skinChoice===appearanceState.skin)));
+ const help=document.getElementById('themeModeHelp');if(help){const labels={light:'رابط کاربری همیشه با زمینه روشن نمایش داده می‌شود.',dark:'رابط کاربری همیشه با زمینه تاریک نمایش داده می‌شود.',system:'ظاهر برنامه با تنظیم روشن یا تاریک سیستم‌عامل شما هماهنگ می‌شود.',auto:'برنامه بر اساس ساعت محلی دستگاه، از ۷ صبح تا ۷ شب روشن و در ساعات دیگر تاریک می‌شود.'};help.textContent=labels[appearanceState.mode]}
+}
+function setAppearanceMode(mode){if(!['light','dark','system','auto'].includes(mode))return;appearanceState.mode=mode;localStorage.setItem('irp_theme_mode',mode);applyAppearance()}
+function setAppearanceSkin(skin){if(!['ocean','emerald','violet','amber','rose','graphite'].includes(skin))return;appearanceState.skin=skin;localStorage.setItem('irp_theme_skin',skin);applyAppearance()}
+function resetAppearance(){appearanceState.mode='system';appearanceState.skin='ocean';localStorage.setItem('irp_theme_mode','system');localStorage.setItem('irp_theme_skin','ocean');applyAppearance()}
+document.querySelectorAll('[data-theme-mode]').forEach(b=>b.addEventListener('click',()=>setAppearanceMode(b.dataset.themeMode)));
+document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('click',()=>setAppearanceSkin(b.dataset.skinChoice)));
+if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
+applyAppearance();
+if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 const $=id=>document.getElementById(id);
 const fmt=v=>Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
 const fmtMoney=v=>fmt(companySettings?.currencyUnit==='toman'?Number(v||0)/10:Number(v||0));
@@ -306,7 +444,7 @@ async function login(){
 }
 function logout(){token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport()}if(page==='settings')loadSettings()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);}catch(e){toast(e.message)}}
 
@@ -345,7 +483,7 @@ $('settingsForm').addEventListener('submit',async e=>{
 
 async function loadSummary(){try{let q=new URLSearchParams();const from=$('reportFrom')?.value,to=$('reportTo')?.value;if(from)q.set('from',from);if(to)q.set('to',to);const x=await api('/api/reports/summary'+(q.size?'?'+q:''));$('kWeight').textContent=fmtWeight(x.weight);$('kServices').textContent=fmt(x.services);$('kHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('kGross').textContent=fmtMoney(x.grossAmount);$('kRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('kNet').textContent=fmtMoney(x.netAmount);$('kOvertime').textContent=fmt(x.overtimeHours);$('scopeNote').textContent=x.amountScope;$('rWeight').textContent=fmtWeight(x.weight);$('rServices').textContent=fmt(x.services);$('rHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('rGross').textContent=fmtMoney(x.grossAmount);$('rRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('rNet').textContent=fmtMoney(x.netAmount);$('reportScope').textContent=x.amountScope;drawChart();}catch(e){toast(e.message)}}
 async function drawChart(){const box=$('weightChart');try{const q=await api('/api/reports/daily');if(!q.length){box.innerHTML='<div class="empty">هنوز داده‌ای برای نمایش وجود ندارد.</div>';return}const data=q.slice(-7),max=Math.max(...data.map(x=>Number(x.weight)),1);box.innerHTML=data.map(x=>'<div class="bar-col"><span class="bar-val">'+fmtWeight(x.weight)+'</span><div class="bar" title="'+fmt(x.weight)+' تن" style="height:'+Math.max(3,Number(x.weight)/max*72)+'%"></div><span class="bar-label">'+new Date(x.date+'T00:00:00').toLocaleDateString('fa-IR',{day:'numeric',month:'short'})+'</span></div>').join('')}catch(e){box.innerHTML='<div class="empty">نمودار پس از آماده‌سازی گزارش روزانه نمایش داده می‌شود.</div>'}}
-async function loadDevices(){try{devices=await api('/api/devices');$('importLoader').innerHTML='<option value="">انتخاب دستگاه بارکننده</option>'+devices.filter(d=>d.isActive!==false&&(d.workRole||'').includes('بارکننده')).map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');const opts='<option value="">انتخاب دستگاه</option>'+devices.filter(d=>d.isActive!==false).map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');$('weightDevice').innerHTML=opts;$('hoursDevice').innerHTML=opts;$('rateDevice').innerHTML='<option value="">تعرفه عمومی</option>'+devices.map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');$('kDevices').textContent=fmt(devices.filter(d=>d.isActive!==false).length);$('deviceRows').innerHTML=devices.map(d=>'<tr><td>'+esc(d.code)+'</td><td>'+(d.identityMode==='plate'?'شماره پلاک':'نام / مدل')+'</td><td>'+esc(d.identityMode==='plate'?(d.licensePlate||'—'):d.name)+'</td><td>'+esc(d.type)+'</td><td>'+esc(d.workRole)+'</td><td>'+esc(d.contractor?.name||'—')+'</td><td><span class="pill">'+(d.isActive===false?'غیرفعال':'فعال')+'</span></td><td><button class="btn ghost" onclick="editDevice('+d.id+')">ویرایش</button> <button class="btn secondary" onclick="setDeviceStatus('+d.id+','+(!d.isActive)+')">'+(d.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button> <button class="btn ghost" onclick="deleteItem(\'/api/devices/'+d.id+'\',\'دستگاه\',loadDevices)">حذف</button></td></tr>').join('')||emptyRow(8)}catch(e){toast(e.message)}}
+async function loadDevices(){try{devices=await api('/api/devices');$('importLoader').innerHTML='<option value="">انتخاب دستگاه بارکننده</option>'+devices.filter(d=>d.isActive!==false&&(d.workRole||'').includes('بارکننده')).map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');const opts='<option value="">انتخاب دستگاه</option>'+devices.filter(d=>d.isActive!==false).map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');$('weightDevice').innerHTML=opts;$('hoursDevice').innerHTML=opts;$('fuelDevice').innerHTML=opts;$('rateDevice').innerHTML='<option value="">تعرفه عمومی</option>'+devices.map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');$('kDevices').textContent=fmt(devices.filter(d=>d.isActive!==false).length);$('deviceRows').innerHTML=devices.map(d=>'<tr><td>'+esc(d.code)+'</td><td>'+(d.identityMode==='plate'?'شماره پلاک':'نام / مدل')+'</td><td>'+esc(d.identityMode==='plate'?(d.licensePlate||'—'):d.name)+'</td><td>'+esc(d.type)+'</td><td>'+esc(d.workRole)+'</td><td>'+esc(d.contractor?.name||'—')+'</td><td>'+esc(d.ownerName||'—')+'</td><td><span class="pill">'+(d.isActive===false?'غیرفعال':'فعال')+'</span></td><td><button class="btn ghost" onclick="editDevice('+d.id+')">ویرایش</button> <button class="btn secondary" onclick="setDeviceStatus('+d.id+','+(!d.isActive)+')">'+(d.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button> <button class="btn ghost" onclick="deleteItem(\'/api/devices/'+d.id+'\',\'دستگاه\',loadDevices)">حذف</button></td></tr>').join('')||emptyRow(9)}catch(e){toast(e.message)}}
 let editingContractorId=null;
 function resetContractorForm(){editingContractorId=null;$('contractorForm').reset();$('saveContractorBtn').textContent='ثبت پیمانکار';$('cancelContractorEdit').style.display='none';$('contractorForm').scrollIntoView({behavior:'smooth',block:'center'});refreshDateControls()}
 function editContractor(id){const c=contractors.find(x=>x.id===id);if(!c)return;editingContractorId=id;const f=$('contractorForm');for(const key of ['name','phone','nationalId','address','bankName','accountNumber','iban'])f.elements[key].value=c[key]||'';$('contractStartDate').value=c.contractStartDate||'';$('contractEndDate').value=c.contractEndDate||'';refreshDateControls();$('saveContractorBtn').textContent='ذخیره تغییرات';$('cancelContractorEdit').style.display='';f.scrollIntoView({behavior:'smooth',block:'center'})}
@@ -354,12 +492,20 @@ async function loadContractors(){try{contractors=await api('/api/contractors');$
 let cachedRates=[];
 async function loadRates(){try{cachedRates=await api('/api/rates');$('rateRows').innerHTML=cachedRates.map(x=>'<tr><td>'+esc(dateFmt(x.effectiveDate))+'</td><td>'+(x.deviceCode?esc(x.deviceCode):'<span class="pill blue">عمومی</span>')+'</td><td>'+esc(x.rateType)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editRate('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(\'/api/rates/'+x.id+'\',\'تعرفه\',loadRates)">حذف</button></td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
 async function deleteItem(path,label,refresh){if(!confirm('حذف دائمی '+label+' انجام شود؟'))return;try{await api(path,{method:'DELETE'});await refresh();await loadSummary();toast(label+' حذف شد و فهرست به‌روزرسانی شد.')}catch(e){toast('حذف '+label+' انجام نشد: '+e.message)}}
-function editDevice(id){const d=devices.find(x=>x.id===id);if(!d)return;editingDeviceId=id;const f=$('deviceForm');for(const k of ['code','name','identityMode','licensePlate','type','workRole'])f.elements[k].value=d[k]||'';f.elements.contractorId.value=d.contractorId||'';$('deviceIdentityMode').dispatchEvent(new Event('change'));f.scrollIntoView({behavior:'smooth',block:'center'});f.querySelector('button[type=submit]').textContent='ذخیره تغییرات'}
+function editDevice(id){const d=devices.find(x=>x.id===id);if(!d)return;editingDeviceId=id;const f=$('deviceForm');for(const k of ['code','name','identityMode','licensePlate','type','workRole','ownerName'])f.elements[k].value=d[k]||'';f.elements.contractorId.value=d.contractorId||'';$('deviceIdentityMode').dispatchEvent(new Event('change'));f.scrollIntoView({behavior:'smooth',block:'center'});f.querySelector('button[type=submit]').textContent='ذخیره تغییرات'}
 async function setDeviceStatus(id,isActive){try{await api('/api/devices/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadDevices();toast(isActive?'دستگاه فعال شد.':'دستگاه غیرفعال شد.')}catch(e){toast(e.message)}}
 function editRate(id){const x=cachedRates.find(r=>r.id===id);if(!x)return;editingRateId=id;const f=$('rateForm');f.elements.effectiveDate.value=x.effectiveDate;refreshDateControls();f.elements.deviceCode.value=x.deviceCode;f.elements.rateType.value=x.rateType;f.elements.amount.value=companySettings?.currencyUnit==='toman'?x.amount/10:x.amount;f.querySelector('button[type=submit]').textContent='ذخیره تغییرات';f.scrollIntoView({behavior:'smooth',block:'center'})}
 function emptyRow(n){return '<tr><td colspan="'+n+'" class="empty">اطلاعاتی برای نمایش وجود ندارد.</td></tr>'}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('weightForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{const x=await post('/api/operations/weight',{operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),baseName:f.get('baseName'),workGroup:f.get('workGroup'),weight:Number(f.get('weight')),services:Number(f.get('services'))});toast('عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());e.target.reset();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
+$('fuelForm').addEventListener('submit',async e=>{
+ e.preventDefault();const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),purchase:Number(f.get('purchase')),consumption:Number(f.get('consumption'))};
+ if(payload.purchase<0||payload.consumption<0||(payload.purchase===0&&payload.consumption===0))return toast('خرید و مصرف را معتبر وارد کنید؛ حداقل یکی باید بیشتر از صفر باشد.');
+ try{
+  await api(editingFuelId?'/api/operations/fuel/'+editingFuelId:'/api/operations/fuel',{method:editingFuelId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  toast(editingFuelId?'گردش سوخت ویرایش شد.':'گردش سوخت ثبت شد.');resetFuelForm();await loadFuel();
+ }catch(err){toast(err.message)}
+});
 $('hoursForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{await post('/api/operations/hours',{operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))});toast('ساعات کارکرد با موفقیت ثبت شد.');e.target.reset();await loadSummary()}catch(err){toast(err.message)}});
 $('deviceIdentityMode').addEventListener('change',e=>{
  const byPlate=e.target.value==='plate';
@@ -369,13 +515,37 @@ $('deviceIdentityMode').addEventListener('change',e=>{
  $('devicePlate').required=byPlate;
 });
 let editingDeviceId=null,editingRateId=null;
-$('deviceForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={code:f.get('code'),name:f.get('name'),identityMode:f.get('identityMode'),licensePlate:f.get('licensePlate'),type:f.get('type'),workRole:f.get('workRole'),contractorId:f.get('contractorId')?Number(f.get('contractorId')):null};try{await api(editingDeviceId?'/api/devices/'+editingDeviceId:'/api/devices',{method:editingDeviceId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingDeviceId?'دستگاه ویرایش شد.':'دستگاه ثبت شد.');editingDeviceId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت دستگاه';$('deviceIdentityMode').dispatchEvent(new Event('change'));await loadDevices()}catch(err){toast(err.message)}});
+$('deviceForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={code:f.get('code'),name:f.get('name'),identityMode:f.get('identityMode'),licensePlate:f.get('licensePlate'),type:f.get('type'),workRole:f.get('workRole'),contractorId:f.get('contractorId')?Number(f.get('contractorId')):null,ownerName:String(f.get('ownerName')||'').trim()||null};try{await api(editingDeviceId?'/api/devices/'+editingDeviceId:'/api/devices',{method:editingDeviceId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingDeviceId?'دستگاه ویرایش شد.':'دستگاه ثبت شد.');editingDeviceId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت دستگاه';$('deviceIdentityMode').dispatchEvent(new Event('change'));await loadDevices()}catch(err){toast(err.message)}});
 $('contractorStatusDate').value=localTodayIso();refreshDateControls();
 $('contractorForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={name:f.get('name'),phone:f.get('phone'),nationalId:f.get('nationalId'),address:f.get('address'),bankName:f.get('bankName'),accountNumber:f.get('accountNumber'),iban:f.get('iban'),contractStartDate:f.get('contractStartDate')||null,contractEndDate:f.get('contractEndDate')||null};const btn=$('saveContractorBtn');btn.disabled=true;try{if(editingContractorId){await api('/api/contractors/'+editingContractorId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast('اطلاعات پیمانکار ویرایش شد.')}else{await post('/api/contractors',payload);toast('پیمانکار ثبت شد.')}resetContractorForm();await loadContractors()}catch(err){toast(err.message)}finally{btn.disabled=false}});
 $('rateForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={effectiveDate:f.get('effectiveDate'),deviceCode:f.get('deviceCode'),rateType:f.get('rateType'),amount:Number(f.get('amount'))};try{await api(editingRateId?'/api/rates/'+editingRateId:'/api/rates',{method:editingRateId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingRateId?'تعرفه ویرایش شد.':'تعرفه ثبت شد.');editingRateId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت تعرفه';await loadRates()}catch(err){toast(err.message)}});
 async function loadRecords(){try{const q=new URLSearchParams();if($('recordFrom').value)q.set('from',$('recordFrom').value);if($('recordTo').value)q.set('to',$('recordTo').value);q.set('_refresh',String(Date.now()));records=await api('/api/operations/weight?'+q);renderRecords(records);return true}catch(e){toast('دریافت دوباره سوابق عملیات ناموفق بود: '+e.message);return false}}
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await Promise.all([loadRecords(),loadHours()]);if(results.every(Boolean))toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editWeightOperation(id){const x=records.find(r=>r.id===id);if(!x)return;const date=prompt('تاریخ میلادی (YYYY-MM-DD)',x.operationDate);if(date===null)return;const device=prompt('کد دستگاه',x.deviceCode);if(device===null)return;const base=prompt('مبنا',x.baseName);if(base===null)return;const group=prompt('گروه کاری',x.workGroup||'');if(group===null)return;const weight=Number(prompt('وزن',String(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight)));if(!Number.isFinite(weight)||weight<0)return toast('وزن معتبر نیست.');const services=Number(prompt('تعداد خدمات',String(x.services)));if(!Number.isInteger(services)||services<0)return toast('تعداد خدمات معتبر نیست.');try{await api('/api/operations/weight/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationDate:date,deviceCode:device,baseName:base,workGroup:group,weight,services})});toast('عملیات وزنی ویرایش شد.');await Promise.all([loadRecords(),loadSummary()])}catch(e){toast(e.message)}}
+let fuelRows=[],editingFuelId=null;
+function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
+function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(fuelRows.filter(x=>(x.deviceCode||'').toLowerCase().includes(term)))}
+function renderFuelRows(rows){
+ $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.purchase)+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;گردش سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(7);
+}
+async function loadFuel(){
+ try{
+  const q=new URLSearchParams();if($('fuelFrom').value)q.set('from',$('fuelFrom').value);if($('fuelTo').value)q.set('to',$('fuelTo').value);
+  fuelRows=await api('/api/operations/fuel'+(q.size?'?'+q:''));
+  renderFuelRows(fuelRows);
+  const purchase=fuelRows.reduce((s,x)=>s+Number(x.purchase||0),0),consumption=fuelRows.reduce((s,x)=>s+Number(x.consumption||0),0);
+  $('fuelTotalPurchase').textContent=fmt(purchase);$('fuelTotalConsumption').textContent=fmt(consumption);
+  const latestByDevice=new Map();fuelRows.forEach(x=>{if(!latestByDevice.has(x.deviceCode))latestByDevice.set(x.deviceCode,Number(x.balance||0))});
+  $('fuelTotalBalance').textContent=fmt([...latestByDevice.values()].reduce((s,x)=>s+x,0));
+ }catch(e){toast('دریافت اطلاعات سوخت ناموفق بود: '+e.message)}
+}
+async function refreshFuel(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{await loadFuel();}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
+async function editFuel(id){
+ const x=fuelRows.find(r=>r.id===id);if(!x)return;
+ editingFuelId=id;const f=$('fuelForm');f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.purchase.value=x.purchase;f.elements.consumption.value=x.consumption;
+ refreshDateControls();$('saveFuelBtn').textContent='ذخیره تغییرات';$('cancelFuelEdit').style.display='';
+ f.scrollIntoView({behavior:'smooth',block:'center'});
+}
 async function loadHours(){try{const rows=await api('/api/operations/hours?_refresh='+Date.now());$('hourRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.regularHours)+'</td><td>'+fmt(x.overtimeHours)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editHourOperation('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/hours/'+x.id+'&quot;,&quot;ساعات کارکرد&quot;,loadHours)">حذف</button></td></tr>').join('')||emptyRow(6);return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
 async function refreshHours(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{if(await loadHours())toast('سوابق ساعات از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editHourOperation(id){const rows=await api('/api/operations/hours');const x=rows.find(r=>r.id===id);if(!x)return;const date=prompt('تاریخ میلادی (YYYY-MM-DD)',x.operationDate);if(date===null)return;const device=prompt('کد دستگاه',x.deviceCode);if(device===null)return;const regular=Number(prompt('ساعات موظفی',String(x.regularHours)));const overtime=Number(prompt('ساعات اضافه‌کاری',String(x.overtimeHours)));if(!Number.isFinite(regular)||!Number.isFinite(overtime)||regular<0||overtime<0)return toast('ساعات واردشده معتبر نیست.');try{await api('/api/operations/hours/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationDate:date,deviceCode:device,regularHours:regular,overtimeHours:overtime})});toast('ساعات کارکرد ویرایش شد.');await Promise.all([loadHours(),loadSummary()])}catch(e){toast(e.message)}}
@@ -449,5 +619,8 @@ async function downloadTemplate(){try{const b=await api('/api/import/weight-temp
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
 if(token){showShell(localStorage.getItem('irp_user')||'کاربر');boot()} 
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') { window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {})); }
 </script>
 </body></html>

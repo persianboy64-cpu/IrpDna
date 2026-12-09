@@ -49,3 +49,10 @@ The database is initialized for this MVP with `EnsureCreated`. Before production
 GitHub Actions workflow: `/.github/workflows/irp-v1.yml` builds both the API and Avalonia desktop client on pull requests.
 
 CI note: dependency advisories from the first run were addressed with patched package versions.
+
+
+## مدیریت سوخت
+- ثبت گردش سوخت بر اساس تاریخ و کد دستگاه، با دو مقدار مستقل خرید و مصرف (لیتر).
+- محاسبه مانده هر دستگاه از گردش تجمعی خرید منهای مصرف؛ مانده به‌صورت دستی ویرایش نمی‌شود.
+- جست‌وجو، فیلتر بازه تاریخ، ویرایش و حذف گردش‌ها از صفحه «مدیریت سوخت».
+- APIهای محافظت‌شده: `GET/POST /api/operations/fuel` و `PUT/DELETE /api/operations/fuel/{id}`.
