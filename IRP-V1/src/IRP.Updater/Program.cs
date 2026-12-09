@@ -103,7 +103,7 @@ catch (Exception ex)
     }
 
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
-    MessageBoxFallback("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message);
+    MessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message, "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 1;
 }
 
