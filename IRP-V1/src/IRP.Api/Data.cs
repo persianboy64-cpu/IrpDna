@@ -122,3 +122,9 @@ public static class DevicePlateNormalizer
         return builder.ToString();
     }
 }
+
+public sealed record ContractorReportRow(
+    int ContractorId, string ContractorName, string? NationalId,
+    decimal Weight, int Services, decimal RegularHours, decimal OvertimeHours,
+    decimal WeightAmount, decimal HoursAmount, decimal GrossAmount,
+    decimal RetentionAmount, decimal NetAmount, decimal FuelPurchase, decimal FuelConsumption);
