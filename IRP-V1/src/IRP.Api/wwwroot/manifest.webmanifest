@@ -24,5 +24,28 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
+  ],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "داشبورد",
+      "short_name": "داشبورد",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icons/arya-192.svg",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }
