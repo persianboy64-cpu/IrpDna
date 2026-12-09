@@ -231,7 +231,7 @@ public sealed class MainWindow : Form
                 progressDialog.Report(received, total);
             }
             await output.FlushAsync(progressDialog.CancellationToken);
-            progressDialog.Close();
+            progressDialog.Complete();
         }
         catch
         {
@@ -340,6 +340,7 @@ public sealed class MainWindow : Form
         private readonly Label _label = new() { Dock = DockStyle.Top, Height = 36, Text = "در حال دریافت فایل به‌روزرسانی...", TextAlign = ContentAlignment.MiddleCenter };
         private readonly Button _cancel = new() { Text = "لغو دانلود", Dock = DockStyle.Bottom, Height = 34 };
         private readonly CancellationTokenSource _cts = new();
+        private bool _allowClose;
         public CancellationToken CancellationToken => _cts.Token;
 
         public UpdateProgressDialog()
@@ -358,12 +359,18 @@ public sealed class MainWindow : Form
             _cancel.Click += (_, _) => _cts.Cancel();
             FormClosing += (_, e) =>
             {
-                if (!_cts.IsCancellationRequested && _bar.Style != ProgressBarStyle.Blocks)
+                if (!_allowClose && !_cts.IsCancellationRequested)
                 {
                     _cts.Cancel();
                     e.Cancel = true;
                 }
             };
+        }
+
+        public void Complete()
+        {
+            _allowClose = true;
+            if (!IsDisposed) Close();
         }
 
         public void Report(long received, long? total)
