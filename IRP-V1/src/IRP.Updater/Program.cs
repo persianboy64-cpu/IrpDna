@@ -1,22 +1,24 @@
+using System.Windows.Forms;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 
-if (args.Length < 3)
+if (args.Length < 4)
 {
-    MessageBoxFallback("پارامترهای به‌روزرسانی ناقص است.");
+    MessageBox.Show("پارامترهای به‌روزرسانی ناقص است.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 2;
 }
 
 if (!int.TryParse(args[0], out var parentPid))
 {
-    MessageBoxFallback("شناسه برنامه اصلی معتبر نیست.");
+    MessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 2;
 }
 
 var archivePath = Path.GetFullPath(args[1]);
 var installDirectory = Path.GetFullPath(args[2]);
-var restartWithLan = args.Length > 3 && args[3] == "--lan";
+var expectedHash = args[3];
+var restartWithLan = args.Length > 4 && args[4] == "--lan";
 var parentDirectory = Directory.GetParent(installDirectory)?.FullName
     ?? throw new InvalidOperationException("مسیر نصب معتبر نیست.");
 var workRoot = Path.Combine(
@@ -43,7 +45,6 @@ try
     await using (var stream = File.OpenRead(archivePath))
     {
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-        var expectedHash = Environment.GetEnvironmentVariable("ARYA_UPDATE_SHA256") ?? "";
         if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("صحت فایل به‌روزرسانی تأیید نشد؛ نصب انجام نشد.");
     }
@@ -108,16 +109,3 @@ catch (Exception ex)
     return 1;
 }
 
-static void MessageBoxFallback(string message)
-{
-    try
-    {
-        Process.Start(new ProcessStartInfo("powershell.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            ArgumentList = { "-NoProfile", "-Command", "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show(" + "'" + message.Replace("'", "''") + "'" + ", 'به‌روزرسانی آریا')" }
-        });
-    }
-    catch { }
-}
