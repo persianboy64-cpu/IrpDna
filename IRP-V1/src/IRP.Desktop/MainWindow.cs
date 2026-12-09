@@ -80,7 +80,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
                 if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) &&
-                    (uri.Scheme == Uri.UriSchemeMailto || uri.Scheme == Uri.UriSchemeTel))
+                    (uri.Scheme == Uri.UriSchemeMailto || uri.Scheme == "tel"))
                 {
                     e.Cancel = true;
                     Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true });
