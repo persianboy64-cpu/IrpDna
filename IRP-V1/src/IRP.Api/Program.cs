@@ -617,16 +617,19 @@ api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? devi
 
     var all = await query.OrderBy(x => x.DeviceCode)
         .ThenBy(x => x.OperationDate).ThenBy(x => x.Id).ToListAsync();
-    var rows = new List<object>(Math.Min(all.Count, 500));
+    var rows = new List<(FuelOperation Item, decimal Balance)>(all.Count);
     var balances = openingBalances;
     foreach (var item in all)
     {
         balances.TryGetValue(item.DeviceCode, out var current);
         current += item.Purchase - item.Consumption;
         balances[item.DeviceCode] = current;
-        rows.Add(new { item.Id, item.OperationDate, item.DeviceCode, item.Purchase, item.Consumption, Balance = current });
+        rows.Add((item, current));
     }
-    return rows.TakeLast(500).Reverse().ToList();
+    return rows.OrderByDescending(x => x.Item.OperationDate).ThenByDescending(x => x.Item.Id)
+        .Take(500)
+        .Select(x => new { x.Item.Id, x.Item.OperationDate, x.Item.DeviceCode, x.Item.Purchase, x.Item.Consumption, x.Balance })
+        .ToList();
 });
 api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db) =>
 {
