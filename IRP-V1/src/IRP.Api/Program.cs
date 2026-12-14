@@ -603,11 +603,11 @@ api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? devi
         SELECT q."Id", q."OperationDate", q."DeviceCode", q."Purchase", q."Consumption", q."Balance"
         FROM (
             SELECT "Id", "OperationDate", "DeviceCode", "Purchase", "Consumption",
-                   SUM("Purchase" - "Consumption") OVER (
+                   ROUND(SUM("Purchase" - "Consumption") OVER (
                        PARTITION BY "DeviceCode"
                        ORDER BY "OperationDate", "Id"
                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-                   ) AS "Balance"
+                   ), 3) AS "Balance"
             FROM "FuelOperations"
             WHERE ({deviceFilter} IS NULL OR "DeviceCode" = {deviceFilter})
               AND ({to} IS NULL OR "OperationDate" <= {to})
