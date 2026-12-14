@@ -198,19 +198,6 @@ try {
     }, mappingSetup.mappingId);
   });
 
-  await check('E2E master data is cleaned without touching pre-existing records', async () => {
-    await go('devices');
-    const deviceRow = page.locator('#deviceRows tr').filter({ hasText: deviceCode });
-    await deviceRow.getByRole('button', { name: 'حذف' }).click();
-    await waitRow('#deviceRows', deviceCode, false);
-    await page.evaluate(async ({ pellaId, categoryId }) => {
-      for (const [path, id] of [['/api/pellas/', pellaId], ['/api/base-categories/', categoryId]]) {
-        const r = await fetch(path + id + '/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: false }) });
-        if (!r.ok) throw new Error('deactivate E2E master data ' + r.status);
-      }
-    }, { pellaId: mappingSetup.categoryId ? (await page.evaluate(async name => (await (await fetch('/api/pellas')).json()).find(x => x.name === name).id, pellaEdited)) : null, categoryId: mappingSetup.categoryId });
-  });
-
   await check('Rates create, edit, refresh and delete through UI', async () => {
     await go('rates');
     const form = page.locator('#rateForm');
@@ -229,6 +216,19 @@ try {
     row = page.locator('#rateRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#rateRows', deviceCode, false);
+  });
+
+  await check('E2E master data is cleaned without touching pre-existing records', async () => {
+    await go('devices');
+    const deviceRow = page.locator('#deviceRows tr').filter({ hasText: deviceCode });
+    await deviceRow.getByRole('button', { name: 'حذف' }).click();
+    await waitRow('#deviceRows', deviceCode, false);
+    await page.evaluate(async ({ pellaId, categoryId }) => {
+      for (const [path, id] of [['/api/pellas/', pellaId], ['/api/base-categories/', categoryId]]) {
+        const r = await fetch(path + id + '/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: false }) });
+        if (!r.ok) throw new Error('deactivate E2E master data ' + r.status);
+      }
+    }, { pellaId: mappingSetup.categoryId ? (await page.evaluate(async name => (await (await fetch('/api/pellas')).json()).find(x => x.name === name).id, pellaEdited)) : null, categoryId: mappingSetup.categoryId });
   });
 
   await check('All core read endpoints respond successfully', async () => {
