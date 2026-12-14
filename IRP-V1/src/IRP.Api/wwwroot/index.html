@@ -466,9 +466,9 @@ document.querySelectorAll('[data-theme-mode]').forEach(b=>b.addEventListener('cl
 document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('click',()=>setAppearanceSkin(b.dataset.skinChoice)));
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
 applyAppearance();
-loadUiPreferences();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 const $=id=>document.getElementById(id);
+loadUiPreferences();
 const fmt=v=>Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
 const fmtMoney=v=>fmt(companySettings?.currencyUnit==='toman'?Number(v||0)/10:Number(v||0));
 const fmtWeight=v=>fmt(companySettings?.weightUnit==='kg'?Number(v||0)*1000:Number(v||0));
