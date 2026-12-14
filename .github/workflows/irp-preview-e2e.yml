@@ -5,11 +5,18 @@ on:
     branches: ["irp-v1-mvp"]
     paths:
       - "IRP-V1/e2e/**"
+      - "IRP-V1/src/IRP.Api/**"
       - ".github/workflows/irp-preview-e2e.yml"
+  schedule:
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: irp-preview-stability
+  cancel-in-progress: false
 
 jobs:
   browser-e2e:
