@@ -815,7 +815,25 @@ async function finalizeScaleImport(){
 async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'Arya-Scale-Import-Template.xlsx')}catch(e){toast(e.message)}}
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
-if(token){try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot()} 
+(async function startApp(){
+ try{
+  await ensureServerReady();
+  const status=await fetchWithTimeout('/api/auth/preview-status',{cache:'no-store'},10000);
+  if(status.ok){
+   const mode=await status.json();
+   if(mode.enabled){
+    token='';currentUserRole='Manager';
+    showShell('کاربر آزمایشی','Manager');
+    void boot();
+    return;
+   }
+  }
+ }catch{}
+ if(token){
+  try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}
+  showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot();
+ }
+})();
 </script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
