@@ -65,6 +65,21 @@ var app = builder.Build();
 app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
+var previewAuthBypass = builder.Configuration.GetValue<bool>("IRP_PREVIEW_AUTH_BYPASS");
+app.Use(async (context, next) =>
+{
+    if (previewAuthBypass && context.Request.Path.StartsWithSegments("/api"))
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "0"),
+            new Claim(ClaimTypes.Name, "preview-user"),
+            new Claim(ClaimTypes.Role, "Manager")
+        };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "IRP-Preview"));
+    }
+    await next();
+});
 app.UseAuthorization();
 app.Use(async (context, next) =>
 {
@@ -262,6 +277,10 @@ app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHashe
     var token = new JwtSecurityToken(cfg["Jwt:Issuer"], cfg["Jwt:Audience"], claims, now, expires, new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
     return Results.Ok(new TokenOutput(new JwtSecurityTokenHandler().WriteToken(token), user.Username, user.Role, expires));
 });
+
+app.MapGet("/api/auth/preview-status", (IConfiguration cfg) =>
+    Results.Ok(new { enabled = cfg.GetValue<bool>("IRP_PREVIEW_AUTH_BYPASS") })
+).AllowAnonymous();
 
 var api = app.MapGroup("/api").RequireAuthorization();
 
