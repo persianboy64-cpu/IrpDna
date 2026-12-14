@@ -6,7 +6,7 @@ services:
     region: frankfurt
     rootDir: IRP-V1
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /health/ready
+    healthCheckPath: /health
     autoDeployTrigger: commit
     envVars:
       - key: ASPNETCORE_URLS
