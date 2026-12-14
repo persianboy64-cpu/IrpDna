@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   browser-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       IRP_BASE_URL: https://irp-v1-preview.onrender.com
