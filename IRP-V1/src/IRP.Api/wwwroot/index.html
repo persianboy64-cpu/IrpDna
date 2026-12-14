@@ -155,7 +155,7 @@ tr:hover td{background:var(--surface-soft)}
  <div class="nav-label">گزارش‌گیری</div>
  <nav class="nav"><button data-page="reports"><span class="ico">▥</span>گزارش و خروجی Excel</button></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
+ <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="diagnostics"><span class="ico">◉</span>عیب‌یابی و بنچمارک</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 </aside>
@@ -305,6 +305,13 @@ tr:hover td{background:var(--surface-soft)}
    <div class="arya-category-layout"><div class="panel arya-category-form"><div class="arya-category-form-title"><span>＋</span><div><h3>تعریف دسته‌بندی جدید</h3><p>نامی کوتاه و قابل تشخیص وارد کنید.</p></div></div><form id="baseCategoryForm"><div class="field"><label for="baseCategoryName">نام دسته‌بندی</label><input id="baseCategoryName" maxlength="150" required placeholder="مثلاً کلینکر، سنگ‌آهک، باطله"></div><div class="arya-category-hint">نام دسته‌بندی در گزارش‌ها و نگاشت مبناها نمایش داده می‌شود.</div><div class="form-actions"><button class="btn" type="submit" id="saveBaseCategoryBtn">ثبت دسته‌بندی</button><button class="btn ghost" type="button" id="cancelBaseCategoryEdit" style="display:none" onclick="resetBaseCategoryForm()">انصراف</button></div></form></div>
    <div class="panel arya-category-list"><div class="panel-head"><div><h3>فهرست دسته‌بندی‌ها</h3><small class="muted">مدیریت وضعیت و ویرایش نام دسته‌ها</small></div><button class="btn ghost" onclick="loadBaseCategories()">↻ بازخوانی</button></div><div class="arya-category-search"><span>⌕</span><input id="baseCategorySearch" type="search" placeholder="جست‌وجو در دسته‌بندی‌ها…"></div><div class="table-wrap"><table><thead><tr><th>نام دسته‌بندی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="baseCategoryRows"></tbody></table></div></div></div>
    <div class="arya-category-foot"><b>راهنمای تخصیص</b><span>برای اتصال هر نوع بار و پله به یک دسته، از صفحه «گزارش‌ها و خروجی اطلاعات» و بخش «تعیین مبنا بر اساس نوع بار و پله» استفاده کنید.</span><button class="btn ghost" onclick="go('reports')">رفتن به نگاشت مبناها ←</button></div>
+  </section>
+  <section class="page" id="page-diagnostics">
+   <div class="page-title"><div><h1>عیب‌یابی و بنچمارک</h1><p>پایش زمان پاسخ API، خطاهای درخواست و سرعت ارتباط با پایگاه داده</p></div><div class="form-actions"><button class="btn" onclick="runDiagnostics()">اجرای آزمون</button><button class="btn secondary" onclick="exportDiagnostics()">خروجی گزارش</button></div></div>
+   <div class="kpi-grid" id="diagKpis"><div class="kpi"><small>درخواست‌های مرورگر</small><b id="diagCalls">۰</b></div><div class="kpi"><small>خطاهای مرورگر</small><b id="diagErrors">۰</b></div><div class="kpi"><small>میانگین زمان پاسخ</small><b id="diagAvg">—</b></div><div class="kpi"><small>میانه آزمون دیتابیس</small><b id="diagDb">—</b></div></div>
+   <div class="panel"><div class="panel-head"><h2>آزمون ارتباط پایگاه داده</h2><span id="diagDbState" class="pill">اجرا نشده</span></div><p id="diagDbDetail" class="muted">با اجرای آزمون، پنج رفت‌وبرگشت SELECT 1 اندازه‌گیری می‌شود؛ داده‌ای در جداول تغییر نمی‌کند.</p></div>
+   <div class="panel"><div class="panel-head"><h2>آخرین درخواست‌های مرورگر</h2><span class="muted">حداکثر ۵۰۰ نمونه در نشست فعلی</span></div><div class="table-wrap"><table><thead><tr><th>زمان</th><th>روش</th><th>مسیر</th><th>وضعیت</th><th>مدت</th><th>خطا</th></tr></thead><tbody id="diagClientRows"><tr><td colspan="6" class="empty">هنوز درخواستی ثبت نشده است.</td></tr></tbody></table></div></div>
+   <div class="panel"><div class="panel-head"><h2>درخواست‌های ثبت‌شده در سرور</h2><span class="muted">نمونه‌های اخیر؛ حداکثر ۱۰۰۰ درخواست در حافظه سرویس</span></div><div class="table-wrap"><table><thead><tr><th>زمان UTC</th><th>شناسه درخواست</th><th>روش</th><th>مسیر</th><th>وضعیت</th><th>مدت</th></tr></thead><tbody id="diagServerRows"><tr><td colspan="6" class="empty">برای دریافت گزارش، آزمون را اجرا کنید.</td></tr></tbody></table></div></div>
   </section>
   <section class="page" id="page-settings">
    <div class="page-title"><div><h1>تنظیمات شرکت</h1><p>تنظیمات عمومی نمایش، واحدها و محاسبات سامانه</p></div></div>
@@ -479,15 +486,22 @@ function ensureServerReady(){
 }
 // Wake the preview service as soon as the page opens, instead of making the login request pay the cold-start delay.
 void ensureServerReady().catch(()=>{});
+window.irpClientDiagnostics=window.irpClientDiagnostics||[];
+function recordClientMetric(path,method,status,elapsed,error){
+ const item={at:new Date().toISOString(),path:String(path).split('?')[0],method,status,elapsedMs:Math.round(elapsed),error:error||null};
+ window.irpClientDiagnostics.push(item);
+ if(window.irpClientDiagnostics.length>500)window.irpClientDiagnostics.shift();
+}
 const api=async(path,opts={})=>{
  const method=(opts.method||'GET').toUpperCase();
  const headers={...(opts.headers||{}),Authorization:'Bearer '+token};
  const attempts=method==='GET'?3:1;
  let lastError;
  for(let attempt=0;attempt<attempts;attempt++){
-  let r;
+  let r;const started=performance.now();
   try{r=await fetchWithTimeout(path,{...opts,headers},method==='GET'?30000:45000)}
-  catch(e){lastError=e;if(method!=='GET'||attempt===attempts-1)throw e;await wait(500*(attempt+1));continue}
+  catch(e){recordClientMetric(path,method,0,performance.now()-started,e.message);lastError=e;if(method!=='GET'||attempt===attempts-1)throw e;await wait(500*(attempt+1));continue}
+  recordClientMetric(path,method,r.status,performance.now()-started,r.ok?null:'HTTP '+r.status);
   if(method==='GET'&&[408,429,502,503,504].includes(r.status)&&attempt<attempts-1){await wait(500*(attempt+1));continue}
   if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
   if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=(j.message||j.title||msg)+(j.requestId?' (شناسه پیگیری: '+j.requestId+')':'')}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
@@ -545,8 +559,33 @@ async function login(){
 }
 function logout(){navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_USER_CACHE'});token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
 function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+async function renderDiagnostics(){
+ const rows=[...(window.irpClientDiagnostics||[])].slice().reverse();
+ const errors=rows.filter(x=>x.status===0||x.status>=400);
+ const avg=rows.length?Math.round(rows.reduce((a,x)=>a+x.elapsedMs,0)/rows.length):null;
+ $('diagCalls').textContent=fmt(rows.length);$('diagErrors').textContent=fmt(errors.length);$('diagAvg').textContent=avg===null?'—':fmt(avg)+' ms';
+ $('diagClientRows').innerHTML=rows.slice(0,100).map(x=>'<tr><td>'+esc(new Date(x.at).toLocaleTimeString())+'</td><td>'+esc(x.method)+'</td><td>'+esc(x.path)+'</td><td>'+fmt(x.status)+'</td><td>'+fmt(x.elapsedMs)+' ms</td><td>'+esc(x.error||'—')+'</td></tr>').join('')||'<tr><td colspan="6" class="empty">هنوز درخواستی ثبت نشده است.</td></tr>';
+}
+async function runDiagnostics(){
+ $('diagDbState').textContent='در حال آزمون…';$('diagDbDetail').textContent='در حال اندازه‌گیری اتصال مستقیم به پایگاه داده…';
+ try{
+  const result=await api('/api/diagnostics/benchmark');
+  $('diagDbState').textContent='متصل';$('diagDbState').className='pill';
+  $('diagDb').textContent=fmt(result.medianMs)+' ms';
+  $('diagDbDetail').textContent='۵ نمونه: '+result.samples.map(x=>fmt(x)+' ms').join(' | ')+' — کمینه: '+fmt(result.minMs)+' ms، بیشینه: '+fmt(result.maxMs)+' ms';
+ }catch(e){$('diagDbState').textContent='خطا';$('diagDbState').className='pill amber';$('diagDbDetail').textContent=e.message}
+ try{
+  const data=await api('/api/diagnostics/recent?take=100');
+  $('diagServerRows').innerHTML=(data.samples||[]).map(x=>'<tr><td>'+esc(x.atUtc)+'</td><td><code>'+esc(x.requestId)+'</code></td><td>'+esc(x.method)+'</td><td>'+esc(x.path)+'</td><td>'+fmt(x.statusCode)+'</td><td>'+fmt(x.elapsedMs)+' ms</td></tr>').join('')||'<tr><td colspan="6" class="empty">درخواستی ثبت نشده است.</td></tr>';
+ }catch(e){$('diagServerRows').innerHTML='<tr><td colspan="6">'+esc(e.message)+'</td></tr>'}
+ renderDiagnostics();
+}
+function exportDiagnostics(){
+ const payload={generatedAt:new Date().toISOString(),client:window.irpClientDiagnostics||[],serverRows:$('diagServerRows')?.innerText||'',databaseBenchmark:$('diagDbDetail')?.innerText||''};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='IRP-Diagnostics.json';a.click();URL.revokeObjectURL(url);
+}
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
 $('selfPasswordForm').addEventListener('submit',async e=>{
