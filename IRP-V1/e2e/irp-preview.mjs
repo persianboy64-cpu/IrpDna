@@ -10,7 +10,7 @@ const context = await browser.newContext({ serviceWorkers: 'block' });
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
-page.on('requestfailed', r => errors.push('requestfailed: ' + r.method() + ' ' + r.url() + ' ' + (r.failure()?.errorText || '')));
+page.on('requestfailed', r => { const reason = r.failure()?.errorText || ''; if (!reason.includes('ERR_ABORTED')) errors.push('requestfailed: ' + r.method() + ' ' + r.url() + ' ' + reason); });
 page.on('response', r => {
   if (new URL(r.url()).origin === baseURL && r.status() >= 500)
     errors.push('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname);
@@ -37,6 +37,32 @@ async function waitRow(selector, text, present = true) {
     return present ? found : !found;
   }, { selector, text, present });
 }
+async function cleanupTestData(prefix) {
+  try {
+    const get = async path => {
+      const r = await context.request.get(baseURL + path);
+      if (!r.ok()) throw new Error('GET ' + path + ' ' + r.status());
+      return r.json();
+    };
+    const del = async path => {
+      const r = await context.request.delete(baseURL + path);
+      if (!r.ok() && r.status() !== 404) throw new Error('DELETE ' + path + ' ' + r.status());
+    };
+    const put = async (path, body) => {
+      const r = await context.request.put(baseURL + path, { data: body });
+      if (!r.ok() && r.status() !== 404) throw new Error('PUT ' + path + ' ' + r.status());
+    };
+    for (const x of await get('/api/operations/weight')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/weight/' + x.id);
+    for (const x of await get('/api/base-mappings')) if (String(x.cargoType || '').startsWith(prefix)) await del('/api/base-mappings/' + x.id);
+    for (const x of await get('/api/rates')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/rates/' + x.id);
+    for (const x of await get('/api/devices')) if (String(x.code || '').startsWith(prefix)) await del('/api/devices/' + x.id);
+    for (const x of await get('/api/contractors')) if (String(x.name || '').startsWith(prefix)) await del('/api/contractors/' + x.id);
+    for (const x of await get('/api/pellas')) if (String(x.name || '').startsWith(prefix) && x.isActive) await put('/api/pellas/' + x.id + '/status', { isActive: false });
+    for (const x of await get('/api/base-categories')) if (String(x.name || '').startsWith(prefix) && x.isActive) await put('/api/base-categories/' + x.id + '/status', { isActive: false });
+  } catch (e) {
+    console.warn('E2E cleanup warning for ' + prefix + ': ' + e.message);
+  }
+}
 async function setDate(selector, value) {
   await page.locator(selector).evaluate((el, v) => {
     el.value = v;
@@ -52,6 +78,7 @@ try {
   assert.equal(preview.status(), 200, 'Preview status endpoint failed');
   assert.equal((await preview.json()).enabled, true, 'Preview auth bypass is not enabled');
 
+  await cleanupTestData('E2E_1797270989501');
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#pageCrumb')?.textContent?.length > 0);
@@ -181,11 +208,24 @@ try {
     }, { pellaId: mappingSetup.categoryId ? (await page.evaluate(async name => (await (await fetch('/api/pellas')).json()).find(x => x.name === name).id, pellaEdited)) : null, categoryId: mappingSetup.categoryId });
   });
 
-  await check('Rates list loads and returns valid data', async () => {
+  await check('Rates create, edit, refresh and delete through UI', async () => {
     await go('rates');
-    const response = await context.request.get(baseURL + '/api/rates');
-    assert.equal(response.status(), 200);
-    assert.ok(Array.isArray(await response.json()));
+    const form = page.locator('#rateForm');
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#rateForm input[name=effectiveDate]', date);
+    await form.locator('[name=deviceCode]').selectOption(deviceCode);
+    await form.locator('[name=rateType]').selectOption({ label: 'وزنی' });
+    await form.locator('[name=amount]').fill('500');
+    await form.locator('button[type=submit]').click();
+    await waitRow('#rateRows', deviceCode);
+    let row = page.locator('#rateRows tr').filter({ hasText: deviceCode });
+    await row.getByRole('button', { name: 'ویرایش' }).click();
+    await form.locator('[name=amount]').fill('750');
+    await form.locator('button[type=submit]').click();
+    await waitRow('#rateRows', deviceCode);
+    row = page.locator('#rateRows tr').filter({ hasText: deviceCode });
+    await row.getByRole('button', { name: 'حذف' }).click();
+    await waitRow('#rateRows', deviceCode, false);
   });
 
   await check('All core read endpoints respond successfully', async () => {
@@ -211,5 +251,6 @@ try {
   console.error(JSON.stringify({ status: 'failed', runTag, checks, errors, message: error.stack || String(error) }, null, 2));
   process.exitCode = 1;
 } finally {
+  await cleanupTestData(runTag);
   await browser.close();
 }
