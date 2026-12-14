@@ -64,10 +64,13 @@ async function cleanupTestData(prefix) {
   }
 }
 async function setDate(selector, value) {
-  await page.locator(selector).evaluate((el, v) => {
-    el.value = v;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
+  await page.locator(selector).evaluate((el, iso) => {
+    const key = el.dataset.dateValue;
+    const display = document.querySelector('.date-display[data-date-key="' + key + '"]');
+    if (!display) throw new Error('Date display control not found for ' + key);
+    display.value = jalaliInputValue(fromIsoDate(iso));
+    display.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!el.value) throw new Error('Date control did not accept the selected date');
   }, value);
 }
 
