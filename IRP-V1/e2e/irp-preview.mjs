@@ -86,7 +86,7 @@ try {
 
   const pellaName = runTag + '_Pella';
   const pellaEdited = pellaName + '_EDIT';
-  await check('Pella create, edit and deactivate', async () => {
+  await check('Pella create and edit; cleanup deactivates', async () => {
     await go('pellas');
     await page.locator('#pellaName').fill(pellaName);
     await page.locator('#pellaForm button[type=submit]').click();
@@ -101,7 +101,7 @@ try {
 
   const categoryName = runTag + '_Category';
   const categoryEdited = categoryName + '_EDIT';
-  await check('Base category create, edit and deactivate', async () => {
+  await check('Base category create and edit; cleanup deactivates', async () => {
     await go('basecategories');
     await page.locator('#baseCategoryName').fill(categoryName);
     await page.locator('#baseCategoryForm button[type=submit]').click();
@@ -180,7 +180,7 @@ try {
     await page.locator('#weightForm [name=services]').fill('1');
     await page.locator('#weightForm button[type=submit]').click();
     await go('records');
-    await page.locator('button').filter({ hasText: 'به‌روزرسانی' }).first().click();
+    await page.locator('#page-records button[onclick="refreshRecords(this)"]').click();
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     promptAnswers = [date, deviceCode, weightBase, '12', '2'];
