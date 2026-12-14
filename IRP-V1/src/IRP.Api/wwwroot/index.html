@@ -132,6 +132,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 :root[data-motion="none"] .page-enter{animation:none}
 @media(max-width:760px){.topbar{position:sticky;top:0;z-index:20;min-height:65px;height:auto;padding:0 12px;overflow:visible}.topbar .section-row{min-width:0;gap:9px}.mobile-menu{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;min-width:42px;max-width:42px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;line-height:1;position:relative;z-index:21;margin:0;align-self:center}.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crumb b{font-size:14px}.top-actions{flex:0 0 auto}.top-actions .avatar{display:none}.sidebar{position:fixed;inset:0 auto 0 0;right:0;left:0;width:100vw;height:100dvh;max-height:100dvh;z-index:1000;transform:translateX(105%);transition:transform var(--ui-motion-duration) cubic-bezier(.2,.75,.2,1);padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));box-shadow:none;overflow:hidden}.sidebar.open{right:0;transform:translateX(0)}.sidebar .brand{padding:8px 8px 20px;align-items:center}.sidebar .menu-close{display:grid;place-items:center;margin-right:auto;width:42px;height:42px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff12;color:#fff;font-size:28px;line-height:1}.sidebar-nav-scroll{padding:12px 0 22px;overflow-y:auto;overscroll-behavior:contain}.sidebar .nav{gap:7px}.sidebar .nav button{padding:9px 12px;min-height:52px;font-size:14px}.sidebar .nav-label{padding:17px 12px 8px}.side-foot{padding-bottom:8px}.menu-backdrop{display:block;position:fixed;inset:0;background:#071326a8;z-index:999;opacity:0;visibility:hidden;transition:opacity var(--ui-motion-duration),visibility var(--ui-motion-duration)}.menu-backdrop.show{opacity:1;visibility:visible}.sidebar{z-index:1000}.menu-close{z-index:2}body.menu-open{overflow:hidden}}
 @media(prefers-reduced-motion:reduce){.page-enter,.sidebar,.menu-backdrop{animation:none!important;transition:none!important}}
+ .toast.undo-toast{display:flex;align-items:center;gap:12px;pointer-events:auto;flex-wrap:wrap}.toast.undo-toast button{border:0;border-radius:7px;background:#fff;color:#172943;padding:7px 12px;font-weight:700;font-size:11px}.toast.undo-toast button:disabled{opacity:.5}.toast.undo-toast .undo-count{color:#b8c9ef;font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -343,7 +344,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
       <div class="field"><label>درصد حسن انجام کار</label><input id="settingRetention" name="retentionPercent" type="number" min="0" max="100" step="0.01" required></div>
      </div>
      <div class="notice" style="margin-top:18px">درصد حسن انجام کار در گزارش خالص و کسورات اعمال می‌شود. مقادیر مالی پایه در پایگاه داده به ریال نگهداری می‌شوند و انتخاب تومان صرفاً واحد نمایش است.</div>
-     <div class="form-actions"><button class="btn" type="submit" id="saveSettingsBtn">ذخیره تنظیمات</button><button class="btn ghost" type="button" onclick="loadSettings()">بازخوانی</button></div>
+     <p class="muted" style="font-size:11px;margin:12px 0 0">تغییرات پس از انتخاب یا ویرایش، به‌صورت خودکار ذخیره می‌شوند.</p>
     </form>
    </div>
    <div class="panel" style="margin-top:16px">
@@ -417,7 +418,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
      <div class="field"><label for="uiAnimationStyle">سبک جابه‌جایی</label><select id="uiAnimationStyle"><option value="slide">حرکت نرم</option><option value="fade">محو شدن</option><option value="zoom">بزرگ‌نمایی ملایم</option><option value="none">بدون انیمیشن</option></select></div>
      <div class="field"><label for="uiAnimationSpeed">سرعت انیمیشن</label><select id="uiAnimationSpeed"><option value="140">سریع · ۱۴۰ میلی‌ثانیه</option><option value="240">متعادل · ۲۴۰ میلی‌ثانیه</option><option value="380">آرام · ۳۸۰ میلی‌ثانیه</option><option value="550">خیلی آرام · ۵۵۰ میلی‌ثانیه</option></select></div>
     </div>
-    <div class="form-actions"><button type="button" class="btn" onclick="saveUiPreferences()">ذخیره تنظیمات رابط کاربری</button><button type="button" class="btn ghost" onclick="resetUiPreferences()">بازگشت به حالت پیش‌فرض</button></div>
+    <div class="form-grid" style="margin-top:14px"><div class="field"><label for="settingUndoSeconds">مهلت بازگردانی تغییرات</label><select id="settingUndoSeconds"><option value="3">۳ ثانیه</option><option value="5">۵ ثانیه</option><option value="8">۸ ثانیه</option><option value="10">۱۰ ثانیه</option><option value="15">۱۵ ثانیه</option><option value="20">۲۰ ثانیه</option><option value="30">۳۰ ثانیه</option></select></div></div><div class="form-actions"><button type="button" class="btn ghost" onclick="resetUiPreferences()">بازگشت به حالت پیش‌فرض</button></div><p class="muted" style="font-size:11px;margin:10px 0 0">تنظیمات این بخش بلافاصله ذخیره می‌شوند؛ پس از هر تغییر، تا پایان مهلت انتخاب‌شده امکان بازگردانی وجود دارد.</p>
     <p class="muted" style="font-size:11px;margin:10px 0 0">این تنظیمات فقط ظاهر و حرکت صفحات را تغییر می‌دهد و روی اطلاعات ثبت‌شده اثری ندارد.</p>
    </div>
    <div class="panel">
@@ -430,7 +431,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 </main>
 </div>
 <div id="datePickerPopup" class="date-picker-popup hidden" role="dialog" aria-label="انتخاب تاریخ"></div>
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 let deferredInstallPrompt=null;
@@ -457,11 +458,14 @@ function applyAppearance(){
 }
 function loadUiPreferences(){try{const saved=JSON.parse(localStorage.getItem('irp_ui_preferences')||'{}');uiPreferences={...uiDefaults,...saved}}catch{uiPreferences={...uiDefaults}}applyUiPreferences(true)}
 function applyUiPreferences(syncControls=true){const root=document.documentElement;root.style.setProperty('--ui-font',uiPreferences.font);root.style.setProperty('--ui-font-size',uiPreferences.fontSize+'px');root.style.setProperty('--ui-motion-duration',uiPreferences.speed+'ms');root.dataset.motion=uiPreferences.animation;if(syncControls){if($('uiFontFamily'))$('uiFontFamily').value=uiPreferences.font;if($('uiFontSize'))$('uiFontSize').value=String(uiPreferences.fontSize);if($('uiAnimationStyle'))$('uiAnimationStyle').value=uiPreferences.animation;if($('uiAnimationSpeed'))$('uiAnimationSpeed').value=String(uiPreferences.speed)}}
-function saveUiPreferences(){uiPreferences={font:$('uiFontFamily').value,fontSize:Number($('uiFontSize').value),animation:$('uiAnimationStyle').value,speed:Number($('uiAnimationSpeed').value)};localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(false);toast('تنظیمات رابط کاربری ذخیره شد.')}
-function resetUiPreferences(){uiPreferences={...uiDefaults};localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(true);toast('تنظیمات رابط کاربری به حالت پیش‌فرض برگشت.')}
-function setAppearanceMode(mode){if(!['light','dark','system','auto'].includes(mode))return;appearanceState.mode=mode;localStorage.setItem('irp_theme_mode',mode);applyAppearance()}
-function setAppearanceSkin(skin){if(!['ocean','emerald','violet','amber','rose','graphite'].includes(skin))return;appearanceState.skin=skin;localStorage.setItem('irp_theme_skin',skin);applyAppearance()}
-function resetAppearance(){appearanceState.mode='system';appearanceState.skin='ocean';localStorage.setItem('irp_theme_mode','system');localStorage.setItem('irp_theme_skin','ocean');applyAppearance()}
+function readUiPreferences(){return {font:$('uiFontFamily').value,fontSize:Number($('uiFontSize').value),animation:$('uiAnimationStyle').value,speed:Number($('uiAnimationSpeed').value)}}
+function restoreUiPreferences(value){uiPreferences={...value};localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(true)}
+function saveUiPreferences(){const before={...uiPreferences},next=readUiPreferences();if(JSON.stringify(before)===JSON.stringify(next))return;uiPreferences=next;localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(false);queueSettingsUndo('تنظیمات ظاهری',()=>restoreUiPreferences(before));}
+function resetUiPreferences(){const before={...uiPreferences};restoreUiPreferences(uiDefaults);queueSettingsUndo('تنظیمات ظاهری',()=>restoreUiPreferences(before));}
+function restoreAppearanceState(value){appearanceState.mode=value.mode;appearanceState.skin=value.skin;localStorage.setItem('irp_theme_mode',value.mode);localStorage.setItem('irp_theme_skin',value.skin);applyAppearance()}
+function setAppearanceMode(mode){if(!['light','dark','system','auto'].includes(mode)||appearanceState.mode===mode)return;const before={...appearanceState};appearanceState.mode=mode;localStorage.setItem('irp_theme_mode',mode);applyAppearance();queueSettingsUndo('حالت نمایش',()=>restoreAppearanceState(before))}
+function setAppearanceSkin(skin){if(!['ocean','emerald','violet','amber','rose','graphite'].includes(skin)||appearanceState.skin===skin)return;const before={...appearanceState};appearanceState.skin=skin;localStorage.setItem('irp_theme_skin',skin);applyAppearance();queueSettingsUndo('رنگ‌بندی پوسته',()=>restoreAppearanceState(before))}
+function resetAppearance(){const before={...appearanceState};restoreAppearanceState({mode:'system',skin:'ocean'});queueSettingsUndo('پوسته',()=>restoreAppearanceState(before))}
 document.querySelectorAll('[data-theme-mode]').forEach(b=>b.addEventListener('click',()=>setAppearanceMode(b.dataset.themeMode)));
 document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('click',()=>setAppearanceSkin(b.dataset.skinChoice)));
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
@@ -580,7 +584,13 @@ document.addEventListener('submit',e=>{
  form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(b=>b.disabled=true);
 },true);
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
+function toast(msg){$('toast').className='toast';$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
+let settingsUndoActions=[],settingsUndoTimer=null,settingsUndoTicker=null,settingsUndoDeadline=0;
+let undoDurationSeconds=Math.min(30,Math.max(3,Number(localStorage.getItem('irp_settings_undo_seconds')||8)));
+function updateUndoToast(){const left=Math.max(0,Math.ceil((settingsUndoDeadline-Date.now())/1000));const count=$('undoCountdown');if(count)count.textContent=left+' ثانیه';if(left<=0)clearSettingsUndo()}
+function clearSettingsUndo(){clearTimeout(settingsUndoTimer);clearInterval(settingsUndoTicker);settingsUndoTimer=null;settingsUndoTicker=null;settingsUndoActions=[];$('toast').classList.remove('show','undo-toast')}
+function queueSettingsUndo(label,undo){settingsUndoActions.push({label,undo});clearTimeout(settingsUndoTimer);clearInterval(settingsUndoTicker);settingsUndoDeadline=Date.now()+undoDurationSeconds*1000;$('toast').className='toast undo-toast show';$('toast').innerHTML='<span>تغییر ذخیره شد: '+esc(label)+'</span><span class="undo-count" id="undoCountdown"></span><button type="button" id="undoSettingsBtn">بازگردانی</button>';$('undoSettingsBtn').onclick=undoSettingsChanges;updateUndoToast();settingsUndoTicker=setInterval(updateUndoToast,250);settingsUndoTimer=setTimeout(clearSettingsUndo,undoDurationSeconds*1000)}
+async function undoSettingsChanges(){if(!settingsUndoActions.length)return;const actions=settingsUndoActions.splice(0).reverse();clearTimeout(settingsUndoTimer);clearInterval(settingsUndoTicker);$('undoSettingsBtn').disabled=true;try{for(const item of actions)await item.undo();$('toast').className='toast show';$('toast').textContent='تغییرات به حالت قبل بازگردانده شد.';setTimeout(()=>$('toast').classList.remove('show'),3000)}catch(e){$('toast').className='toast show';$('toast').textContent='بازگردانی کامل نشد: '+(e.message||'خطای ارتباط با سرور');setTimeout(()=>$('toast').classList.remove('show'),5000)}finally{settingsUndoActions=[]}}
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;$('installAppBtn').hidden=false;});
 window.addEventListener('appinstalled',()=>{$('installAppBtn').hidden=true;deferredInstallPrompt=null;toast('برنامه آریا روی دستگاه نصب شد.')});
 async function installAryaApp(){
@@ -733,15 +743,16 @@ async function loadSettings(){
   $('settingsUpdated').textContent=companySettings.updatedAtUtc?'آخرین ذخیره: '+new Date(companySettings.updatedAtUtc).toLocaleString('fa-IR'):'تنظیمات پیش‌فرض';
  }catch(e){toast(e.message)}
 }
-$('settingsForm').addEventListener('submit',async e=>{
- e.preventDefault();
- const f=new FormData(e.target);
- const payload={companyName:String(f.get('companyName')||'').trim(),language:f.get('language'),calendarType:f.get('calendarType'),weightUnit:f.get('weightUnit'),currencyUnit:f.get('currencyUnit'),retentionPercent:Number(f.get('retentionPercent'))};
- const btn=$('saveSettingsBtn');btn.disabled=true;
- try{companySettings=await api('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});refreshDateControls();toast('تنظیمات شرکت ذخیره شد.');await loadSummary();await loadSettings();}
- catch(err){toast(err.message)}
- finally{btn.disabled=false}
-});
+function readCompanySettingsForm(){return {companyName:$('settingCompanyName').value.trim(),language:$('settingLanguage').value,calendarType:$('settingCalendar').value,weightUnit:$('settingWeightUnit').value,currencyUnit:$('settingCurrency').value,retentionPercent:Number($('settingRetention').value)}}
+function companySettingsPayload(value){return {companyName:value.companyName||'',language:value.language||'fa',calendarType:value.calendarType||'jalali',weightUnit:value.weightUnit||'ton',currencyUnit:value.currencyUnit||'rial',retentionPercent:Number(value.retentionPercent??10)}}
+let companySettingsSaveQueue=Promise.resolve(),companySettingsInputTimer=null;
+async function writeCompanySettings(value){const saved=await api('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(companySettingsPayload(value))});companySettings=saved;await loadSettings();await loadSummary()}
+function scheduleCompanySettingsSave(){clearTimeout(companySettingsInputTimer);companySettingsInputTimer=setTimeout(()=>{companySettingsSaveQueue=companySettingsSaveQueue.then(async()=>{const before=companySettingsPayload(companySettings||{}),next=readCompanySettingsForm();if(JSON.stringify(before)===JSON.stringify(next))return;try{await writeCompanySettings(next);queueSettingsUndo('تنظیمات شرکت',()=>writeCompanySettings(before))}catch(err){await loadSettings();toast('ذخیره تنظیمات انجام نشد: '+err.message)}}).catch(err=>toast(err.message))},350)}
+$('settingsForm').addEventListener('submit',e=>e.preventDefault());
+['settingCompanyName','settingLanguage','settingCalendar','settingWeightUnit','settingCurrency','settingRetention'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('change',scheduleCompanySettingsSave);if(el.matches('input'))el.addEventListener('input',scheduleCompanySettingsSave)});
+['uiFontFamily','uiFontSize','uiAnimationStyle','uiAnimationSpeed'].forEach(id=>$(id)?.addEventListener('change',saveUiPreferences));
+$('settingUndoSeconds')?.addEventListener('change',()=>{const before=undoDurationSeconds;undoDurationSeconds=Number($('settingUndoSeconds').value)||8;localStorage.setItem('irp_settings_undo_seconds',String(undoDurationSeconds));queueSettingsUndo('مهلت بازگردانی',()=>{undoDurationSeconds=before;localStorage.setItem('irp_settings_undo_seconds',String(before));$('settingUndoSeconds').value=String(before)})});
+if($('settingUndoSeconds'))$('settingUndoSeconds').value=String(undoDurationSeconds);
 const aryaMonthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 function aryaJalaliParts(d){const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'}).formatToParts(d);return Object.fromEntries(p.filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]))}
 function aryaJalaliRange(y,m){const a=new Date(Date.UTC(y+620,0,1)),b=new Date(Date.UTC(y+622,0,1));let first=null,last=null;for(let t=a.getTime();t<b.getTime();t+=86400000){const d=new Date(t),p=aryaJalaliParts(d);if(p.year===y&&p.month===m){if(!first)first=d;last=d}}return first?{from:first.toISOString().slice(0,10),to:last.toISOString().slice(0,10)}:null}
