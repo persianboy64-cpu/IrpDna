@@ -38,7 +38,7 @@ try {
     for ($i = 0; $i -lt 60; $i++) {
         if ($process.HasExited) { throw "Local API exited during startup. $((Get-Content $stderr -Raw -ErrorAction SilentlyContinue))" }
         try {
-            $health = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 2
+            $health = Invoke-WebRequest -Uri "$url/health/ready" -UseBasicParsing -TimeoutSec 2
             if ($health.StatusCode -eq 200) { $ready = $true; break }
         } catch { Start-Sleep -Milliseconds 500 }
     }
@@ -59,7 +59,7 @@ try {
     $managerLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "manager"; password = "ManagerSmoke@12345" }
     $managerToken = ($managerLogin.Content | ConvertFrom-Json).accessToken
     if (!$managerToken) { throw "Manager login failed." }
-    $managerContractor = Invoke-Api POST "/api/contractors" $managerToken @{ name = "Manager Smoke Contractor" }
+    $managerContractor = Invoke-Api POST "/api/contractors" $managerToken @{ name = "Manager Smoke Contractor"; contractStartDate = "2026-12-09" }
     if ($managerContractor.StatusCode -ne 201) { throw "Manager should be able to manage contractor master data." }
 
     $managerContractorData = $managerContractor.Content | ConvertFrom-Json
@@ -94,6 +94,16 @@ try {
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; baseName = "Smoke Base"; workGroup = "Test"; weight = 2; services = 1
     }
     if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
+
+    $fuelOperation = Invoke-Api POST "/api/operations/fuel" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; purchase = 100; consumption = 10
+    }
+    if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
+    $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
+    $fuelData = @($fuelRows.Content | ConvertFrom-Json)
+    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
+        throw "Fuel balance query did not return the expected filtered balance."
+    }
 
     $operatorMasterDataDenied = $false
     try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }

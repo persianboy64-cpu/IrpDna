@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Diagnostics;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -35,11 +36,24 @@ if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
 }
 var useSqlite = string.Equals(builder.Configuration["IRP_STORAGE"], "sqlite", StringComparison.OrdinalIgnoreCase)
     || databaseConnection.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase);
-builder.Services.AddDbContext<IrpDb>(o =>
+if (!useSqlite)
+{
+    var pool = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
+    {
+        Pooling = true,
+        MinPoolSize = 2,
+        MaxPoolSize = 50,
+        Timeout = 10,
+        CommandTimeout = 30,
+        KeepAlive = 30
+    };
+    databaseConnection = pool.ConnectionString;
+}
+builder.Services.AddDbContextPool<IrpDb>(o =>
 {
     if (useSqlite) o.UseSqlite(databaseConnection);
-    else o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(3, TimeSpan.FromSeconds(2), null));
-});
+    else o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null));
+}, poolSize: 128);
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
@@ -52,6 +66,49 @@ app.UseResponseCompression();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    var requestId = Guid.NewGuid().ToString("N");
+    context.Response.Headers["X-Request-ID"] = requestId;
+    var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("IRP.Requests");
+    var timer = Stopwatch.StartNew();
+    try
+    {
+        await next();
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Unhandled request {Method} {Path}; RequestId={RequestId}",
+            context.Request.Method, context.Request.Path, requestId);
+        if (context.Response.HasStarted) throw;
+        context.Response.Clear();
+        var transientDatabaseFailure = ex.GetBaseException() is Npgsql.NpgsqlException
+            or TimeoutException or IOException;
+        context.Response.StatusCode = transientDatabaseFailure
+            ? StatusCodes.Status503ServiceUnavailable
+            : StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = transientDatabaseFailure
+                ? "ارتباط با پایگاه داده موقتاً برقرار نیست. چند لحظه دیگر دوباره تلاش کنید."
+                : "خطای داخلی رخ داده است. شناسه پیگیری را برای پشتیبانی ارسال کنید.",
+            requestId
+        });
+    }
+    finally
+    {
+        timer.Stop();
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            var level = timer.ElapsedMilliseconds >= 1500 || context.Response.StatusCode >= 500
+                ? LogLevel.Warning : LogLevel.Information;
+            logger.Log(level, "API {Method} {Path} returned {StatusCode} in {ElapsedMs}ms; RequestId={RequestId}",
+                context.Request.Method, context.Request.Path, context.Response.StatusCode,
+                timer.ElapsedMilliseconds, requestId);
+        }
+    }
+});
 app.Use(async (context, next) =>
 {
     var isApiWrite = context.Request.Path.StartsWithSegments("/api") &&
@@ -178,12 +235,26 @@ await using (var scope = app.Services.CreateAsyncScope()) {
     }
 }
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "IRP API" }));
+app.MapGet("/health", () => Results.Ok(new { status = "alive", service = "IRP API" }));
+app.MapGet("/health/ready", async (IrpDb db, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var connected = await db.Database.CanConnectAsync(cancellationToken);
+        return connected
+            ? Results.Ok(new { status = "ready", database = "connected" })
+            : Results.Json(new { status = "not_ready", database = "unavailable" }, statusCode: 503);
+    }
+    catch
+    {
+        return Results.Json(new { status = "not_ready", database = "unavailable" }, statusCode: 503);
+    }
+});
 app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHasher<AppUser> hasher, IConfiguration cfg) => {
     if (input is null || string.IsNullOrWhiteSpace(input.Username) || string.IsNullOrEmpty(input.Password))
         return Results.Unauthorized();
     var username = input.Username.Trim();
-    var user = await db.Users.SingleOrDefaultAsync(x => x.Username == username && x.IsActive);
+    var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Username == username && x.IsActive);
     if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, input.Password) == PasswordVerificationResult.Failed) return Results.Unauthorized();
     var now = DateTime.UtcNow; var expires = now.AddHours(8);
     var claims = new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.Username), new Claim(ClaimTypes.Role, user.Role) };
@@ -527,20 +598,24 @@ api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db) => {
 });
 api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) =>
 {
-    var all = await db.FuelOperations.AsNoTracking()
-        .OrderBy(x => x.DeviceCode).ThenBy(x => x.OperationDate).ThenBy(x => x.Id).ToListAsync();
-    var balances = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-    var rows = all.Select(x =>
-    {
-        balances.TryGetValue(x.DeviceCode, out var current);
-        current += x.Purchase - x.Consumption;
-        balances[x.DeviceCode] = current;
-        return new { x.Id, x.OperationDate, x.DeviceCode, x.Purchase, x.Consumption, Balance = current };
-    });
-    if (from is not null) rows = rows.Where(x => x.OperationDate >= from);
-    if (to is not null) rows = rows.Where(x => x.OperationDate <= to);
-    if (!string.IsNullOrWhiteSpace(deviceCode)) rows = rows.Where(x => x.DeviceCode == deviceCode);
-    return rows.OrderByDescending(x => x.OperationDate).ThenByDescending(x => x.Id).Take(500).ToList();
+    var deviceFilter = string.IsNullOrWhiteSpace(deviceCode) ? null : deviceCode.Trim();
+    return await db.Database.SqlQuery<FuelBalanceRow>($"""
+        SELECT q."Id", q."OperationDate", q."DeviceCode", q."Purchase", q."Consumption", q."Balance"
+        FROM (
+            SELECT "Id", "OperationDate", "DeviceCode", "Purchase", "Consumption",
+                   ROUND(SUM("Purchase" - "Consumption") OVER (
+                       PARTITION BY "DeviceCode"
+                       ORDER BY "OperationDate", "Id"
+                       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                   ), 3) AS "Balance"
+            FROM "FuelOperations"
+            WHERE ({deviceFilter} IS NULL OR "DeviceCode" = {deviceFilter})
+              AND ({to} IS NULL OR "OperationDate" <= {to})
+        ) AS q
+        WHERE ({from} IS NULL OR q."OperationDate" >= {from})
+        ORDER BY q."OperationDate" DESC, q."Id" DESC
+        LIMIT 500
+        """).ToListAsync();
 });
 api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db) =>
 {
