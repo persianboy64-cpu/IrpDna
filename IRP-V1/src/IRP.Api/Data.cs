@@ -123,6 +123,16 @@ public static class DevicePlateNormalizer
     }
 }
 
+public sealed class FuelBalanceRow
+{
+    public long Id { get; set; }
+    public DateOnly OperationDate { get; set; }
+    public string DeviceCode { get; set; } = "";
+    public decimal Purchase { get; set; }
+    public decimal Consumption { get; set; }
+    public decimal Balance { get; set; }
+}
+
 public sealed record ContractorReportRow(
     int ContractorId, string ContractorName, string? NationalId,
     decimal Weight, int Services, decimal RegularHours, decimal OvertimeHours,
