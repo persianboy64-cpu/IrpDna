@@ -45,6 +45,9 @@ jobs:
             sleep 10
           done
           curl --fail --silent "$IRP_BASE_URL/api/auth/preview-status"
+          echo "Allowing the Render rolling update to settle before browser CRUD."
+          sleep 60
+          curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null
       - name: Install Playwright
         run: |
           npm install --no-save playwright@1.58.0
