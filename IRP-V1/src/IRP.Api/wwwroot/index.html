@@ -191,7 +191,7 @@ tr:hover td{background:var(--surface-soft)}
    <div class="panel"><div class="notice">نرخ معتبر بر اساس تاریخ عملیات و تعرفه اختصاصی دستگاه یا تعرفه عمومی محاسبه می‌شود.</div>
     <form id="weightForm"><div class="form-grid">
      <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
-     <div class="field"><label>دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب دستگاه</option></select></div>
+     <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب کد دستگاه</option></select><small class="muted">کد و نام دستگاه را بررسی و دستگاه مربوط به این وزن را انتخاب کنید.</small></div>
      <div class="field"><label>مبنا</label><select name="baseName" id="weightBase" required><option value="">انتخاب مبنا</option></select></div>
      <div class="field"><label id="weightInputLabel">وزن (تن)</label><input name="weight" type="number" min="0" step="0.001" required></div>
      <div class="field"><label>تعداد سرویس</label><input name="services" type="number" min="0" step="1" value="1" required></div>
