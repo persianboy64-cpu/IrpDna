@@ -117,6 +117,21 @@ tr:hover td{background:var(--surface-soft)}
 .arya-category-search{display:flex;align-items:center;gap:7px;max-width:310px;margin:10px 0;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg)}.arya-category-search input{width:100%;border:0!important;background:transparent!important;padding:6px 2px!important;font-size:11px}.arya-category-name{display:flex;align-items:center;gap:8px}.arya-category-name i{width:27px;height:27px;display:grid;place-items:center;border-radius:7px;background:var(--surface-2);color:var(--primary);font-style:normal}.arya-row-actions{display:flex;gap:5px;flex-wrap:wrap}.arya-row-actions .btn{font-size:10px;padding:6px 9px}.arya-active{background:#e3f7ed!important;color:#087847!important}.arya-inactive{background:#f1f2f4!important;color:#697386!important}.arya-category-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:12px 15px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:10px}.arya-category-foot b{color:var(--ink)}.arya-category-foot span{flex:1}
 @media(max-width:850px){.arya-category-layout{grid-template-columns:1fr}.arya-category-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.date-control{min-width:0;max-width:100%}.date-control .date-display{width:105px;font-size:10px}.arya-category-head{padding:15px}.arya-category-head h1{font-size:17px}.arya-category-foot{align-items:flex-start}}
+
+:root{--ui-font:Tahoma,Arial,sans-serif;--ui-font-size:14px;--ui-motion-duration:240ms}
+html,body{font-family:var(--ui-font)}body{font-size:var(--ui-font-size)}
+button,input,select,textarea{font-family:var(--ui-font)}
+.menu-close{display:none}.menu-backdrop{display:none}
+.nav button .ico{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:grid;place-items:center;font-size:17px;color:#fff;background:linear-gradient(145deg,#4778f5,#2456c9);box-shadow:0 3px 8px #0002}
+.nav button:nth-of-type(2) .ico{background:linear-gradient(145deg,#21a366,#087c48)}.nav button:nth-of-type(3) .ico{background:linear-gradient(145deg,#e6a23c,#c27b12)}.nav button:nth-of-type(4) .ico{background:linear-gradient(145deg,#5b9bd5,#2873b9)}.nav button:nth-of-type(5) .ico{background:linear-gradient(145deg,#8064d8,#5a3db0)}.nav button:nth-of-type(6) .ico{background:linear-gradient(145deg,#d65b83,#a92f5d)}.nav button:nth-of-type(7) .ico{background:linear-gradient(145deg,#19a7a0,#087e7a)}.nav button:nth-of-type(8) .ico{background:linear-gradient(145deg,#e07a42,#b64c21)}
+.nav button{min-height:48px}.nav button.active .ico{filter:brightness(1.12);transform:scale(1.04)}
+.page-enter{animation:pageEnter var(--ui-motion-duration) cubic-bezier(.2,.7,.2,1) both}
+@keyframes pageEnter{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+:root[data-motion="fade"] .page-enter{animation-name:pageFade}:root[data-motion="zoom"] .page-enter{animation-name:pageZoom}
+@keyframes pageFade{from{opacity:0}to{opacity:1}}@keyframes pageZoom{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+:root[data-motion="none"] .page-enter{animation:none}
+@media(max-width:760px){.topbar{position:sticky;top:0;z-index:20;min-height:65px;height:auto;padding:0 12px;overflow:visible}.topbar .section-row{min-width:0;gap:9px}.mobile-menu{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;min-width:42px;max-width:42px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;line-height:1;position:relative;z-index:21;margin:0;align-self:center}.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crumb b{font-size:14px}.top-actions{flex:0 0 auto}.top-actions .avatar{display:none}.sidebar{position:fixed;inset:0 auto 0 0;right:0;left:0;width:100vw;height:100dvh;max-height:100dvh;z-index:1000;transform:translateX(105%);transition:transform var(--ui-motion-duration) cubic-bezier(.2,.75,.2,1);padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));box-shadow:none;overflow:hidden}.sidebar.open{right:0;transform:translateX(0)}.sidebar .brand{padding:8px 8px 20px;align-items:center}.sidebar .menu-close{display:grid;place-items:center;margin-right:auto;width:42px;height:42px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff12;color:#fff;font-size:28px;line-height:1}.sidebar-nav-scroll{padding:12px 0 22px;overflow-y:auto;overscroll-behavior:contain}.sidebar .nav{gap:7px}.sidebar .nav button{padding:9px 12px;min-height:52px;font-size:14px}.sidebar .nav-label{padding:17px 12px 8px}.side-foot{padding-bottom:8px}.menu-backdrop{display:block;position:fixed;inset:0;background:#071326a8;z-index:999;opacity:0;visibility:hidden;transition:opacity var(--ui-motion-duration),visibility var(--ui-motion-duration)}.menu-backdrop.show{opacity:1;visibility:visible}.sidebar{z-index:1000}.menu-close{z-index:2}body.menu-open{overflow:hidden}}
+@media(prefers-reduced-motion:reduce){.page-enter,.sidebar,.menu-backdrop{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -158,9 +173,11 @@ tr:hover td{background:var(--surface-soft)}
  <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="diagnostics"><span class="ico">◉</span>عیب‌یابی و بنچمارک</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
+<button type="button" class="menu-close" onclick="closeMenu()" aria-label="بستن منو">×</button>
 </aside>
+<div class="menu-backdrop" id="menuBackdrop" onclick="closeMenu()" aria-hidden="true"></div>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" onclick="toggleMenu()">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" id="mobileMenuButton" onclick="toggleMenu()" aria-label="باز کردن منو" aria-expanded="false">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
   <section class="page active" id="page-dashboard">
 <div class="arya-dashboard-shell">
@@ -387,6 +404,22 @@ tr:hover td{background:var(--surface-soft)}
      <button type="button" class="theme-skin-option" data-skin-choice="graphite" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#64748b"></i><i style="background:#94a3b8"></i><i style="background:#202a38"></i></span><span><b>گرافیتی</b><br><small class="muted">خاکستری و نقره‌ای</small></span></button>
     </div>
    </div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>فونت و اندازه نوشته‌ها</h3><small>تنظیم سراسری رابط کاربری در همین دستگاه</small></div>
+    <div class="form-grid">
+     <div class="field"><label for="uiFontFamily">نوع فونت</label><select id="uiFontFamily"><option value="Tahoma,Arial,sans-serif">Tahoma</option><option value="Arial,sans-serif">Arial</option><option value="system-ui,sans-serif">فونت سیستم</option><option value="Verdana,sans-serif">Verdana</option></select></div>
+     <div class="field"><label for="uiFontSize">اندازه پایه نوشته‌ها</label><select id="uiFontSize"><option value="12">کوچک · ۱۲</option><option value="13">۱۳</option><option value="14">استاندارد · ۱۴</option><option value="15">۱۵</option><option value="16">بزرگ · ۱۶</option><option value="18">خیلی بزرگ · ۱۸</option></select></div>
+    </div>
+   </div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>حرکت و انیمیشن</h3><small>قابل تنظیم و ذخیره در همین دستگاه</small></div>
+    <div class="form-grid">
+     <div class="field"><label for="uiAnimationStyle">سبک جابه‌جایی</label><select id="uiAnimationStyle"><option value="slide">حرکت نرم</option><option value="fade">محو شدن</option><option value="zoom">بزرگ‌نمایی ملایم</option><option value="none">بدون انیمیشن</option></select></div>
+     <div class="field"><label for="uiAnimationSpeed">سرعت انیمیشن</label><select id="uiAnimationSpeed"><option value="140">سریع · ۱۴۰ میلی‌ثانیه</option><option value="240">متعادل · ۲۴۰ میلی‌ثانیه</option><option value="380">آرام · ۳۸۰ میلی‌ثانیه</option><option value="550">خیلی آرام · ۵۵۰ میلی‌ثانیه</option></select></div>
+    </div>
+    <div class="form-actions"><button type="button" class="btn" onclick="saveUiPreferences()">ذخیره تنظیمات رابط کاربری</button><button type="button" class="btn ghost" onclick="resetUiPreferences()">بازگشت به حالت پیش‌فرض</button></div>
+    <p class="muted" style="font-size:11px;margin:10px 0 0">این تنظیمات فقط ظاهر و حرکت صفحات را تغییر می‌دهد و روی اطلاعات ثبت‌شده اثری ندارد.</p>
+   </div>
    <div class="panel">
     <div class="panel-head"><h3>پیش‌نمایش زنده</h3><small>نمونه‌ای از رنگ‌بندی انتخاب‌شده</small></div>
     <div class="theme-preview"><div class="theme-preview-head"><i></i><i></i><i></i><span class="muted" style="font-size:10px;margin-right:8px">آریا · پیش‌نمایش محیط کار</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i></i><i style="width:75%"></i><i style="width:90%"></i></div><div class="theme-preview-content"><i></i><i></i><i></i></div></div></div>
@@ -403,6 +436,8 @@ tr:hover td{background:var(--surface-soft)}
 let deferredInstallPrompt=null;
 let token=localStorage.getItem('irp_token')||'',currentUser='',currentUserRole=localStorage.getItem('irp_role')||'',users=[],editingUserId=null,devices=[],contractors=[],records=[],companySettings=null,baseMappings=[],scaleImportDevices=[];
 const appearanceDefaults={mode:'system',skin:'ocean'};
+const uiDefaults={font:'Tahoma,Arial,sans-serif',fontSize:14,animation:'slide',speed:240};
+let uiPreferences={...uiDefaults};
 const appearanceState={mode:localStorage.getItem('irp_theme_mode')||appearanceDefaults.mode,skin:localStorage.getItem('irp_theme_skin')||appearanceDefaults.skin};
 const systemThemeQuery=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
 function resolveAppearanceMode(){
@@ -420,6 +455,10 @@ function applyAppearance(){
  document.querySelectorAll('[data-skin-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skinChoice===appearanceState.skin)));
  const help=document.getElementById('themeModeHelp');if(help){const labels={light:'رابط کاربری همیشه با زمینه روشن نمایش داده می‌شود.',dark:'رابط کاربری همیشه با زمینه تاریک نمایش داده می‌شود.',system:'ظاهر برنامه با تنظیم روشن یا تاریک سیستم‌عامل شما هماهنگ می‌شود.',auto:'برنامه بر اساس ساعت محلی دستگاه، از ۷ صبح تا ۷ شب روشن و در ساعات دیگر تاریک می‌شود.'};help.textContent=labels[appearanceState.mode]}
 }
+function loadUiPreferences(){try{const saved=JSON.parse(localStorage.getItem('irp_ui_preferences')||'{}');uiPreferences={...uiDefaults,...saved}}catch{uiPreferences={...uiDefaults}}applyUiPreferences(true)}
+function applyUiPreferences(syncControls=true){const root=document.documentElement;root.style.setProperty('--ui-font',uiPreferences.font);root.style.setProperty('--ui-font-size',uiPreferences.fontSize+'px');root.style.setProperty('--ui-motion-duration',uiPreferences.speed+'ms');root.dataset.motion=uiPreferences.animation;if(syncControls){if($('uiFontFamily'))$('uiFontFamily').value=uiPreferences.font;if($('uiFontSize'))$('uiFontSize').value=String(uiPreferences.fontSize);if($('uiAnimationStyle'))$('uiAnimationStyle').value=uiPreferences.animation;if($('uiAnimationSpeed'))$('uiAnimationSpeed').value=String(uiPreferences.speed)}}
+function saveUiPreferences(){uiPreferences={font:$('uiFontFamily').value,fontSize:Number($('uiFontSize').value),animation:$('uiAnimationStyle').value,speed:Number($('uiAnimationSpeed').value)};localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(false);toast('تنظیمات رابط کاربری ذخیره شد.')}
+function resetUiPreferences(){uiPreferences={...uiDefaults};localStorage.setItem('irp_ui_preferences',JSON.stringify(uiPreferences));applyUiPreferences(true);toast('تنظیمات رابط کاربری به حالت پیش‌فرض برگشت.')}
 function setAppearanceMode(mode){if(!['light','dark','system','auto'].includes(mode))return;appearanceState.mode=mode;localStorage.setItem('irp_theme_mode',mode);applyAppearance()}
 function setAppearanceSkin(skin){if(!['ocean','emerald','violet','amber','rose','graphite'].includes(skin))return;appearanceState.skin=skin;localStorage.setItem('irp_theme_skin',skin);applyAppearance()}
 function resetAppearance(){appearanceState.mode='system';appearanceState.skin='ocean';localStorage.setItem('irp_theme_mode','system');localStorage.setItem('irp_theme_skin','ocean');applyAppearance()}
@@ -427,6 +466,7 @@ document.querySelectorAll('[data-theme-mode]').forEach(b=>b.addEventListener('cl
 document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('click',()=>setAppearanceSkin(b.dataset.skinChoice)));
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
 applyAppearance();
+loadUiPreferences();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 const $=id=>document.getElementById(id);
 const fmt=v=>Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
@@ -573,8 +613,12 @@ async function login(){
  finally{btn.disabled=false;btn.textContent='ورود به سامانه'}
 }
 function logout(){navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_USER_CACHE'});token='';localStorage.removeItem('irp_token');localStorage.removeItem('irp_user');localStorage.removeItem('irp_role');currentUserRole='';$('shell').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''}
-function toggleMenu(){$('sidebar').classList.toggle('open')}
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];$('sidebar').classList.remove('open');if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function toggleMenu(){if($('sidebar').classList.contains('open'))closeMenu();else openMenu()}
+function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBackdrop').classList.add('show');$('mobileMenuButton').setAttribute('aria-expanded','true');document.body.classList.add('menu-open');if(!history.state?.irpMenu)history.pushState({irpMenu:true},'','#menu')}
+function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
+window.addEventListener('popstate',()=>closeMenu());
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 async function renderDiagnostics(){
  const rows=[...(window.irpClientDiagnostics||[])].slice().reverse();
