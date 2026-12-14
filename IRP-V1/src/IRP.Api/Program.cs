@@ -121,6 +121,10 @@ app.Use(async (context, next) =>
             logger.Log(level, "API {Method} {Path} returned {StatusCode} in {ElapsedMs}ms; RequestId={RequestId}",
                 context.Request.Method, context.Request.Path, context.Response.StatusCode,
                 timer.ElapsedMilliseconds, requestId);
+            IrpDiagnostics.Record(new IrpRequestSample(
+                DateTimeOffset.UtcNow, requestId, context.Request.Method,
+                context.Request.Path.Value ?? "/", context.Response.StatusCode,
+                timer.ElapsedMilliseconds));
         }
     }
 });
@@ -283,6 +287,59 @@ app.MapGet("/api/auth/preview-status", (IConfiguration cfg) =>
 ).AllowAnonymous();
 
 var api = app.MapGroup("/api").RequireAuthorization();
+
+api.MapGet("/diagnostics/recent", (int? take) =>
+{
+    var count = Math.Clamp(take ?? 100, 1, 500);
+    return Results.Ok(new
+    {
+        generatedAtUtc = DateTimeOffset.UtcNow,
+        samples = IrpDiagnostics.Recent(count),
+        totals = IrpDiagnostics.Snapshot()
+    });
+}).RequireAuthorization();
+
+api.MapGet("/diagnostics/benchmark", async (IrpDb db, CancellationToken cancellationToken) =>
+{
+    var results = new List<long>();
+    var connection = db.Database.GetDbConnection();
+    var wasOpen = connection.State == System.Data.ConnectionState.Open;
+    try
+    {
+        if (!wasOpen) await connection.OpenAsync(cancellationToken);
+        for (var i = 0; i < 5; i++)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT 1";
+            var sw = Stopwatch.StartNew();
+            await command.ExecuteScalarAsync(cancellationToken);
+            sw.Stop();
+            results.Add(sw.ElapsedMilliseconds);
+        }
+        var ordered = results.OrderBy(x => x).ToArray();
+        return Results.Ok(new
+        {
+            database = "ok",
+            samples = results,
+            minMs = ordered[0],
+            medianMs = ordered[ordered.Length / 2],
+            maxMs = ordered[^1],
+            measuredAtUtc = DateTimeOffset.UtcNow
+        });
+    }
+    catch (Exception ex)
+    {
+        return Results.Problem(
+            title: "Database benchmark failed",
+            detail: ex.GetBaseException().Message,
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    finally
+    {
+        if (!wasOpen && connection.State == System.Data.ConnectionState.Open)
+            await connection.CloseAsync();
+    }
+}).RequireAuthorization();
 
 api.MapGet("/users", async (IrpDb db) =>
     await db.Users.AsNoTracking().OrderBy(x => x.Username)
@@ -1033,3 +1090,38 @@ app.Run();
 public partial class Program { }
 
 public sealed record CompanySettingsInput(string Language, string CalendarType, string CompanyName, string WeightUnit, string CurrencyUnit, decimal RetentionPercent);
+
+
+internal sealed record IrpRequestSample(
+    DateTimeOffset AtUtc, string RequestId, string Method, string Path,
+    int StatusCode, long ElapsedMs);
+
+internal static class IrpDiagnostics
+{
+    private const int Capacity = 1000;
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<IrpRequestSample> Samples = new();
+    private static long TotalRequests;
+    private static long FailedRequests;
+    private static long SlowRequests;
+
+    public static void Record(IrpRequestSample sample)
+    {
+        Samples.Enqueue(sample);
+        Interlocked.Increment(ref TotalRequests);
+        if (sample.StatusCode >= 400) Interlocked.Increment(ref FailedRequests);
+        if (sample.ElapsedMs >= 1000) Interlocked.Increment(ref SlowRequests);
+        while (Samples.Count > Capacity) Samples.TryDequeue(out _);
+    }
+
+    public static IReadOnlyList<IrpRequestSample> Recent(int take) =>
+        Samples.ToArray().Reverse().Take(take).ToArray();
+
+    public static object Snapshot() => new
+    {
+        totalRequests = Interlocked.Read(ref TotalRequests),
+        failedRequests = Interlocked.Read(ref FailedRequests),
+        slowRequestsOver1s = Interlocked.Read(ref SlowRequests),
+        retainedSamples = Samples.Count,
+        capacity = Capacity
+    };
+}
