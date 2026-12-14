@@ -240,9 +240,15 @@ try {
     await form.locator('[name=deviceCode]').selectOption(deviceCode);
     await form.locator('[name=regularHours]').fill('8');
     await form.locator('[name=overtimeHours]').fill('1');
+    const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'POST');
     await form.locator('button[type=submit]').click();
+    const createResponse = await createResponsePromise;
+    assert.equal(createResponse.status(), 201, 'Hours create failed');
     await go('records');
+    const refreshResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'GET');
     await page.locator('#page-records button[onclick="refreshHours(this)"]').click();
+    const refreshResponse = await refreshResponsePromise;
+    assert.equal(refreshResponse.status(), 200, 'Hours refresh failed');
     await waitRow('#hourRows', deviceCode);
     const row = page.locator('#hourRows tr').filter({ hasText: deviceCode });
     promptAnswers = [date, deviceCode, '9', '2'];
@@ -263,7 +269,10 @@ try {
     await form.locator('[name=deviceCode]').selectOption(deviceCode);
     await form.locator('[name=purchase]').fill('100');
     await form.locator('[name=consumption]').fill('10');
+    const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/fuel') && r.request().method() === 'POST');
     await form.locator('button[type=submit]').click();
+    const createResponse = await createResponsePromise;
+    assert.equal(createResponse.status(), 201, 'Fuel create failed');
     await waitRow('#fuelRows', deviceCode);
     let row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'ویرایش' }).click();
