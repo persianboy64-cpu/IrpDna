@@ -16,6 +16,11 @@ page.on('response', r => {
     errors.push('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname);
 });
 let promptAnswers = [];
+let pellaCreateRequests = 0;
+page.on('request', r => {
+  if (new URL(r.url()).origin === baseURL && r.url().includes('/api/pellas') && r.method() === 'POST')
+    pellaCreateRequests++;
+});
 page.on('dialog', async d => {
   if (d.type() === 'prompt') await d.accept(promptAnswers.shift() ?? '');
   else await d.accept();
@@ -83,8 +88,7 @@ try {
   assert.equal(preview.status(), 200, 'Preview status endpoint failed');
   assert.equal((await preview.json()).enabled, true, 'Preview auth bypass is not enabled');
 
-  await cleanupTestData('E2E_1797270989501');
-  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+    await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
   await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#pageCrumb')?.textContent?.length > 0);
   checks.push('Preview app opens directly without login');
@@ -95,7 +99,9 @@ try {
     await go('pellas');
     await page.locator('#pellaName').fill(pellaName);
     await page.locator('#pellaForm button[type=submit]').click();
+    await page.locator('#pellaForm').evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     await waitRow('#pellaRows', pellaName);
+    assert.equal(pellaCreateRequests, 1, 'Duplicate submit was sent for one user action');
     const row = page.locator('#pellaRows tr').filter({ hasText: pellaName });
     await row.getByRole('button', { name: 'ویرایش' }).click();
     await page.locator('#pellaName').fill(pellaEdited);
@@ -288,6 +294,28 @@ try {
       assert.equal(response.status(), 200, endpoint + ' returned ' + response.status());
       await response.body();
     }
+  });
+
+  await check('Concurrent read stability and latency under controlled load', async () => {
+    const endpoints = ['/api/devices','/api/contractors','/api/pellas','/api/base-categories','/api/base-mappings','/api/rates','/api/settings','/api/operations/weight','/api/operations/hours','/api/operations/fuel','/api/reports/daily','/api/reports/dashboard'];
+    const samples = [];
+    for (let round = 0; round < 3; round++) {
+      const results = await Promise.all(endpoints.map(async endpoint => {
+        const started = performance.now();
+        const response = await context.request.get(baseURL + endpoint, { timeout: 20000 });
+        const elapsedMs = Math.round(performance.now() - started);
+        samples.push({ endpoint, elapsedMs, status: response.status() });
+        assert.equal(response.status(), 200, endpoint + ' failed during concurrent load: ' + response.status());
+        await response.body();
+      }));
+    }
+    const sorted = samples.map(x => x.elapsedMs).sort((a,b) => a-b);
+    const p50 = sorted[Math.floor((sorted.length - 1) * 0.50)];
+    const p95 = sorted[Math.floor((sorted.length - 1) * 0.95)];
+    const max = sorted.at(-1);
+    console.log(JSON.stringify({ loadTest: { concurrentRequests: endpoints.length, rounds: 3, total: samples.length, p50Ms: p50, p95Ms: p95, maxMs: max } }));
+    assert.ok(p95 < 10000, 'Read p95 exceeded 10 seconds: ' + p95 + 'ms');
+    assert.ok(max < 20000, 'A read request exceeded 20 seconds: ' + max + 'ms');
   });
 
   await check('Diagnostics benchmark endpoint responds successfully', async () => {
