@@ -108,6 +108,10 @@ try {
     await page.locator('#pellaForm button[type=submit]').click();
     await waitRow('#pellaRows', pellaEdited);
     assert.ok(await page.locator('#pellaRows tr').filter({ hasText: pellaEdited }).count());
+    const raceName = runTag + '_RacePella';
+    const raceResults = await Promise.all([1,2].map(() => context.request.post(baseURL + '/api/pellas', { data: { name: raceName } })));
+    const raceStatuses = raceResults.map(r => r.status()).sort((a,b) => a-b);
+    assert.deepEqual(raceStatuses, [201,409], 'Concurrent duplicate pella creation must produce one success and one conflict');
   });
 
   const categoryName = runTag + '_Category';
