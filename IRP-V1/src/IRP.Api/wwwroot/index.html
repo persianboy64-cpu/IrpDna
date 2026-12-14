@@ -520,7 +520,7 @@ async function login(){
   await ensureServerReady();
   let r;
   for(let attempt=0;attempt<3;attempt++){
-   try{r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},25000)}
+   try{r=await fetchWithTimeout('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})},15000)}
    catch(e){if(attempt===2)throw e;await wait(700*(attempt+1));continue}
    if([408,429,502,503,504].includes(r.status)&&attempt<2){await wait(700*(attempt+1));continue}
    break;
