@@ -1,0 +1,52 @@
+name: IRP preview browser E2E
+
+on:
+  push:
+    branches: ["irp-v1-mvp"]
+    paths:
+      - "IRP-V1/e2e/**"
+      - ".github/workflows/irp-preview-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IRP_BASE_URL: https://irp-v1-preview.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Wait for preview API and database
+        run: |
+          for i in $(seq 1 36); do
+            if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null; then
+              echo "Preview API and database are ready."
+              break
+            fi
+            if [ "$i" -eq 36 ]; then
+              echo "Preview service did not become ready."
+              exit 1
+            fi
+            sleep 10
+          done
+          curl --fail --silent "$IRP_BASE_URL/api/auth/preview-status"
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@1.58.0
+          npx playwright install --with-deps chromium
+      - name: Run real-browser CRUD and diagnostics tests
+        run: node IRP-V1/e2e/irp-preview.mjs
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irp-preview-e2e-failure
+          path: playwright-failure.png
+          if-no-files-found: ignore
+          retention-days: 7
