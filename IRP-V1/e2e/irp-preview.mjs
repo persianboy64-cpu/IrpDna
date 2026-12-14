@@ -245,7 +245,7 @@ try {
     const createResponse = await createResponsePromise;
     assert.equal(createResponse.status(), 201, 'Hours create failed');
     await go('records');
-    const refreshResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'GET');
+    const refreshResponsePromise = page.waitForResponse(r => new URL(r.url()).pathname === '/api/operations/hours' && r.request().method() === 'GET');
     await page.locator('#page-records button[onclick="refreshHours(this)"]').click();
     const refreshResponse = await refreshResponsePromise;
     assert.equal(refreshResponse.status(), 200, 'Hours refresh failed');
