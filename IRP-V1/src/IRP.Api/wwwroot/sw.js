@@ -1,5 +1,5 @@
-const CACHE_NAME = 'arya-shell-v10';
-const API_CACHE = 'arya-api-v10';
+const CACHE_NAME = 'arya-shell-v11';
+const API_CACHE = 'arya-api-v11';
 const DB_NAME = 'arya-offline-queue';
 const DB_VERSION = 2;
 let activeToken = '';
