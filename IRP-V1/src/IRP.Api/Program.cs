@@ -331,7 +331,7 @@ api.MapGet("/diagnostics/benchmark", async (IrpDb db, CancellationToken cancella
     {
         return Results.Problem(
             title: "Database benchmark failed",
-            detail: ex.GetBaseException().Message,
+            detail: "Database connectivity or command execution failed. Check server logs using the request timestamp.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
     finally
