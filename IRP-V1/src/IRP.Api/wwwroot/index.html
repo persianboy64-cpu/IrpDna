@@ -1010,19 +1010,21 @@ async function downloadTemplate(){try{const b=await api('/api/import/weight-temp
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل Excel را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
 (async function startApp(){
- try{
-  await ensureServerReady();
-  const status=await fetchWithTimeout('/api/auth/preview-status',{cache:'no-store'},10000);
-  if(status.ok){
-   const mode=await status.json();
-   if(mode.enabled){
-    token='';currentUserRole='Manager';
-    showShell('کاربر آزمایشی','Manager');
-    void boot();
-    return;
-   }
-  }
- }catch{}
+ // Preview access is checked before database readiness: the status endpoint is intentionally DB-independent.
+ let previewEnabled=false;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const status=await fetchWithTimeout('/api/auth/preview-status',{cache:'no-store'},12000);
+   if(status.ok){const mode=await status.json();previewEnabled=mode.enabled===true;break;}
+  }catch{}
+  if(attempt<2)await wait(800*(attempt+1));
+ }
+ if(previewEnabled){
+  token='';currentUserRole='Admin';
+  showShell('کاربر آزمایشی','Admin');
+  void boot();
+  return;
+ }
  if(token){
   try{const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUserRole=currentUserRole||payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role']||payload.role||'';}catch{}
   showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot();
