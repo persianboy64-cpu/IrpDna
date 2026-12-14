@@ -10,6 +10,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/sahel-font@v3.4.0/dist/font-face.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/shabnam-font@v5.0.1/dist/font-face.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/samim-font@v4.0.5/dist/font-face.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gandom-font@0.8.0/dist/font-face.min.css">
 <link rel="icon" href="/icons/arya-192.svg" type="image/svg+xml">
 <title>سامانه هوشمند مدیریت پیمانکار آریا</title>
 <style>
@@ -133,9 +139,51 @@ button,input,select,textarea{font-family:var(--ui-font)}
 @media(max-width:760px){.topbar{position:sticky;top:0;z-index:20;min-height:65px;height:auto;padding:0 12px;overflow:visible}.topbar .section-row{min-width:0;gap:9px}.mobile-menu{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;min-width:42px;max-width:42px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:22px;line-height:1;position:relative;z-index:21;margin:0;align-self:center}.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crumb b{font-size:14px}.top-actions{flex:0 0 auto}.top-actions .avatar{display:none}.sidebar{position:fixed;inset:0 auto 0 0;right:0;left:0;width:100vw;height:100dvh;max-height:100dvh;z-index:1000;transform:translateX(105%);transition:transform var(--ui-motion-duration) cubic-bezier(.2,.75,.2,1);padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));box-shadow:none;overflow:hidden}.sidebar.open{right:0;transform:translateX(0)}.sidebar .brand{padding:8px 8px 20px;align-items:center}.sidebar .menu-close{display:grid;place-items:center;margin-right:auto;width:42px;height:42px;border:1px solid #ffffff35;border-radius:12px;background:#ffffff12;color:#fff;font-size:28px;line-height:1}.sidebar-nav-scroll{padding:12px 0 22px;overflow-y:auto;overscroll-behavior:contain}.sidebar .nav{gap:7px}.sidebar .nav button{padding:9px 12px;min-height:52px;font-size:14px}.sidebar .nav-label{padding:17px 12px 8px}.side-foot{padding-bottom:8px}.menu-backdrop{display:block;position:fixed;inset:0;background:#071326a8;z-index:999;opacity:0;visibility:hidden;transition:opacity var(--ui-motion-duration),visibility var(--ui-motion-duration)}.menu-backdrop.show{opacity:1;visibility:visible}.sidebar{z-index:1000}.menu-close{z-index:2}body.menu-open{overflow:hidden}}
 @media(prefers-reduced-motion:reduce){.page-enter,.sidebar,.menu-backdrop{animation:none!important;transition:none!important}}
  .toast.undo-toast{display:flex;align-items:center;gap:12px;pointer-events:auto;flex-wrap:wrap}.toast.undo-toast button{border:0;border-radius:7px;background:#fff;color:#172943;padding:7px 12px;font-weight:700;font-size:11px}.toast.undo-toast button:disabled{opacity:.5}.toast.undo-toast .undo-count{color:#b8c9ef;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Office-inspired dimensional iconography and quick-create navigation */
+.nav-entry{display:flex;align-items:center;gap:4px;min-width:0}
+.nav-entry>[data-page]{flex:1;min-width:0}
+.nav .ico{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center}
+.nav .ico svg{width:29px;height:29px;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0005)}
+.nav-entry .nav-add{width:30px;height:30px;flex:0 0 30px;padding:0;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:#9eb8dc;font-size:23px;font-weight:400;line-height:1;box-shadow:none;opacity:.72;transition:background .18s,color .18s,transform .18s}
+.nav-entry:hover .nav-add,.nav-entry:focus-within .nav-add{opacity:1;background:#ffffff18;color:#fff;transform:scale(1.05)}
+.nav-entry .nav-add:active{transform:scale(.94)}
+.nav button[data-page]{padding:9px 10px}
+.nav button[data-page]:hover .ico svg,.nav button[data-page].active .ico svg{filter:drop-shadow(0 3px 3px #0007) saturate(1.12)}
+.page-title .btn{white-space:nowrap}
+.arya-category-mark{border:0;background:transparent;padding:0}
+.arya-category-mark svg{width:52px;height:52px;filter:drop-shadow(0 5px 5px #0004)}
+@media(max-width:760px){.nav-entry .nav-add{width:36px;height:36px;flex-basis:36px;background:#ffffff0b;opacity:1}.nav .ico{width:34px;height:34px;flex-basis:34px}.nav .ico svg{width:32px;height:32px}.page-title .btn{font-size:10px;padding:9px 11px}}
+
 </style>
 </head>
 <body>
+<svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
+<defs>
+ <linearGradient id="officeBlue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ec5ff"/><stop offset=".48" stop-color="#347be8"/><stop offset="1" stop-color="#1746a2"/></linearGradient>
+ <linearGradient id="officeCyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a7fff0"/><stop offset=".5" stop-color="#28b9b1"/><stop offset="1" stop-color="#087b83"/></linearGradient>
+ <linearGradient id="officeGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0a8"/><stop offset=".5" stop-color="#f5b83d"/><stop offset="1" stop-color="#b66a12"/></linearGradient>
+ <linearGradient id="officePurple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8c6ff"/><stop offset=".5" stop-color="#8765df"/><stop offset="1" stop-color="#4c35a6"/></linearGradient>
+ <linearGradient id="officeGreen" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b5f7c7"/><stop offset=".5" stop-color="#39b96f"/><stop offset="1" stop-color="#167344"/></linearGradient>
+ <linearGradient id="officeRed" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb5ad"/><stop offset=".5" stop-color="#ef665b"/><stop offset="1" stop-color="#a92e3d"/></linearGradient>
+ <filter id="officeDepth" x="-35%" y="-35%" width="170%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.2"/><feOffset dy="2"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<symbol id="i-dashboard" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M5 8 22 3l18 6-17 6z" fill="#b9d9ff"/><path d="m5 8 18 7v28L5 35z" fill="url(#officeBlue)"/><path d="m23 15 17-6v26l-17 8z" fill="#2458bb"/><path d="m10 13 8 3v7l-8-3z" fill="#fff" opacity=".8"/><path d="m28 17 7-2v7l-7 2z" fill="#8de5e2"/><path d="m28 28 7-2v7l-7 2z" fill="#ffd46b"/></g></symbol>
+<symbol id="i-weight" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M9 10 24 4l15 6-15 6z" fill="#b7f4e5"/><path d="M9 10v27l15 7V16z" fill="url(#officeCyan)"/><path d="m24 16 15-6v27l-15 7z" fill="#118d91"/><path d="M17 20a7 7 0 0 1 14 0" fill="none" stroke="#fff" stroke-width="2.4"/><path d="m24 20 5-4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M18 29h12" stroke="#d8fffa" stroke-width="2.5" stroke-linecap="round"/></g></symbol>
+<symbol id="i-hours" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M24 4 41 13v21L24 44 7 34V13z" fill="url(#officePurple)"/><circle cx="24" cy="24" r="12" fill="#f7f4ff"/><path d="M24 15v10l7 4" fill="none" stroke="#6246b9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 13 24 7l11 6" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/></g></symbol>
+<symbol id="i-fuel" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M9 8 25 3l12 5-16 6z" fill="#ffc7b8"/><path d="M9 8v32l12 5V13z" fill="url(#officeRed)"/><path d="m21 13 16-5v31l-16 6z" fill="#ba3948"/><path d="M13 17h8v9h-8z" fill="#fff0db"/><path d="m29 15 5-2v13l4 4v7" fill="none" stroke="#ffd99b" stroke-width="3" stroke-linecap="round"/><path d="M15 30h5" stroke="#ffe0d8" stroke-width="2"/></g></symbol>
+<symbol id="i-records" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m11 7 22-3 9 8v29l-22 4-9-8z" fill="url(#officeBlue)"/><path d="m33 4 9 8-9 1z" fill="#d7e9ff"/><path d="m17 17 17-3M17 24l17-3M17 31l12-2" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g></symbol>
+<symbol id="i-devices" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m4 15 20-8 20 8-20 8z" fill="#d8e8ff"/><path d="M4 15v17l20 9V24z" fill="url(#officeBlue)"/><path d="m24 24 20-9v17l-20 9z" fill="#2258b5"/><path d="M10 19v9l9 4v-9z" fill="#b7e9ff"/><path d="m29 27 9-4v8l-9 4z" fill="#f5c55e"/></g></symbol>
+<symbol id="i-pellas" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m4 35 13-22 8 12 7-17 12 27-20 9z" fill="url(#officeGreen)"/><path d="m17 13 4 6-5 2zM32 8l5 11-7-3z" fill="#eaffef"/><path d="M6 36h36" stroke="#d7ffdf" stroke-width="2.5" stroke-linecap="round"/></g></symbol>
+<symbol id="i-categories" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m5 13 14-7 8 5h16v27H5z" fill="url(#officeGold)"/><path d="M5 18h38l-5 20H5z" fill="#d28a22"/><path d="M10 22h25M10 28h20" stroke="#fff4cf" stroke-width="2.5" stroke-linecap="round"/></g></symbol>
+<symbol id="i-contractors" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><circle cx="18" cy="15" r="8" fill="url(#officeBlue)"/><circle cx="34" cy="19" r="6" fill="url(#officeCyan)"/><path d="M4 40c0-9 6-14 14-14s14 5 14 14z" fill="#2f6ed0"/><path d="M27 29c9-4 16 1 17 11H31" fill="#159b9a"/></g></symbol>
+<symbol id="i-rates" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m7 37 10-13 8 5 15-20" fill="none" stroke="url(#officeGold)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="9" r="4" fill="#fff0a8"/><path d="M8 41h33" stroke="#8ba9d5" stroke-width="2"/></g></symbol>
+<symbol id="i-reports" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m7 9 17-5 17 5v30l-17 5-17-5z" fill="url(#officePurple)"/><path d="M14 31V21h5v10M22 31V14h5v17M30 31V18h5v13" fill="#fff" opacity=".92"/><path d="m7 9 17 6 17-6" fill="none" stroke="#fff" stroke-width="1.5" opacity=".7"/></g></symbol>
+<symbol id="i-users" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><circle cx="18" cy="14" r="8" fill="url(#officePurple)"/><circle cx="34" cy="18" r="6" fill="url(#officeGold)"/><path d="M3 41c0-10 6-16 15-16s15 6 15 16z" fill="#7254c7"/><path d="M28 29c8-4 16 1 17 12H31" fill="#c18a25"/></g></symbol>
+<symbol id="i-diagnostics" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M24 4 43 14v20L24 44 5 34V14z" fill="url(#officeCyan)"/><path d="m10 25 8 0 4-9 6 17 4-8h7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+<symbol id="i-appearance" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="M24 4a20 20 0 1 0 0 40h4a5 5 0 0 0 3-9c-2-2-1-5 3-5h4c5 0 7-5 4-10A21 21 0 0 0 24 4z" fill="url(#officePurple)"/><circle cx="15" cy="17" r="3" fill="#fff"/><circle cx="25" cy="12" r="3" fill="#ffe18b"/><circle cx="35" cy="19" r="3" fill="#9ff2e2"/></g></symbol>
+<symbol id="i-settings" viewBox="0 0 48 48"><g filter="url(#officeDepth)"><path d="m20 4 8 0 2 6 5 2 5-3 5 7-4 5 1 6 5 4-4 8-7-1-5 4-1 6h-9l-2-6-5-2-6 3-5-7 4-5-1-6-5-4 4-8 7 1 5-4z" fill="url(#officeBlue)"/><circle cx="24" cy="24" r="8" fill="#eaf3ff"/><circle cx="24" cy="24" r="4" fill="#5b7fc7"/></g></symbol>
+</svg>
 <div id="loginScreen" class="login-screen">
  <div class="login-card">
   <div class="login-logo"><div class="brandmark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 36 18 12h7l11 24h-8l-2-5H17l-2 5H7Zm13-11h4l-2-6-2 6Z" fill="currentColor"/><path d="M31 12h10v6H31z" fill="#55d0c4"/></svg></div><div><strong style="font-size:16px">سامانه آریا</strong><small style="display:block;color:#8995a8;font-size:10px">مدیریت هوشمند پیمانکاران</small></div></div>
@@ -151,27 +199,27 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="sidebar-nav-scroll" id="sidebarNavScroll">
  <div class="nav-label">فضای کاری</div>
  <nav class="nav">
-  <button class="active" data-page="dashboard"><span class="ico">▦</span>داشبورد مدیریتی</button>
+  <div class="nav-entry"><button class="active" data-page="dashboard"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-dashboard"></use></svg></span>داشبورد مدیریتی</button></div>
  </nav>
  <div class="nav-label">عملیات روزانه</div>
  <nav class="nav">
-  <button data-page="weight"><span class="ico">◈</span>ثبت عملیات وزنی</button>
-  <button data-page="hours"><span class="ico">◷</span>ثبت ساعات کارکرد</button>
-  <button data-page="fuel"><span class="ico">⛽</span>مدیریت سوخت</button>
-  <button data-page="records"><span class="ico">▤</span>سوابق عملیات</button>
+  <div class="nav-entry"><button data-page="weight"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-weight"></use></svg></span>ثبت عملیات وزنی</button><button type="button" class="nav-add" aria-label="افزودن ثبت عملیات وزنی" title="افزودن سریع" onclick="quickAdd('weight')">+</button></div>
+  <div class="nav-entry"><button data-page="hours"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-hours"></use></svg></span>ثبت ساعات کارکرد</button><button type="button" class="nav-add" aria-label="افزودن ثبت ساعات کارکرد" title="افزودن سریع" onclick="quickAdd('hours')">+</button></div>
+  <div class="nav-entry"><button data-page="fuel"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-fuel"></use></svg></span>مدیریت سوخت</button><button type="button" class="nav-add" aria-label="افزودن مدیریت سوخت" title="افزودن سریع" onclick="quickAdd('fuel')">+</button></div>
+  <div class="nav-entry"><button data-page="records"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-records"></use></svg></span>سوابق عملیات</button></div>
  </nav>
  <div class="nav-label">مدیریت اطلاعات</div>
  <nav class="nav">
-  <button data-page="devices"><span class="ico">▣</span>مدیریت دستگاه‌ها</button>
-  <button data-page="pellas"><span class="ico">▦</span>مدیریت پله‌ها</button>
-  <button data-page="basecategories"><span class="ico">▤</span>دسته‌بندی مبناها</button>
-  <button data-page="contractors"><span class="ico">♙</span>پیمانکاران</button>
-  <button data-page="rates"><span class="ico">٪</span>تعرفه‌ها</button>
+  <div class="nav-entry"><button data-page="devices"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-devices"></use></svg></span>مدیریت دستگاه‌ها</button><button type="button" class="nav-add" aria-label="افزودن مدیریت دستگاه‌ها" title="افزودن سریع" onclick="quickAdd('devices')">+</button></div>
+  <div class="nav-entry"><button data-page="pellas"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-pellas"></use></svg></span>مدیریت پله‌ها</button><button type="button" class="nav-add" aria-label="افزودن مدیریت پله‌ها" title="افزودن سریع" onclick="quickAdd('pellas')">+</button></div>
+  <div class="nav-entry"><button data-page="basecategories"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-categories"></use></svg></span>دسته‌بندی مبناها</button><button type="button" class="nav-add" aria-label="افزودن دسته‌بندی مبناها" title="افزودن سریع" onclick="quickAdd('basecategories')">+</button></div>
+  <div class="nav-entry"><button data-page="contractors"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-contractors"></use></svg></span>پیمانکاران</button><button type="button" class="nav-add" aria-label="افزودن پیمانکاران" title="افزودن سریع" onclick="quickAdd('contractors')">+</button></div>
+  <div class="nav-entry"><button data-page="rates"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-rates"></use></svg></span>تعرفه‌ها</button><button type="button" class="nav-add" aria-label="افزودن تعرفه‌ها" title="افزودن سریع" onclick="quickAdd('rates')">+</button></div>
  </nav>
  <div class="nav-label">گزارش‌گیری</div>
- <nav class="nav"><button data-page="reports"><span class="ico">▥</span>گزارش و خروجی Excel</button></nav>
+ <nav class="nav"><div class="nav-entry"><button data-page="reports"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-reports"></use></svg></span>گزارش و خروجی Excel</button></div></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><button data-page="users" id="usersNav" hidden><span class="ico">♙</span>کاربران و دسترسی‌ها</button><button data-page="diagnostics"><span class="ico">◉</span>عیب‌یابی و بنچمارک</button><button data-page="appearance"><span class="ico">◐</span>پوسته و ظاهر</button><button data-page="settings"><span class="ico">⚙</span>تنظیمات شرکت</button></nav>
+ <nav class="nav"><div class="nav-entry"><button data-page="users" id="usersNav" hidden><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-users"></use></svg></span>کاربران و دسترسی‌ها</button><button type="button" class="nav-add" aria-label="افزودن کاربران و دسترسی‌ها" title="افزودن سریع" onclick="quickAdd('users')">+</button></div><div class="nav-entry"><button data-page="diagnostics"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-diagnostics"></use></svg></span>عیب‌یابی و بنچمارک</button></div><div class="nav-entry"><button data-page="appearance"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-appearance"></use></svg></span>پوسته و ظاهر</button></div><div class="nav-entry"><button data-page="settings"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-settings"></use></svg></span>تنظیمات شرکت</button></div></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 <button type="button" class="menu-close" onclick="closeMenu()" aria-label="بستن منو">×</button>
@@ -205,7 +253,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="hidden" aria-hidden="true"><div id="weightChart"></div><span id="kWeight"></span><span id="kServices"></span><span id="kHours"></span><span id="kDevices"></span><span id="kGross"></span><span id="kRetention"></span><span id="kNet"></span><span id="kOvertime"></span><span id="kRetentionLabel"></span><span id="weightKpiLabel"></span><span id="reportWeightLabel"></span><span id="scopeNote"></span></div>
 </main></div></section>
   <section class="page" id="page-weight">
-   <div class="page-title"><div><h1>ثبت عملیات وزنی</h1><p>ثبت تناژ، خدمات و محاسبه مبلغ بر اساس آخرین تعرفه معتبر</p></div></div>
+   <div class="page-title"><div><h1>ثبت عملیات وزنی</h1><p>ثبت تناژ، خدمات و محاسبه مبلغ بر اساس آخرین تعرفه معتبر</p></div><button class="btn" onclick="quickAdd('weight')">＋ ثبت جدید</button></div>
    <div class="panel"><div class="notice">نرخ معتبر بر اساس تاریخ عملیات و تعرفه اختصاصی دستگاه یا تعرفه عمومی محاسبه می‌شود.</div>
     <form id="weightForm"><div class="form-grid">
      <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
@@ -217,7 +265,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
   </section>
   <section class="page" id="page-hours">
-   <div class="page-title"><div><h1>ثبت ساعات کارکرد</h1><p>ثبت ساعات موظفی و اضافه‌کاری دستگاه‌ها</p></div></div>
+   <div class="page-title"><div><h1>ثبت ساعات کارکرد</h1><p>ثبت ساعات موظفی و اضافه‌کاری دستگاه‌ها</p></div><button class="btn" onclick="quickAdd('hours')">＋ ثبت جدید</button></div>
    <div class="panel"><form id="hoursForm"><div class="form-grid">
     <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2" data-date-required="true"></span></div>
     <div class="field"><label>دستگاه</label><select name="deviceCode" id="hoursDevice" required><option value="">انتخاب دستگاه</option></select></div>
@@ -226,7 +274,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div><div class="form-actions"><button class="btn" type="submit">ثبت ساعات کارکرد</button></div></form><div class="notice" style="margin-top:18px">در نسخه فعلی، ثبت ساعات و نمایش مجموع ساعات فعال است؛ محاسبه مبلغ ساعتی و قواعد اضافه‌کاری هنوز در موتور مالی نهایی نشده است.</div></div>
   </section>
   <section class="page" id="page-fuel">
-   <div class="page-title"><div><h1>مدیریت سوخت</h1><p>ثبت جداگانه خرید و مصرف سوخت و محاسبه خودکار مانده هر دستگاه</p></div><button class="btn ghost" onclick="refreshFuel(this)">↻ به‌روزرسانی</button></div>
+   <div class="page-title"><div><h1>مدیریت سوخت</h1><p>ثبت جداگانه خرید و مصرف سوخت و محاسبه خودکار مانده هر دستگاه</p></div><div class="section-row"><button class="btn" onclick="quickAdd('fuel')">＋ ثبت جدید</button><button class="btn ghost" onclick="refreshFuel(this)">↻ به‌روزرسانی</button></div></div>
    <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع خرید (لیتر)</div><div class="kpi-value" id="fuelTotalPurchase">۰</div></div>
     <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع مصرف (لیتر)</div><div class="kpi-value" id="fuelTotalConsumption">۰</div></div>
@@ -250,7 +298,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="toolbar"><input id="recordSearch" placeholder="جست‌وجو در کد دستگاه یا مبنا..." oninput="filterRecords()"><span class="date-control"><input type="text" id="recordFromDisplay" class="date-display" data-date-key="recordFrom" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordFrom" data-date-value="recordFrom"></span><span class="date-control"><input type="text" id="recordToDisplay" class="date-display" data-date-key="recordTo" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordTo" data-date-value="recordTo"></span><button class="btn" onclick="loadRecords()">اعمال فیلتر</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>مبنا</th><th>گروه کاری</th><th>وزن</th><th>خدمات</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="recordRows"><tr><td colspan="8" class="empty">برای دریافت سوابق، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div></div><div class="panel" style="margin-top:16px"><div class="panel-head"><h3>سوابق ساعات کارکرد</h3><button class="btn ghost" onclick="refreshHours(this)">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>موظفی</th><th>اضافه‌کاری</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="hourRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-devices">
-   <div class="page-title"><div><h1>مدیریت دستگاه‌ها</h1><p>تعریف و مشاهده ناوگان عملیاتی</p></div></div>
+   <div class="page-title"><div><h1>مدیریت دستگاه‌ها</h1><p>تعریف و مشاهده ناوگان عملیاتی</p></div><button class="btn" onclick="quickAdd('devices')">＋ افزودن دستگاه</button></div>
    <div class="panel" style="margin-bottom:16px"><h3 style="margin:0 0 16px;font-size:14px">افزودن دستگاه جدید</h3><form id="deviceForm"><div class="form-grid">
     <div class="field"><label>کد دستگاه (یکتا)</label><input name="code" required></div>
     <div class="field"><label>روش شناسایی</label><select name="identityMode" id="deviceIdentityMode"><option value="name">نام / مدل دستگاه</option><option value="plate">شماره پلاک</option></select></div>
@@ -264,7 +312,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="panel-head"><h3>فهرست دستگاه‌ها</h3><button class="btn ghost" onclick="loadDevices()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>کد</th><th>شناسه اصلی</th><th>نام / مدل</th><th>نوع</th><th>نوع کارکرد</th><th>پیمانکار</th><th>مالک</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="deviceRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-contractors">
-   <div class="page-title"><div><h1>مدیریت پیمانکاران</h1><p>ثبت، ویرایش و مدیریت وضعیت و قرارداد پیمانکاران</p></div></div>
+   <div class="page-title"><div><h1>مدیریت پیمانکاران</h1><p>ثبت، ویرایش و مدیریت وضعیت و قرارداد پیمانکاران</p></div><button class="btn" onclick="quickAdd('contractors')">＋ افزودن پیمانکار</button></div>
    <div class="panel" style="margin-bottom:16px"><form id="contractorForm"><div class="form-grid">
     <div class="field"><label>نام پیمانکار / شرکت</label><input name="name" required maxlength="200" placeholder="نام شرکت یا پیمانکار"></div>
     <div class="field"><label>شماره تماس</label><input name="phone" type="tel" maxlength="40" placeholder="شماره تماس"></div>
@@ -280,7 +328,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="panel-head"><h3>فهرست پیمانکاران</h3><button class="btn ghost" onclick="loadContractors()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>شناسه</th><th>نام پیمانکار</th><th>شماره تماس</th><th>کد ملی</th><th>مدت قرارداد</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="contractorRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-rates">
-   <div class="page-title"><div><h1>مدیریت تعرفه‌ها</h1><p>تعریف نرخ عمومی یا اختصاصی دستگاه با تاریخ اعتبار</p></div></div>
+   <div class="page-title"><div><h1>مدیریت تعرفه‌ها</h1><p>تعریف نرخ عمومی یا اختصاصی دستگاه با تاریخ اعتبار</p></div><button class="btn" onclick="quickAdd('rates')">＋ افزودن تعرفه</button></div>
    <div class="panel" style="margin-bottom:16px"><form id="rateForm"><div class="form-grid">
     <div class="field"><label>تاریخ شروع اعتبار</label><span class="date-control"><input type="text" id="date-field-3Display" class="date-display" data-date-key="date-field-3" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="effectiveDate" data-date-value="date-field-3" data-date-required="true"></span></div>
     <div class="field"><label>دستگاه (خالی = تعرفه عمومی)</label><select name="deviceCode" id="rateDevice"><option value="">تعرفه عمومی</option></select></div>
@@ -313,12 +361,12 @@ button,input,select,textarea{font-family:var(--ui-font)}
   </section>
 
   <section class="page" id="page-pellas">
-   <div class="page-title"><div><h1>مدیریت پله‌ها</h1><p>پله‌های فعال در فرم ورود اطلاعات باسکول قابل انتخاب هستند.</p></div></div>
+   <div class="page-title"><div><h1>مدیریت پله‌ها</h1><p>پله‌های فعال در فرم ورود اطلاعات باسکول قابل انتخاب هستند.</p></div><button class="btn" onclick="quickAdd('pellas')">＋ افزودن پله</button></div>
    <div class="panel" style="margin-bottom:16px"><form id="pellaForm"><div class="form-grid"><div class="field"><label>نام پله</label><input id="pellaName" maxlength="100" required placeholder="نام یا شماره پله"></div></div><div class="form-actions"><button class="btn" type="submit" id="savePellaBtn">ثبت پله</button><button class="btn ghost" type="button" id="cancelPellaEdit" style="display:none" onclick="resetPellaForm()">انصراف</button></div></form></div>
    <div class="panel"><div class="panel-head"><h3>فهرست پله‌ها</h3><button class="btn ghost" onclick="loadPellas()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>نام پله</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="pellaRows"></tbody></table></div></div>
   </section>
   <section class="page" id="page-basecategories">
-   <div class="arya-category-head"><div><span class="arya-eyebrow">مدیریت اطلاعات پایه</span><h1>مدیریت دسته‌بندی مبناها</h1><p>دسته‌ها را تعریف کنید و تخصیص مبناها را از بخش نگاشت نوع بار و پله انجام دهید.</p></div><div class="arya-category-mark">▤</div></div>
+   <div class="arya-category-head"><div><span class="arya-eyebrow">مدیریت اطلاعات پایه</span><h1>مدیریت دسته‌بندی مبناها</h1><p>دسته‌ها را تعریف کنید و تخصیص مبناها را از بخش نگاشت نوع بار و پله انجام دهید.</p></div><div class="section-row"><button class="btn" onclick="quickAdd('basecategories')">＋ دسته‌بندی جدید</button><div class="arya-category-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-categories"></use></svg></div></div></div>
    <div class="arya-category-stats"><article><span>تعداد کل دسته‌ها</span><strong id="baseCategoryTotal">۰</strong><small>ثبت‌شده در سامانه</small></article><article><span>دسته‌های فعال</span><strong id="baseCategoryActive">۰</strong><small>قابل انتخاب در عملیات</small></article><article><span>دسته‌های غیرفعال</span><strong id="baseCategoryInactive">۰</strong><small>غیرقابل انتخاب جدید</small></article><article><span>نگاشت‌های تخصیص‌یافته</span><strong id="baseCategoryMappings">۰</strong><small>بر اساس نوع بار و پله</small></article></div>
    <div class="arya-category-layout"><div class="panel arya-category-form"><div class="arya-category-form-title"><span>＋</span><div><h3>تعریف دسته‌بندی جدید</h3><p>نامی کوتاه و قابل تشخیص وارد کنید.</p></div></div><form id="baseCategoryForm"><div class="field"><label for="baseCategoryName">نام دسته‌بندی</label><input id="baseCategoryName" maxlength="150" required placeholder="مثلاً کلینکر، سنگ‌آهک، باطله"></div><div class="arya-category-hint">نام دسته‌بندی در گزارش‌ها و نگاشت مبناها نمایش داده می‌شود.</div><div class="form-actions"><button class="btn" type="submit" id="saveBaseCategoryBtn">ثبت دسته‌بندی</button><button class="btn ghost" type="button" id="cancelBaseCategoryEdit" style="display:none" onclick="resetBaseCategoryForm()">انصراف</button></div></form></div>
    <div class="panel arya-category-list"><div class="panel-head"><div><h3>فهرست دسته‌بندی‌ها</h3><small class="muted">مدیریت وضعیت و ویرایش نام دسته‌ها</small></div><button class="btn ghost" onclick="loadBaseCategories()">↻ بازخوانی</button></div><div class="arya-category-search"><span>⌕</span><input id="baseCategorySearch" type="search" placeholder="جست‌وجو در دسته‌بندی‌ها…"></div><div class="table-wrap"><table><thead><tr><th>نام دسته‌بندی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="baseCategoryRows"></tbody></table></div></div></div>
@@ -361,7 +409,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
   </section>
   <section class="page" id="page-users">
-   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div></div>
+   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
    <div class="panel">
     <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
     <form id="userForm">
@@ -408,7 +456,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel" style="margin-bottom:16px">
     <div class="panel-head"><h3>فونت و اندازه نوشته‌ها</h3><small>تنظیم سراسری رابط کاربری در همین دستگاه</small></div>
     <div class="form-grid">
-     <div class="field"><label for="uiFontFamily">نوع فونت</label><select id="uiFontFamily"><option value="Tahoma,Arial,sans-serif">Tahoma</option><option value="Arial,sans-serif">Arial</option><option value="system-ui,sans-serif">فونت سیستم</option><option value="Verdana,sans-serif">Verdana</option></select></div>
+     <div class="field"><label for="uiFontFamily">نوع فونت</label><select id="uiFontFamily"><option value="Tahoma,Arial,sans-serif">Tahoma</option><option value="Arial,sans-serif">Arial</option><option value="system-ui,sans-serif">فونت سیستم</option><option value="Verdana,sans-serif">Verdana</option><option value="'Vazirmatn',sans-serif">وزیرمتن</option><option value="'Sahel',sans-serif">ساحل</option><option value="'Shabnam',sans-serif">شبنم</option><option value="'Samim',sans-serif">صمیم</option><option value="'Gandom',sans-serif">گندم</option></select></div>
      <div class="field"><label for="uiFontSize">اندازه پایه نوشته‌ها</label><select id="uiFontSize"><option value="12">کوچک · ۱۲</option><option value="13">۱۳</option><option value="14">استاندارد · ۱۴</option><option value="15">۱۵</option><option value="16">بزرگ · ۱۶</option><option value="18">خیلی بزرگ · ۱۸</option></select></div>
     </div>
    </div>
@@ -642,8 +690,21 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
-document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+function quickAdd(page){
+ const forms={weight:'weightForm',hours:'hoursForm',fuel:'fuelForm',devices:'deviceForm',contractors:'contractorForm',rates:'rateForm',pellas:'pellaForm',basecategories:'baseCategoryForm',users:'userForm'};
+ go(page);const id=forms[page],form=id?$(id):null;if(!form)return;
+ if(page==='fuel')resetFuelForm();
+ else if(page==='contractors')resetContractorForm();
+ else if(page==='pellas')resetPellaForm();
+ else if(page==='basecategories')resetBaseCategoryForm();
+ else if(page==='users')resetUserForm();
+ else if(page==='devices'){editingDeviceId=null;form.reset();form.querySelector('button[type=submit]').textContent='ثبت دستگاه';$('deviceIdentityMode').dispatchEvent(new Event('change'))}
+ else if(page==='rates'){editingRateId=null;form.reset();form.querySelector('button[type=submit]').textContent='ثبت تعرفه';refreshDateControls()}
+ else {form.reset();refreshDateControls()}
+ requestAnimationFrame(()=>{form.scrollIntoView({behavior:'smooth',block:'center'});const first=form.querySelector('input:not([type=hidden]):not([type=checkbox]),select');first?.focus({preventScroll:true})});
+}
 async function renderDiagnostics(){
  const rows=[...(window.irpClientDiagnostics||[])].slice().reverse();
  const errors=rows.filter(x=>x.status===0||x.status>=400);
