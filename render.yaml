@@ -7,7 +7,7 @@ services:
     rootDir: IRP-V1
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health/ready
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: commit
     envVars:
       - key: ASPNETCORE_URLS
         value: http://0.0.0.0:10000
