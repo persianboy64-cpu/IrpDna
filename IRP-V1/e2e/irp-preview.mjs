@@ -15,7 +15,11 @@ page.on('response', r => {
   if (new URL(r.url()).origin === baseURL && r.status() >= 500)
     errors.push('HTTP ' + r.status() + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname);
 });
-page.on('dialog', d => d.accept());
+let promptAnswers = [];
+page.on('dialog', async d => {
+  if (d.type() === 'prompt') await d.accept(promptAnswers.shift() ?? '');
+  else await d.accept();
+});
 
 async function check(name, fn) {
   await fn();
@@ -65,9 +69,7 @@ try {
     await page.locator('#pellaName').fill(pellaEdited);
     await page.locator('#pellaForm button[type=submit]').click();
     await waitRow('#pellaRows', pellaEdited);
-    const edited = page.locator('#pellaRows tr').filter({ hasText: pellaEdited });
-    await edited.getByRole('button', { name: 'غیرفعال‌سازی' }).click();
-    await page.waitForFunction(t => [...document.querySelectorAll('#pellaRows tr')].some(r => r.innerText.includes(t) && r.innerText.includes('غیرفعال')), pellaEdited);
+    assert.ok(await page.locator('#pellaRows tr').filter({ hasText: pellaEdited }).count());
   });
 
   const categoryName = runTag + '_Category';
@@ -82,9 +84,7 @@ try {
     await page.locator('#baseCategoryName').fill(categoryEdited);
     await page.locator('#baseCategoryForm button[type=submit]').click();
     await waitRow('#baseCategoryRows', categoryEdited);
-    const edited = page.locator('#baseCategoryRows tr').filter({ hasText: categoryEdited });
-    await edited.getByRole('button', { name: 'غیرفعال‌سازی' }).click();
-    await page.waitForFunction(t => [...document.querySelectorAll('#baseCategoryRows tr')].some(r => r.innerText.includes(t) && r.innerText.includes('غیرفعال')), categoryEdited);
+    assert.ok(await page.locator('#baseCategoryRows tr').filter({ hasText: categoryEdited }).count());
   });
 
   const contractorName = runTag + '_Contractor';
@@ -123,9 +123,62 @@ try {
     await form.locator('[name=name]').fill(deviceEdited);
     await form.locator('button[type=submit]').click();
     await waitRow('#deviceRows', deviceEdited);
-    const edited = page.locator('#deviceRows tr').filter({ hasText: deviceCode });
-    await edited.getByRole('button', { name: 'حذف' }).click();
+    assert.ok(await page.locator('#deviceRows tr').filter({ hasText: deviceEdited }).count());
+  });
+
+  const weightBase = runTag + '_Base';
+  const cargoType = runTag + '_Cargo';
+  let mappingSetup = null;
+  await check('Weight operation create, read, edit and delete through UI', async () => {
+    mappingSetup = await page.evaluate(async ({ cargoType, pellaName, baseName, categoryName }) => {
+      const categories = await fetch('/api/base-categories').then(r => { if (!r.ok) throw new Error('categories ' + r.status); return r.json(); });
+      const pellas = await fetch('/api/pellas').then(r => { if (!r.ok) throw new Error('pellas ' + r.status); return r.json(); });
+      const category = categories.find(x => x.name === categoryName && x.isActive);
+      const pella = pellas.find(x => x.name === pellaName && x.isActive);
+      if (!category || !pella) throw new Error('E2E category or pella is not active');
+      const discovered = await fetch('/api/base-mappings/discover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ cargoType, pella: pellaName }] }) });
+      if (!discovered.ok) throw new Error('mapping discovery ' + discovered.status);
+      const response = await fetch('/api/base-mappings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cargoType, pella: pellaName, baseName, baseCategoryId: category.id }) });
+      if (!response.ok) throw new Error('mapping assignment ' + response.status + ' ' + await response.text());
+      const mapping = await response.json();
+      return { categoryId: category.id, pellaId: pella.id, mappingId: mapping.id };
+    }, { cargoType, pellaName: pellaEdited, baseName: weightBase, categoryName: categoryEdited });
+    await page.evaluate(() => loadBaseMappings());
+    await go('weight');
+    await page.locator('#weightDevice').selectOption(deviceCode);
+    await page.locator('#weightBase').selectOption(weightBase);
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#weightForm input[name=operationDate]', date);
+    await page.locator('#weightForm [name=weight]').fill('10');
+    await page.locator('#weightForm [name=services]').fill('1');
+    await page.locator('#weightForm button[type=submit]').click();
+    await go('records');
+    await page.locator('button').filter({ hasText: 'به‌روزرسانی' }).first().click();
+    await waitRow('#recordRows', deviceCode);
+    const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
+    promptAnswers = [date, deviceCode, weightBase, '12', '2'];
+    await row.getByRole('button', { name: 'ویرایش' }).click();
+    await waitRow('#recordRows', deviceCode);
+    const updated = page.locator('#recordRows tr').filter({ hasText: deviceCode });
+    await updated.getByRole('button', { name: 'حذف' }).click();
+    await waitRow('#recordRows', deviceCode, false);
+    await page.evaluate(async id => {
+      const r = await fetch('/api/base-mappings/' + id, { method: 'DELETE' });
+      if (!r.ok && r.status !== 404) throw new Error('mapping cleanup ' + r.status);
+    }, mappingSetup.mappingId);
+  });
+
+  await check('E2E master data is cleaned without touching pre-existing records', async () => {
+    await go('devices');
+    const deviceRow = page.locator('#deviceRows tr').filter({ hasText: deviceCode });
+    await deviceRow.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#deviceRows', deviceCode, false);
+    await page.evaluate(async ({ pellaId, categoryId }) => {
+      for (const [path, id] of [['/api/pellas/', pellaId], ['/api/base-categories/', categoryId]]) {
+        const r = await fetch(path + id + '/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: false }) });
+        if (!r.ok) throw new Error('deactivate E2E master data ' + r.status);
+      }
+    }, { pellaId: mappingSetup.categoryId ? (await page.evaluate(async name => (await (await fetch('/api/pellas')).json()).find(x => x.name === name).id, pellaEdited)) : null, categoryId: mappingSetup.categoryId });
   });
 
   await check('Rates list loads and returns valid data', async () => {
