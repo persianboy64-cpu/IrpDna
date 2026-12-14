@@ -26,7 +26,8 @@ jobs:
         run: |
           for i in $(seq 1 36); do
             if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null \
-              && curl --fail --silent "$IRP_BASE_URL/index.html" | grep -q "if(importLoader)importLoader.innerHTML"; then
+              && curl --fail --silent "$IRP_BASE_URL/index.html" | grep -q "if(importLoader)importLoader.innerHTML" \
+              && curl --fail --silent "$IRP_BASE_URL/api/operations/fuel" >/dev/null; then
               echo "Preview API, database and latest web build are ready."
               break
             fi
