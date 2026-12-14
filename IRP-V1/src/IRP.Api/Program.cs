@@ -598,38 +598,24 @@ api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db) => {
 });
 api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) =>
 {
-    var query = db.FuelOperations.AsNoTracking();
-    if (!string.IsNullOrWhiteSpace(deviceCode))
-        query = query.Where(x => x.DeviceCode == deviceCode);
-    if (to is not null)
-        query = query.Where(x => x.OperationDate <= to.Value);
-
-    Dictionary<string, decimal> openingBalances = new(StringComparer.OrdinalIgnoreCase);
-    if (from is not null)
-    {
-        var opening = await query.Where(x => x.OperationDate < from.Value)
-            .GroupBy(x => x.DeviceCode)
-            .Select(g => new { DeviceCode = g.Key, Balance = g.Sum(x => x.Purchase - x.Consumption) })
-            .ToListAsync();
-        openingBalances = opening.ToDictionary(x => x.DeviceCode, x => x.Balance, StringComparer.OrdinalIgnoreCase);
-        query = query.Where(x => x.OperationDate >= from.Value);
-    }
-
-    var all = await query.OrderBy(x => x.DeviceCode)
-        .ThenBy(x => x.OperationDate).ThenBy(x => x.Id).ToListAsync();
-    var rows = new List<(FuelOperation Item, decimal Balance)>(all.Count);
-    var balances = openingBalances;
-    foreach (var item in all)
-    {
-        balances.TryGetValue(item.DeviceCode, out var current);
-        current += item.Purchase - item.Consumption;
-        balances[item.DeviceCode] = current;
-        rows.Add((item, current));
-    }
-    return rows.OrderByDescending(x => x.Item.OperationDate).ThenByDescending(x => x.Item.Id)
-        .Take(500)
-        .Select(x => new { x.Item.Id, x.Item.OperationDate, x.Item.DeviceCode, x.Item.Purchase, x.Item.Consumption, x.Balance })
-        .ToList();
+    var deviceFilter = string.IsNullOrWhiteSpace(deviceCode) ? null : deviceCode.Trim();
+    return await db.Database.SqlQuery<FuelBalanceRow>($"""
+        SELECT q."Id", q."OperationDate", q."DeviceCode", q."Purchase", q."Consumption", q."Balance"
+        FROM (
+            SELECT "Id", "OperationDate", "DeviceCode", "Purchase", "Consumption",
+                   SUM("Purchase" - "Consumption") OVER (
+                       PARTITION BY "DeviceCode"
+                       ORDER BY "OperationDate", "Id"
+                       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                   ) AS "Balance"
+            FROM "FuelOperations"
+            WHERE ({deviceFilter} IS NULL OR "DeviceCode" = {deviceFilter})
+              AND ({to} IS NULL OR "OperationDate" <= {to})
+        ) AS q
+        WHERE ({from} IS NULL OR q."OperationDate" >= {from})
+        ORDER BY q."OperationDate" DESC, q."Id" DESC
+        LIMIT 500
+        """).ToListAsync();
 });
 api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db) =>
 {
