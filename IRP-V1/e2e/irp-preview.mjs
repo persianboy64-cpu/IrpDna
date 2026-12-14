@@ -187,8 +187,10 @@ try {
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     promptAnswers = [date, deviceCode, weightBase, '12', '2'];
+    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
     await row.getByRole('button', { name: 'ویرایش' }).click();
-    await waitRow('#recordRows', deviceCode);
+    const updateResponse = await updateResponsePromise;
+    assert.equal(updateResponse.status(), 200, 'Weight operation update failed');
     const updated = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     await updated.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#recordRows', deviceCode, false);
