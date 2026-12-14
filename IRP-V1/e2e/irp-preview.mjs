@@ -53,6 +53,8 @@ async function cleanupTestData(prefix) {
       if (!r.ok() && r.status() !== 404) throw new Error('PUT ' + path + ' ' + r.status());
     };
     for (const x of await get('/api/operations/weight')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/weight/' + x.id);
+    for (const x of await get('/api/operations/hours')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/hours/' + x.id);
+    for (const x of await get('/api/operations/fuel')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/fuel/' + x.id);
     for (const x of await get('/api/base-mappings')) if (String(x.cargoType || '').startsWith(prefix)) await del('/api/base-mappings/' + x.id);
     for (const x of await get('/api/rates')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/rates/' + x.id);
     for (const x of await get('/api/devices')) if (String(x.code || '').startsWith(prefix)) await del('/api/devices/' + x.id);
@@ -218,6 +220,52 @@ try {
     row = page.locator('#rateRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#rateRows', deviceCode, false);
+  });
+
+  await check('Hours create, edit and delete through UI', async () => {
+    await go('hours');
+    const form = page.locator('#hoursForm');
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#hoursForm input[name=operationDate]', date);
+    await form.locator('[name=deviceCode]').selectOption(deviceCode);
+    await form.locator('[name=regularHours]').fill('8');
+    await form.locator('[name=overtimeHours]').fill('1');
+    await form.locator('button[type=submit]').click();
+    await go('records');
+    await page.locator('#page-records button[onclick="refreshHours(this)"]').click();
+    await waitRow('#hourRows', deviceCode);
+    const row = page.locator('#hourRows tr').filter({ hasText: deviceCode });
+    promptAnswers = [date, deviceCode, '9', '2'];
+    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/hours/') && r.request().method() === 'PUT');
+    await row.getByRole('button', { name: 'ویرایش' }).click();
+    const updateResponse = await updateResponsePromise;
+    assert.equal(updateResponse.status(), 200, 'Hours update failed');
+    const updated = page.locator('#hourRows tr').filter({ hasText: deviceCode });
+    await updated.getByRole('button', { name: 'حذف' }).click();
+    await waitRow('#hourRows', deviceCode, false);
+  });
+
+  await check('Fuel create, edit, refresh and delete through UI', async () => {
+    await go('fuel');
+    const form = page.locator('#fuelForm');
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#fuelForm input[name=operationDate]', date);
+    await form.locator('[name=deviceCode]').selectOption(deviceCode);
+    await form.locator('[name=purchase]').fill('100');
+    await form.locator('[name=consumption]').fill('10');
+    await form.locator('button[type=submit]').click();
+    await waitRow('#fuelRows', deviceCode);
+    let row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
+    await row.getByRole('button', { name: 'ویرایش' }).click();
+    await form.locator('[name=purchase]').fill('120');
+    await form.locator('[name=consumption]').fill('20');
+    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/fuel/') && r.request().method() === 'PUT');
+    await form.locator('button[type=submit]').click();
+    const updateResponse = await updateResponsePromise;
+    assert.equal(updateResponse.status(), 200, 'Fuel update failed');
+    row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
+    await row.getByRole('button', { name: 'حذف' }).click();
+    await waitRow('#fuelRows', deviceCode, false);
   });
 
   await check('E2E master data is cleaned without touching pre-existing records', async () => {
