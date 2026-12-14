@@ -732,13 +732,13 @@ async function loadSettings(){
   $('weightKpiLabel').textContent='مجموع وزن ('+weightUnit()+')';
   $('reportWeightLabel').textContent='وزن ('+weightUnit()+')';
   $('rateAmountLabel').textContent='مبلغ هر واحد ('+moneyUnit()+')';
-  $('settingCompanyName').value=companySettings.companyName||'';
-  $('settingLanguage').value=companySettings.language||'fa';
-  $('settingCalendar').value=companySettings.calendarType||'jalali';
-  $('settingWeightUnit').value=companySettings.weightUnit||'ton';
+  if(document.activeElement!==$('settingCompanyName'))$('settingCompanyName').value=companySettings.companyName||'';
+  if(document.activeElement!==$('settingLanguage'))$('settingLanguage').value=companySettings.language||'fa';
+  if(document.activeElement!==$('settingCalendar'))$('settingCalendar').value=companySettings.calendarType||'jalali';
+  if(document.activeElement!==$('settingWeightUnit'))$('settingWeightUnit').value=companySettings.weightUnit||'ton';
   normalizeCurrencyOptions();
-  $('settingCurrency').value=companySettings.currencyUnit||'rial';
-  $('settingRetention').value=companySettings.retentionPercent??10;
+  if(document.activeElement!==$('settingCurrency'))$('settingCurrency').value=companySettings.currencyUnit||'rial';
+  if(document.activeElement!==$('settingRetention'))$('settingRetention').value=companySettings.retentionPercent??10;
   refreshDateControls();
   $('settingsUpdated').textContent=companySettings.updatedAtUtc?'آخرین ذخیره: '+new Date(companySettings.updatedAtUtc).toLocaleString('fa-IR'):'تنظیمات پیش‌فرض';
  }catch(e){toast(e.message)}
