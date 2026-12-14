@@ -95,6 +95,16 @@ try {
     }
     if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
 
+    $fuelOperation = Invoke-Api POST "/api/operations/fuel" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; purchase = 100; consumption = 10
+    }
+    if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
+    $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
+    $fuelData = @($fuelRows.Content | ConvertFrom-Json)
+    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
+        throw "Fuel balance query did not return the expected filtered balance."
+    }
+
     $operatorMasterDataDenied = $false
     try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
     catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $operatorMasterDataDenied = $true } else { throw } }
