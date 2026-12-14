@@ -339,7 +339,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
       <div class="field"><label>زبان رابط کاربری</label><select id="settingLanguage" name="language"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option></select></div>
       <div class="field"><label>نوع تقویم</label><select id="settingCalendar" name="calendarType"><option value="jalali">شمسی</option><option value="gregorian">میلادی</option><option value="hijri">هجری قمری</option></select></div>
       <div class="field"><label>واحد وزن</label><select id="settingWeightUnit" name="weightUnit"><option value="ton">تن</option><option value="kg">کیلوگرم</option></select></div>
-      <div class="field"><label>واحد پول</label><select id="settingCurrency" name="currencyUnit" lang="fa" dir="rtl" translate="no"><option value="rial" lang="fa" translate="no">ریال</option><option value="toman" lang="fa" translate="no">تومان</option></select></div>
+      <div class="field notranslate" translate="no"><label class="notranslate" translate="no">واحد پول</label><select id="settingCurrency" name="currencyUnit" lang="fa" dir="rtl" translate="no" class="notranslate"><option value="rial" lang="fa" translate="no">ریال</option><option value="toman" lang="fa" translate="no">تومان</option></select></div>
       <div class="field"><label>درصد حسن انجام کار</label><input id="settingRetention" name="retentionPercent" type="number" min="0" max="100" step="0.01" required></div>
      </div>
      <div class="notice" style="margin-top:18px">درصد حسن انجام کار در گزارش خالص و کسورات اعمال می‌شود. مقادیر مالی پایه در پایگاه داده به ریال نگهداری می‌شوند و انتخاب تومان صرفاً واحد نمایش است.</div>
@@ -482,11 +482,12 @@ function normalizeCurrencyOptions(){
 }
 normalizeCurrencyOptions();
 loadUiPreferences();
-const fmt=v=>Number(v||0).toLocaleString('fa-IR',{maximumFractionDigits:2});
-const fmtMoney=v=>fmt(companySettings?.currencyUnit==='toman'?Number(v||0)/10:Number(v||0));
+const numberFormatter=new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:true,maximumFractionDigits:2});
+const fmt=v=>numberFormatter.format(Number(v||0));
+const fmtMoney=v=>numberFormatter.format((companySettings?.currencyUnit==='toman'?Number(v||0)/10:Number(v||0)));
 const fmtWeight=v=>fmt(companySettings?.weightUnit==='kg'?Number(v||0)*1000:Number(v||0));
 const weightUnit=()=>companySettings?.weightUnit==='kg'?'کیلوگرم':'تن';
-const moneyUnit=()=>companySettings?.currencyUnit==='toman'?'تومان':'ریال';
+const moneyUnit=()=>String(companySettings?.currencyUnit||'rial').toLowerCase()==='toman'?'تومان':'ریال';
 const calendarName=()=>companySettings?.calendarType==='gregorian'?'gregory':companySettings?.calendarType==='hijri'?'islamic-umalqura':'persian';
 const dateFmt=(iso,options={})=>{if(!iso)return '';const d=new Date(iso.length===10?iso+'T00:00:00':iso);return new Intl.DateTimeFormat(companySettings?.language==='en'?'en-US':companySettings?.language==='ar'?'ar':'fa-IR',{calendar:calendarName(),...options}).format(d)};
 const dateLocale=()=>companySettings?.language==='en'?'en-US':companySettings?.language==='ar'?'ar':'fa-IR';
