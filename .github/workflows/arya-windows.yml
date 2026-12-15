@@ -196,6 +196,7 @@ jobs:
           $tag = "arya-windows-v1.0.${{ github.run_number }}"
           $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Offline-Windows-x64.zip"
           $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Delta-Windows-x64.zip"
+          $deltaBases = @($env:DELTA_FROM_VERSIONS -split "," | Where-Object { $_ })
           $manifest = @{
             version = "1.0.${{ github.run_number }}"
             downloadUrl = $deltaUrl
@@ -203,7 +204,7 @@ jobs:
             sizeBytes = [long]$env:DELTA_SIZE
             isDelta = [System.Convert]::ToBoolean($env:IS_DELTA)
             deltaFromVersion = "$env:DELTA_FROM_VERSION"
-            deltaFromVersions = @("$env:DELTA_FROM_VERSIONS".Split(",") | Where-Object { $_ })
+            deltaFromVersions = $deltaBases
             fullDownloadUrl = $fullUrl
             fullSha256 = "$env:FULL_SHA256"
             fullSizeBytes = [long]$env:FULL_SIZE
