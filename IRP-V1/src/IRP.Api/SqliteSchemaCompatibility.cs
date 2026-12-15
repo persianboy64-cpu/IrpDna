@@ -30,6 +30,16 @@ public static class SqliteSchemaCompatibility
                     "UpdatedAtUtc" TEXT NOT NULL
                 );
                 CREATE UNIQUE INDEX IF NOT EXISTS "IX_BaseMappings_MatchKey" ON "BaseMappings" ("MatchKey");
+                CREATE TABLE IF NOT EXISTS "CompanySettings" (
+                    "Id" INTEGER NOT NULL PRIMARY KEY,
+                    "Language" TEXT NOT NULL DEFAULT 'fa',
+                    "CalendarType" TEXT NOT NULL DEFAULT 'jalali',
+                    "CompanyName" TEXT NOT NULL DEFAULT '',
+                    "WeightUnit" TEXT NOT NULL DEFAULT 'ton',
+                    "CurrencyUnit" TEXT NOT NULL DEFAULT 'rial',
+                    "RetentionPercent" NUMERIC NOT NULL DEFAULT 10,
+                    "UpdatedAtUtc" TEXT NOT NULL DEFAULT ''
+                );
                 CREATE TABLE IF NOT EXISTS "RawScaleRecords" (
                     "Id" INTEGER PRIMARY KEY AUTOINCREMENT,
                     "ServiceNumber" INTEGER NOT NULL DEFAULT 0,
