@@ -19,7 +19,8 @@ if (!int.TryParse(args[0], out var parentPid))
 var archivePath = Path.GetFullPath(args[1]);
 var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
-var restartWithLan = args.Length > 4 && args[4] == "--lan";
+var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
+var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
 var parentDirectory = Directory.GetParent(installDirectory)?.FullName
     ?? throw new InvalidOperationException("مسیر نصب معتبر نیست.");
 var workRoot = Path.Combine(
@@ -37,8 +38,7 @@ try
     try
     {
         using var parent = Process.GetProcessById(parentPid);
-        if (!parent.WaitForExit(180000))
-            throw new TimeoutException("برنامه آریا بسته نشد. نصب به‌روزرسانی متوقف شد.");
+        parent.WaitForExit();
     }
     catch (ArgumentException) { }
 
@@ -153,8 +153,21 @@ catch (Exception ex)
     }
 
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
-    MessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
-        "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    if (silent)
+    {
+        try
+        {
+            var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
+            Directory.CreateDirectory(workRoot);
+            File.WriteAllText(logPath, ex.ToString());
+        }
+        catch { }
+    }
+    else
+    {
+        MessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
+            "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    }
     return 1;
 }
 
