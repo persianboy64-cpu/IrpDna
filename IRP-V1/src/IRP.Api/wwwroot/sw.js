@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arya-shell-v11';
+const CACHE_NAME = 'arya-shell-v12';
 const API_CACHE = 'arya-api-v11';
 const DB_NAME = 'arya-offline-queue';
 const DB_VERSION = 2;
@@ -14,8 +14,20 @@ function userIdFromToken(token) {
 
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/arya-192.svg', '/icons/arya-512.svg'];
 
+async function cacheApplicationShell() {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(APP_SHELL);
+  try {
+    const response = await fetch('/fonts/manifest.json', { cache: 'no-store' });
+    if (response.ok) {
+      const assets = await response.json();
+      await Promise.allSettled((Array.isArray(assets) ? assets : []).map(path => cache.add(path)));
+    }
+  } catch {}
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(cacheApplicationShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
