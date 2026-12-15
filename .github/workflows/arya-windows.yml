@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.x"
       - name: Bundle Persian fonts for offline use
-        run: python scripts/download-fonts.py IRP-V1/src/IRP.Api/wwwroot/fonts
+        run: python IRP-V1/scripts/download-fonts.py IRP-V1/src/IRP.Api/wwwroot/fonts
       - name: Restore API
         run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
       - name: Publish local API with SQLite
