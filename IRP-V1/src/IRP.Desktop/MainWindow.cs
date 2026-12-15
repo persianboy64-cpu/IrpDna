@@ -163,9 +163,10 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            var currentVersion = current.ToString(3);
-            var useDelta = manifest.IsDelta &&
-                string.Equals(NormalizeVersion(manifest.DeltaFromVersion), currentVersion, StringComparison.OrdinalIgnoreCase);
+            var deltaBaseMatches =
+                Version.TryParse(NormalizeVersion(manifest.DeltaFromVersion), out var deltaBaseVersion) &&
+                deltaBaseVersion == current;
+            var useDelta = manifest.IsDelta && deltaBaseMatches;
             var selectedUrl = useDelta
                 ? manifest.DownloadUrl
                 : (!string.IsNullOrWhiteSpace(manifest.FullDownloadUrl) ? manifest.FullDownloadUrl : manifest.DownloadUrl);
