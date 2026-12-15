@@ -60,7 +60,7 @@ try
     if (deltaEntry is not null)
     {
         await using var metadataStream = deltaEntry.Open();
-        var delta = await JsonSerializer.DeserializeAsync<DeltaManifest>(metadataStream)
+        var delta = await JsonSerializer.DeserializeAsync<DeltaManifest>(metadataStream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("فهرست تغییرات بسته معتبر نیست.");
 
         filesToInstall = new List<string>();
