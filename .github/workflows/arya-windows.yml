@@ -78,17 +78,102 @@ jobs:
           این نسخه مستقل و آفلاین است؛ همگام‌سازی خودکار با سرور آنلاین در این بسته فعال نیست.
           '@ | Set-Content -Encoding UTF8 package/راهنمای-نصب.txt
           Compress-Archive -Path package/* -DestinationPath Arya-Offline-Windows-x64.zip -Force
+      - name: Build file-level delta package
+        shell: pwsh
+        run: |
+          $releaseBase = "https://github.com/persianboy64-cpu/IrpDna/releases/download"
+          $fullArchive = (Get-Item Arya-Offline-Windows-x64.zip).FullName
+          $fullHash = (Get-FileHash $fullArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          $fullSize = (Get-Item $fullArchive).Length
+          $deltaArchive = "Arya-Delta-Windows-x64.zip"
+          $deltaFromVersion = ""
+          $isDelta = $false
+          $deltaHash = $fullHash
+          $deltaSize = $fullSize
+
+          try {
+            $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
+            $previousAsset = $previous.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" } | Select-Object -First 1
+            if ($null -ne $previousAsset -and $previous.tag_name -match "arya-windows-v(.+)$") {
+              $deltaFromVersion = $Matches[1]
+              Invoke-WebRequest -Uri $previousAsset.browser_download_url -OutFile "previous-full.zip"
+              Expand-Archive -Path "previous-full.zip" -DestinationPath "previous-package" -Force
+              Expand-Archive -Path $fullArchive -DestinationPath "current-package" -Force
+              $deltaRoot = "delta-package"
+              New-Item -ItemType Directory -Force $deltaRoot | Out-Null
+              $previousRoot = (Resolve-Path "previous-package").Path
+              $currentRoot = (Resolve-Path "current-package").Path
+              $previousFiles = @{}
+              Get-ChildItem "previous-package" -Recurse -File | ForEach-Object {
+                $relative = $_.FullName.Substring($previousRoot.Length + 1).Replace("\", "/")
+                $previousFiles[$relative] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+              $currentNames = @{}
+              $changedFiles = @()
+              Get-ChildItem "current-package" -Recurse -File | ForEach-Object {
+                $relative = $_.FullName.Substring($currentRoot.Length + 1).Replace("\", "/")
+                $currentNames[$relative] = $true
+                $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                if (-not $previousFiles.ContainsKey($relative) -or $previousFiles[$relative] -ne $hash) {
+                  $destination = Join-Path $deltaRoot ($relative.Replace("/", [IO.Path]::DirectorySeparatorChar))
+                  New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
+                  Copy-Item $_.FullName $destination -Force
+                  $changedFiles += @{ Path = $relative; Sha256 = $hash }
+                }
+              }
+              $deletedFiles = @()
+              foreach ($oldPath in $previousFiles.Keys) {
+                if (-not $currentNames.ContainsKey($oldPath)) { $deletedFiles += $oldPath }
+              }
+              if ($changedFiles.Count -gt 0) {
+                $deltaMetadata = @{
+                  Version = "1.0.${{ github.run_number }}"
+                  BaseVersion = $deltaFromVersion
+                  Files = $changedFiles
+                  Deleted = $deletedFiles
+                } | ConvertTo-Json -Depth 8
+                $deltaMetadata | Set-Content -Encoding UTF8 (Join-Path $deltaRoot "arya-delta.json")
+                Compress-Archive -Path "$deltaRoot/*" -DestinationPath $deltaArchive -Force
+                $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+                $deltaSize = (Get-Item $deltaArchive).Length
+                $isDelta = $true
+              }
+            }
+          } catch {
+            Write-Host "Delta generation unavailable; publishing full-package update instead: $($_.Exception.Message)"
+          }
+
+          if (-not $isDelta) {
+            Copy-Item $fullArchive $deltaArchive -Force
+            $deltaHash = $fullHash
+            $deltaSize = $fullSize
+            $deltaFromVersion = ""
+          }
+
+          "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SHA256=$fullHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SIZE=$fullSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: Create update manifest
         shell: pwsh
         run: |
-          $archive = Get-Item Arya-Offline-Windows-x64.zip
-          $hash = (Get-FileHash $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $tag = "arya-windows-v1.0.${{ github.run_number }}"
+          $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Offline-Windows-x64.zip"
+          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Delta-Windows-x64.zip"
           $manifest = @{
             version = "1.0.${{ github.run_number }}"
-            downloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/Arya-Offline-Windows-x64.zip"
-            sha256 = $hash
-            sizeBytes = $archive.Length
-            releaseNotes = "بهبود عملکرد، اصلاح خطاها و امکانات جدید سامانه آریا."
+            downloadUrl = $deltaUrl
+            sha256 = "$env:DELTA_SHA256"
+            sizeBytes = [long]$env:DELTA_SIZE
+            isDelta = [System.Convert]::ToBoolean($env:IS_DELTA)
+            deltaFromVersion = "$env:DELTA_FROM_VERSION"
+            fullDownloadUrl = $fullUrl
+            fullSha256 = "$env:FULL_SHA256"
+            fullSizeBytes = [long]$env:FULL_SIZE
+            releaseNotes = "دریافت تفاضلی فایل‌های تغییرکرده، بهبود عملکرد و اصلاح خطاها."
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
           } | ConvertTo-Json -Depth 4
           $manifest | Set-Content -Encoding UTF8 arya-update.json
@@ -98,6 +183,7 @@ jobs:
           name: Arya-Offline-Windows-x64
           path: |
             Arya-Offline-Windows-x64.zip
+            Arya-Delta-Windows-x64.zip
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -123,4 +209,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/Arya-Offline-Windows-x64.zip
+            release-assets/Arya-Delta-Windows-x64.zip
             release-assets/arya-update.json
