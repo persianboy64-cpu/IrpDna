@@ -687,10 +687,10 @@ api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? devi
                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                    ), 3) AS "Balance"
             FROM "FuelOperations"
-            WHERE ({deviceFilter} IS NULL OR "DeviceCode" = {deviceFilter})
-              AND ({to} IS NULL OR "OperationDate" <= {to})
+            WHERE "DeviceCode" = COALESCE({deviceFilter}, "DeviceCode")
+              AND "OperationDate" <= COALESCE({to}, "OperationDate")
         ) AS q
-        WHERE ({from} IS NULL OR q."OperationDate" >= {from})
+        WHERE q."OperationDate" >= COALESCE({from}, q."OperationDate")
         ORDER BY q."OperationDate" DESC, q."Id" DESC
         LIMIT 500
         """).ToListAsync();
