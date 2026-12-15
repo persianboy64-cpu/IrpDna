@@ -81,93 +81,109 @@ jobs:
           این نسخه مستقل و آفلاین است؛ همگام‌سازی خودکار با سرور آنلاین در این بسته فعال نیست.
           '@ | Set-Content -Encoding UTF8 package/راهنمای-نصب.txt
           Compress-Archive -Path package/* -DestinationPath Arya-Offline-Windows-x64.zip -Force
-      - name: Build file-level delta package
+      - name: Build multi-base file-level delta package
         shell: pwsh
         run: |
-          $releaseBase = "https://github.com/persianboy64-cpu/IrpDna/releases/download"
           $fullArchive = (Get-Item Arya-Offline-Windows-x64.zip).FullName
           $fullHash = (Get-FileHash $fullArchive -Algorithm SHA256).Hash.ToLowerInvariant()
           $fullSize = (Get-Item $fullArchive).Length
           $deltaArchive = "Arya-Delta-Windows-x64.zip"
-          $deltaFromVersion = ""
+          $deltaRoot = "delta-package"
           $isDelta = $false
           $deltaHash = $fullHash
           $deltaSize = $fullSize
+          $baseVersions = @()
 
           try {
-            $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
-            $previousAsset = $previous.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" } | Select-Object -First 1
-            if ($null -ne $previousAsset -and $previous.tag_name -match "arya-windows-v(.+)$") {
-              $deltaFromVersion = $Matches[1]
-              Invoke-WebRequest -Uri $previousAsset.browser_download_url -OutFile "previous-full.zip"
-              Expand-Archive -Path "previous-full.zip" -DestinationPath "previous-package" -Force
-              Expand-Archive -Path $fullArchive -DestinationPath "current-package" -Force
-              $deltaRoot = "delta-package"
-              New-Item -ItemType Directory -Force $deltaRoot | Out-Null
-              $previousRoot = (Resolve-Path "previous-package").Path
-              $currentRoot = (Resolve-Path "current-package").Path
-              $previousFiles = @{}
-              Get-ChildItem "previous-package" -Recurse -File | ForEach-Object {
-                $relative = $_.FullName.Substring($previousRoot.Length + 1).Replace("\", "/")
-                $previousFiles[$relative] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              }
-              $currentNames = @{}
-              $changedFiles = @()
-              Get-ChildItem "current-package" -Recurse -File | ForEach-Object {
-                $relative = $_.FullName.Substring($currentRoot.Length + 1).Replace("\", "/")
-                $currentNames[$relative] = $true
-                $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                if (-not $previousFiles.ContainsKey($relative) -or $previousFiles[$relative] -ne $hash) {
-                  $destination = Join-Path $deltaRoot ($relative.Replace("/", [IO.Path]::DirectorySeparatorChar))
-                  New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
-                  Copy-Item $_.FullName $destination -Force
-                  $changedFiles += @{ Path = $relative; Sha256 = $hash }
-                }
-              }
-              # The desktop app extracts the updater helper from every update archive.
-              $updaterRelative = "AryaUpdater.exe"
-              if ($currentNames.ContainsKey($updaterRelative) -and -not ($changedFiles | Where-Object { $_.Path -eq $updaterRelative })) {
-                $updaterSource = Join-Path $currentRoot $updaterRelative
-                $updaterHash = (Get-FileHash $updaterSource -Algorithm SHA256).Hash.ToLowerInvariant()
-                Copy-Item $updaterSource (Join-Path $deltaRoot $updaterRelative) -Force
-                $changedFiles += @{ Path = $updaterRelative; Sha256 = $updaterHash }
-              }
-              $deletedFiles = @()
-              foreach ($oldPath in $previousFiles.Keys) {
-                if (-not $currentNames.ContainsKey($oldPath)) { $deletedFiles += $oldPath }
-              }
-              if ($changedFiles.Count -gt 0) {
-                $deltaMetadata = @{
-                  Version = "1.0.${{ github.run_number }}"
-                  BaseVersion = $deltaFromVersion
-                  Files = $changedFiles
-                  Deleted = $deletedFiles
-                } | ConvertTo-Json -Depth 8
-                $deltaMetadata | Set-Content -Encoding UTF8 (Join-Path $deltaRoot "arya-delta.json")
-                Compress-Archive -Path "$deltaRoot/*" -DestinationPath $deltaArchive -Force
-                $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-                $deltaSize = (Get-Item $deltaArchive).Length
-                $isDelta = $true
+            Expand-Archive -Path $fullArchive -DestinationPath "current-package" -Force
+            $currentRoot = (Resolve-Path "current-package").Path
+            $currentFiles = @{}
+            $currentNames = @{}
+            Get-ChildItem "current-package" -Recurse -File | ForEach-Object {
+              $relative = $_.FullName.Substring($currentRoot.Length + 1).Replace("\", "/")
+              $currentNames[$relative] = $true
+              $currentFiles[$relative] = @{
+                FullName = $_.FullName
+                Sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
               }
             }
+
+            $changedSet = @{}
+            $deletedSet = @{}
+            $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases?per_page=20" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
+            $baseReleases = @($releases | Where-Object {
+              $_.tag_name -match "^arya-windows-v1\.0\.(.+)$" -and
+              ($_.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" })
+            } | Select-Object -First 3)
+
+            foreach ($release in $baseReleases) {
+              if ($release.tag_name -match "^arya-windows-v(.+)$") { $baseVersion = $Matches[1] } else { continue }
+              $baseVersions += $baseVersion
+              $asset = $release.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" } | Select-Object -First 1
+              $baseZip = "previous-$($baseVersion.Replace('.', '-')).zip"
+              $baseFolder = "previous-$($baseVersion.Replace('.', '-'))"
+              Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $baseZip
+              Expand-Archive -Path $baseZip -DestinationPath $baseFolder -Force
+              $baseRoot = (Resolve-Path $baseFolder).Path
+              $baseFiles = @{}
+              Get-ChildItem $baseFolder -Recurse -File | ForEach-Object {
+                $relative = $_.FullName.Substring($baseRoot.Length + 1).Replace("\", "/")
+                $baseFiles[$relative] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              }
+
+              foreach ($relative in $currentFiles.Keys) {
+                if (-not $baseFiles.ContainsKey($relative) -or $baseFiles[$relative] -ne $currentFiles[$relative].Sha256) {
+                  $changedSet[$relative] = $true
+                }
+              }
+              foreach ($oldPath in $baseFiles.Keys) {
+                if (-not $currentNames.ContainsKey($oldPath)) { $deletedSet[$oldPath] = $true }
+              }
+            }
+
+            if ($baseVersions.Count -gt 0) {
+              $changedSet["AryaUpdater.exe"] = $true
+              New-Item -ItemType Directory -Force $deltaRoot | Out-Null
+              $changedFiles = @()
+              foreach ($relative in $changedSet.Keys) {
+                if (-not $currentFiles.ContainsKey($relative)) { continue }
+                $destination = Join-Path $deltaRoot ($relative.Replace("/", [IO.Path]::DirectorySeparatorChar))
+                New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
+                Copy-Item $currentFiles[$relative].FullName $destination -Force
+                $changedFiles += @{ Path = $relative; Sha256 = $currentFiles[$relative].Sha256 }
+              }
+              $deltaMetadata = @{
+                Version = "1.0.${{ github.run_number }}"
+                BaseVersion = $baseVersions[0]
+                BaseVersions = $baseVersions
+                Files = $changedFiles
+                Deleted = @($deletedSet.Keys)
+              } | ConvertTo-Json -Depth 8
+              $deltaMetadata | Set-Content -Encoding UTF8 (Join-Path $deltaRoot "arya-delta.json")
+              Compress-Archive -Path "$deltaRoot/*" -DestinationPath $deltaArchive -Force
+              $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $deltaSize = (Get-Item $deltaArchive).Length
+              $isDelta = $changedFiles.Count -gt 0
+            }
           } catch {
-            Write-Host "Delta generation unavailable; publishing full-package update instead: $($_.Exception.Message)"
+            Write-Host "Multi-base delta generation unavailable; publishing full-package update instead: $($_.Exception.Message)"
           }
 
           if ($isDelta -and $deltaSize -ge [long]($fullSize * 0.8)) {
             Write-Host "Package comparison did not save enough bandwidth; use the complete package."
             $isDelta = $false
-            $deltaFromVersion = ""
+            $baseVersions = @()
           }
 
           if (-not $isDelta) {
             Copy-Item $fullArchive $deltaArchive -Force
             $deltaHash = $fullHash
             $deltaSize = $fullSize
-            $deltaFromVersion = ""
+            $baseVersions = @()
           }
 
-          "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_FROM_VERSIONS=$($baseVersions -join ',')" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_FROM_VERSION=$(if ($baseVersions.Count -gt 0) { $baseVersions[0] } else { '' })" | Out-File -FilePath $env:GITHUB_ENV -Append
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -187,6 +203,7 @@ jobs:
             sizeBytes = [long]$env:DELTA_SIZE
             isDelta = [System.Convert]::ToBoolean($env:IS_DELTA)
             deltaFromVersion = "$env:DELTA_FROM_VERSION"
+            deltaFromVersions = @("$env:DELTA_FROM_VERSIONS".Split(",") | Where-Object { $_ })
             fullDownloadUrl = $fullUrl
             fullSha256 = "$env:FULL_SHA256"
             fullSizeBytes = [long]$env:FULL_SIZE
