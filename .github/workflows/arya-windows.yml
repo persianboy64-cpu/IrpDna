@@ -111,6 +111,7 @@ jobs:
             $changedSet = @{}
             $deletedSet = @{}
             $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases?per_page=20" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
+            # Keep deltas compatible with the three most recent full installer generations.
             $baseReleases = @($releases | Where-Object {
               $_.tag_name -match "^arya-windows-v1\.0\.(.+)$" -and
               ($_.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" })
