@@ -41,23 +41,14 @@ public sealed class MainWindow : Form
         BackColor = Color.FromArgb(16, 28, 51);
         Icon = SystemIcons.Application;
 
-        var menu = new MenuStrip { BackColor = Color.FromArgb(235, 240, 248), RightToLeft = RightToLeft.Yes };
-        var appMenu = new ToolStripMenuItem("برنامه");
-        var updateItem = new ToolStripMenuItem("بررسی بروزرسانی");
-        updateItem.Click += async (_, _) => await CheckForUpdatesAsync(showNoUpdate: true);
-        appMenu.DropDownItems.Add(updateItem);
-        menu.Items.Add(appMenu);
-
         var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
         _status.ForeColor = Color.White;
         strip.Items.Add(_status);
         strip.Items.Add(_updateProgress);
         strip.Items.Add(_updateDetails);
         Controls.Add(_web);
-        Controls.Add(menu);
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
-        menu.Dock = DockStyle.Top;
 
         _updateTimer.Tick += async (_, _) => await RunScheduledUpdateCheckAsync();
         Load += async (_, _) => await InitializeOfflineAsync();
@@ -276,7 +267,6 @@ public sealed class MainWindow : Form
                     _updateDetails.Text = FormatBytes(received);
                 }
                 _status.Text = "دریافت به‌روزرسانی در پس‌زمینه؛ برنامه قابل استفاده است.";
-                Application.DoEvents();
             }
             await output.FlushAsync();
             _updateProgress.Value = 1000;
