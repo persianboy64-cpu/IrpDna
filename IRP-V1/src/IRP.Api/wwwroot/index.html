@@ -151,7 +151,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .nav button[data-page]:hover .ico svg,.nav button[data-page].active .ico svg{filter:drop-shadow(0 3px 3px #0007) saturate(1.12)}
 .page-title .btn{white-space:nowrap}
 .settings-group-title{font-size:15px;font-weight:800;color:var(--text);margin:24px 0 12px;padding-right:10px;border-right:3px solid var(--primary)}
-#desktopUpdateSettings .panel-head{align-items:flex-start}#desktopUpdateSettings .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#desktopUpdateSettings .field label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:42px}
+#desktopUpdateSettings .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .arya-category-mark{border:0;background:transparent;padding:0}
 .arya-category-mark svg{width:52px;height:52px;filter:drop-shadow(0 5px 5px #0004)}
 @media(max-width:760px){.nav-entry .nav-add{width:36px;height:36px;flex-basis:36px;background:#ffffff0b;opacity:1}.nav .ico{width:34px;height:34px;flex-basis:34px}.nav .ico svg{width:32px;height:32px}.page-title .btn{font-size:10px;padding:9px 11px}}
@@ -413,44 +413,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 
    <h2 class="settings-group-title">ظاهر و تجربه کاربری</h2>
 
-   <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
-   <div class="panel" style="margin-bottom:16px">
-    <div class="panel-head"><h3>حالت نمایش</h3><small>انتخاب کنید روشنایی برنامه چگونه تنظیم شود</small></div>
-    <div class="theme-mode-grid">
-     <button type="button" class="theme-mode-option" data-theme-mode="light" aria-pressed="false"><span style="font-size:22px">☀️</span><strong>روشن</strong><small>همیشه روشن</small></button>
-     <button type="button" class="theme-mode-option" data-theme-mode="dark" aria-pressed="false"><span style="font-size:22px">🌙</span><strong>تاریک</strong><small>همیشه تاریک</small></button>
-     <button type="button" class="theme-mode-option" data-theme-mode="system" aria-pressed="false"><span style="font-size:22px">💻</span><strong>پیروی از سیستم</strong><small>هماهنگ با دستگاه</small></button>
-     <button type="button" class="theme-mode-option" data-theme-mode="auto" aria-pressed="false"><span style="font-size:22px">🌗</span><strong>خودکار</strong><small>روشن ۷ تا ۱۹، تاریک در ساعات دیگر</small></button>
-    </div>
-    <p class="muted" id="themeModeHelp" style="font-size:11px;margin:14px 0 0">حالت نمایش انتخاب‌شده ذخیره می‌شود.</p>
    </div>
-   <div class="panel" style="margin-bottom:16px">
-    <div class="panel-head"><h3>رنگ‌بندی پوسته</h3><small>رنگ اصلی و نوار کناری برنامه</small></div>
-    <div class="theme-skin-grid">
-     <button type="button" class="theme-skin-option" data-skin-choice="ocean" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#4778f5"></i><i style="background:#2bb6bd"></i><i style="background:#101c33"></i></span><span><b>اقیانوسی</b><br><small class="muted">آبی و فیروزه‌ای</small></span></button>
-     <button type="button" class="theme-skin-option" data-skin-choice="emerald" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#159b75"></i><i style="background:#35b89b"></i><i style="background:#102d2b"></i></span><span><b>زمردی</b><br><sma>
-   <div class="panel">
-    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
-    <form id="userForm">
-     <div class="form-grid">
-      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
-      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
-      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
-     </div>
-     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
-    </form>
-   </div>
-   <div class="panel">
-    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
-    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
-   </div>
-   <div class="panel">
-    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی JSON از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
-    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
-   </div>
-  </section>
-  <section class="page" id="page-appearance">
-   <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
    <div class="panel" style="margin-bottom:16px">
     <div class="panel-head"><h3>حالت نمایش</h3><small>انتخاب کنید روشنایی برنامه چگونه تنظیم شود</small></div>
     <div class="theme-mode-grid">
@@ -493,7 +456,44 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="theme-preview"><div class="theme-preview-head"><i></i><i></i><i></i><span class="muted" style="font-size:10px;margin-right:8px">آریا · پیش‌نمایش محیط کار</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i></i><i style="width:75%"></i><i style="width:90%"></i></div><div class="theme-preview-content"><i></i><i></i><i></i></div></div></div>
     <div class="form-actions"><button type="button" class="btn ghost" onclick="resetAppearance()">بازگشت به پوسته پیش‌فرض</button></div>
    </div>
+
+   <h2 class="settings-group-title">به‌روزرسانی نرم‌افزار</h2>
+   <div class="panel" id="desktopUpdateSettings" hidden>
+    <div class="panel-head"><div><h3>به‌روزرسانی خودکار و بی‌صدا</h3><p class="muted">در بازه زمانی انتخاب‌شده، نسخه جدید بررسی و فقط فایل‌های تغییرکرده در پس‌زمینه دریافت می‌شود. هنگام دانلود برنامه فعال می‌ماند و نصب پس از خروج عادی انجام خواهد شد.</p></div><span class="badge">ویندوز</span></div>
+    <div class="form-grid">
+     <div class="field"><label><input id="updateAutoEnabled" type="checkbox" checked> فعال‌سازی بررسی و دریافت خودکار</label></div>
+     <div class="field"><label for="updateStartTime">شروع بازه مجاز</label><input id="updateStartTime" type="time" value="02:00"></div>
+     <div class="field"><label for="updateEndTime">پایان بازه مجاز</label><input id="updateEndTime" type="time" value="05:00"></div>
+     <div class="field"><label for="updateIntervalMinutes">فاصله بررسی در این بازه</label><select id="updateIntervalMinutes"><option value="15">هر ۱۵ دقیقه</option><option value="30">هر ۳۰ دقیقه</option><option value="60" selected>هر ۱ ساعت</option><option value="120">هر ۲ ساعت</option><option value="240">هر ۴ ساعت</option></select></div>
+    </div>
+    <div class="notice" style="margin-top:14px">بازه‌هایی که از نیمه‌شب عبور می‌کنند نیز پشتیبانی می‌شوند. درصد دانلود، حجم دریافت‌شده و وضعیت نصب در نوار وضعیت پایین پنجره نمایش داده می‌شود.</div>
+    <div class="form-actions"><button type="button" class="btn" onclick="requestDesktopUpdateCheck()">بررسی و دریافت نسخه جدید</button><small class="muted" id="desktopUpdateState">در انتظار دریافت تنظیمات از برنامه ویندوزی</small></div>
+   </div>
+   <div class="panel" id="webUpdateInfo" hidden><p class="muted">نسخه وب به‌صورت مرکزی به‌روزرسانی می‌شود و نیازی به دریافت فایل از این بخش ندارد.</p></div>
   </section>
+  <section class="page" id="page-users">
+   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
+   <div class="panel">
+    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
+    <form id="userForm">
+     <div class="form-grid">
+      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
+      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
+      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
+    </form>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
+    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی JSON از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
+    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
+   </div>
+  </section>
+
  </div>
 </main>
 </div>
@@ -545,7 +545,9 @@ function postDesktopUpdateSettings(){
  window.chrome.webview.postMessage(payload);
  const state=$('desktopUpdateState');if(state)state.textContent='تنظیمات ذخیره شد.';
 }
-function requestDesktopUpdateCheck(){if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ وضعیت دانلود در نوار پایین برنامه نمایش داده می‌شود.'}}
+function requestDesktopUpdateCheck(){
+ if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ جزئیات دریافت در نوار وضعیت پایین برنامه نمایش داده می‌شود.'}
+}
 if(window.chrome?.webview){
  const updatePanel=$('desktopUpdateSettings');if(updatePanel)updatePanel.hidden=false;
  window.chrome.webview.addEventListener('message',event=>{
