@@ -41,4 +41,13 @@ for css_name, css_url in STYLESHEETS.items():
         return f"url('/fonts/{local_name}')"
     (TARGET / css_name).write_text(URL_PATTERN.sub(localize, css), encoding="utf-8")
     print(f"Bundled {css_name}")
-print(f"Fonts ready: {TARGET}")
+import json
+manifest_files = sorted(
+    path.name for path in TARGET.iterdir()
+    if path.is_file() and path.suffix.lower() in {".css", ".woff", ".woff2", ".ttf", ".otf", ".eot", ".svg"}
+)
+(TARGET / "manifest.json").write_text(
+    json.dumps([f"/fonts/{name}" for name in manifest_files], ensure_ascii=False),
+    encoding="utf-8"
+)
+print(f"Fonts ready: {TARGET} ({len(manifest_files)} cached assets)")
