@@ -20,7 +20,7 @@ concurrency:
   group: arya-windows-${{ github.ref }}
   cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   publish-windows:
     runs-on: windows-latest
@@ -123,6 +123,14 @@ jobs:
                   Copy-Item $_.FullName $destination -Force
                   $changedFiles += @{ Path = $relative; Sha256 = $hash }
                 }
+              }
+              # The desktop app extracts the updater helper from every update archive.
+              $updaterRelative = "AryaUpdater.exe"
+              if ($currentNames.ContainsKey($updaterRelative) -and -not ($changedFiles | Where-Object { $_.Path -eq $updaterRelative })) {
+                $updaterSource = Join-Path $currentRoot $updaterRelative
+                $updaterHash = (Get-FileHash $updaterSource -Algorithm SHA256).Hash.ToLowerInvariant()
+                Copy-Item $updaterSource (Join-Path $deltaRoot $updaterRelative) -Force
+                $changedFiles += @{ Path = $updaterRelative; Sha256 = $updaterHash }
               }
               $deletedFiles = @()
               foreach ($oldPath in $previousFiles.Keys) {
