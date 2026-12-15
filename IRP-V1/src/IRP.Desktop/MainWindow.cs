@@ -197,7 +197,7 @@ public sealed class MainWindow : Form
                 + "\nروش دریافت: " + updateKind
                 + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
                 + "\n\nتغییرات:\n" + notes
-                + "\n\nپس از دانلود، برنامه بسته و نسخه جدید نصب می‌شود. پایگاه‌داده و اطلاعات شما در مسیر جداگانه باقی می‌ماند.\n\nاکنون به‌روزرسانی شود؟",
+                + "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت شود؟",
                 "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
             if (answer != DialogResult.Yes)
             {
@@ -210,16 +210,22 @@ public sealed class MainWindow : Form
         }
         catch (HttpRequestException)
         {
+            _updateProgress.Visible = false;
+            _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
             if (showNoUpdate) MessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (TaskCanceledException)
         {
+            _updateProgress.Visible = false;
+            _updateDetails.Text = "";
             _status.Text = "بررسی یا دانلود به‌روزرسانی لغو شد.";
         }
         catch (Exception ex)
         {
+            _updateProgress.Visible = false;
+            _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
             if (showNoUpdate) MessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
