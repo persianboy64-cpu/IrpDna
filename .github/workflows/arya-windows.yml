@@ -28,6 +28,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Setup Python for local font assets
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Bundle Persian fonts for offline use
+        run: python scripts/download-fonts.py IRP-V1/src/IRP.Api/wwwroot/fonts
       - name: Restore API
         run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
       - name: Publish local API with SQLite
