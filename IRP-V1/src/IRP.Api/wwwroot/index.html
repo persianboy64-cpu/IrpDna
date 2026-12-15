@@ -218,7 +218,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="nav-label">گزارش‌گیری</div>
  <nav class="nav"><div class="nav-entry"><button data-page="reports"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-reports"></use></svg></span>گزارش و خروجی Excel</button><button type="button" class="nav-add" aria-label="افزودن نگاشت مبنا" title="تعریف نگاشت مبنا" onclick="quickAdd('reports')">+</button></div></nav>
  <div class="nav-label">پیکربندی</div>
- <nav class="nav"><div class="nav-entry"><button data-page="users" id="usersNav" hidden><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-users"></use></svg></span>کاربران و دسترسی‌ها</button><button type="button" class="nav-add" aria-label="افزودن کاربران و دسترسی‌ها" title="افزودن سریع" onclick="quickAdd('users')">+</button></div><div class="nav-entry"><button data-page="diagnostics"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-diagnostics"></use></svg></span>عیب‌یابی و بنچمارک</button></div><div class="nav-entry"><button data-page="appearance"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-appearance"></use></svg></span>پوسته و ظاهر</button></div><div class="nav-entry"><button data-page="settings"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-settings"></use></svg></span>تنظیمات شرکت</button></div></nav>
+ <nav class="nav"><div class="nav-entry"><button data-page="users" id="usersNav" hidden><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-users"></use></svg></span>کاربران و دسترسی‌ها</button><button type="button" class="nav-add" aria-label="افزودن کاربران و دسترسی‌ها" title="افزودن سریع" onclick="quickAdd('users')">+</button></div><div class="nav-entry"><button data-page="diagnostics"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-diagnostics"></use></svg></span>عیب‌یابی و بنچمارک</button></div><div class="nav-entry"><button data-page="settings"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-settings"></use></svg></span>تنظیمات نرم‌افزار</button></div></nav>
  </div>
  <div class="side-foot">نسخه پیش‌نمایش · build 2026.12.09.4<br><span id="sideUser">کاربر سامانه</span></div>
 <button type="button" class="menu-close" onclick="closeMenu()" aria-label="بستن منو">×</button>
@@ -379,7 +379,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="panel-head"><h2>درخواست‌های ثبت‌شده در سرور</h2><span class="muted">نمونه‌های اخیر؛ حداکثر ۱۰۰۰ درخواست در حافظه سرویس</span></div><div class="table-wrap"><table><thead><tr><th>زمان UTC</th><th>شناسه درخواست</th><th>روش</th><th>مسیر</th><th>وضعیت</th><th>مدت</th></tr></thead><tbody id="diagServerRows"><tr><td colspan="6" class="empty">برای دریافت گزارش، آزمون را اجرا کنید.</td></tr></tbody></table></div></div>
   </section>
   <section class="page" id="page-settings">
-   <div class="page-title"><div><h1>تنظیمات شرکت</h1><p>تنظیمات عمومی نمایش، واحدها و محاسبات سامانه</p></div></div>
+   <div class="page-title"><div><h1>تنظیمات نرم‌افزار</h1><p>تمام تنظیمات سامانه در گروه‌های مستقل و یکپارچه</p></div></div>
+   <h2 class="settings-group-title">عمومی و محاسبات</h2>
    <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
      <div class="form-grid">
@@ -394,6 +395,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
      <p class="muted" style="font-size:11px;margin:12px 0 0">تغییرات پس از انتخاب یا ویرایش، به‌صورت خودکار ذخیره می‌شوند.</p>
     </form>
    </div>
+   <h2 class="settings-group-title">حساب و امنیت</h2>
    <div class="panel" style="margin-top:16px">
     <h3 style="font-size:14px;margin:0 0 12px">تغییر رمز عبور حساب خود</h3>
     <form id="selfPasswordForm">
@@ -406,9 +408,25 @@ button,input,select,textarea{font-family:var(--ui-font)}
     </form>
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
-  </section>
-  <section class="page" id="page-users">
-   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
+
+   <h2 class="settings-group-title">ظاهر و تجربه کاربری</h2>
+
+   <div class="page-title"><div><h1>پوسته و ظاهر</h1><p>حالت نمایش و رنگ‌بندی محیط کار را مطابق سلیقه خود تنظیم کنید.</p></div></div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>حالت نمایش</h3><small>انتخاب کنید روشنایی برنامه چگونه تنظیم شود</small></div>
+    <div class="theme-mode-grid">
+     <button type="button" class="theme-mode-option" data-theme-mode="light" aria-pressed="false"><span style="font-size:22px">☀️</span><strong>روشن</strong><small>همیشه روشن</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="dark" aria-pressed="false"><span style="font-size:22px">🌙</span><strong>تاریک</strong><small>همیشه تاریک</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="system" aria-pressed="false"><span style="font-size:22px">💻</span><strong>پیروی از سیستم</strong><small>هماهنگ با دستگاه</small></button>
+     <button type="button" class="theme-mode-option" data-theme-mode="auto" aria-pressed="false"><span style="font-size:22px">🌗</span><strong>خودکار</strong><small>روشن ۷ تا ۱۹، تاریک در ساعات دیگر</small></button>
+    </div>
+    <p class="muted" id="themeModeHelp" style="font-size:11px;margin:14px 0 0">حالت نمایش انتخاب‌شده ذخیره می‌شود.</p>
+   </div>
+   <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head"><h3>رنگ‌بندی پوسته</h3><small>رنگ اصلی و نوار کناری برنامه</small></div>
+    <div class="theme-skin-grid">
+     <button type="button" class="theme-skin-option" data-skin-choice="ocean" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#4778f5"></i><i style="background:#2bb6bd"></i><i style="background:#101c33"></i></span><span><b>اقیانوسی</b><br><small class="muted">آبی و فیروزه‌ای</small></span></button>
+     <button type="button" class="theme-skin-option" data-skin-choice="emerald" aria-pressed="false"><span class="theme-skin-dots"><i style="background:#159b75"></i><i style="background:#35b89b"></i><i style="background:#102d2b"></i></span><span><b>زمردی</b><br><sma>
    <div class="panel">
     <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
     <form id="userForm">
@@ -519,6 +537,23 @@ if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='s
 applyAppearance();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 const $=id=>document.getElementById(id);
+function postDesktopUpdateSettings(){
+ if(!window.chrome?.webview)return;
+ const payload={type:'arya-update-settings',enabled:$('updateAutoEnabled')?.checked??true,startTime:$('updateStartTime')?.value||'02:00',endTime:$('updateEndTime')?.value||'05:00',intervalMinutes:Number($('updateIntervalMinutes')?.value||60)};
+ window.chrome.webview.postMessage(payload);
+ const state=$('desktopUpdateState');if(state)state.textContent='تنظیمات ذخیره شد.';
+}
+function requestDesktopUpdateCheck(){if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ وضعیت دانلود در نوار پایین برنامه نمایش داده می‌شود.'}}
+if(window.chrome?.webview){
+ const updatePanel=$('desktopUpdateSettings');if(updatePanel)updatePanel.hidden=false;
+ window.chrome.webview.addEventListener('message',event=>{
+  const data=event.data;if(data?.type!=='arya-update-preferences')return;
+  $('updateAutoEnabled').checked=!!data.enabled;$('updateStartTime').value=data.startTime||'02:00';$('updateEndTime').value=data.endTime||'05:00';$('updateIntervalMinutes').value=String(data.intervalMinutes||60);
+  const state=$('desktopUpdateState');if(state)state.textContent=data.enabled?'به‌روزرسانی خودکار فعال است.':'به‌روزرسانی خودکار غیرفعال است.';
+ });
+ ['updateAutoEnabled','updateStartTime','updateEndTime','updateIntervalMinutes'].forEach(id=>$(id)?.addEventListener('change',postDesktopUpdateSettings));
+}else{const info=$('webUpdateInfo');if(info)info.hidden=false;}
+
 function normalizeCurrencyOptions(){
  const el=$('settingCurrency');if(!el)return;
  el.setAttribute('lang','fa');el.setAttribute('dir','rtl');el.setAttribute('translate','no');
@@ -689,7 +724,7 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات شرکت',diagnostics:'عیب‌یابی و بنچمارک',appearance:'پوسته و ظاهر'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات نرم‌افزار',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 function quickAdd(page){
  if(page==='reports'){go(page);requestAnimationFrame(()=>{$('baseMappingPanel')?.scrollIntoView({behavior:'smooth',block:'center'});$('mapCargo')?.focus({preventScroll:true})});return}
