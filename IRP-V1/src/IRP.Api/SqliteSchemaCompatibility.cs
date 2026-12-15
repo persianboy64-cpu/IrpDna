@@ -19,6 +19,35 @@ public static class SqliteSchemaCompatibility
         if (openedHere) await connection.OpenAsync(cancellationToken);
         try
         {
+            await ExecuteAsync(connection, """
+                CREATE TABLE IF NOT EXISTS "BaseMappings" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT,
+                    "CargoType" TEXT NOT NULL,
+                    "Pella" TEXT NOT NULL,
+                    "MatchKey" TEXT NOT NULL,
+                    "BaseName" TEXT NOT NULL,
+                    "BaseCategoryId" INTEGER NULL,
+                    "UpdatedAtUtc" TEXT NOT NULL
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_BaseMappings_MatchKey" ON "BaseMappings" ("MatchKey");
+                CREATE TABLE IF NOT EXISTS "RawScaleRecords" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT,
+                    "ServiceNumber" INTEGER NOT NULL DEFAULT 0,
+                    "CargoType" TEXT NOT NULL,
+                    "OperationDate" TEXT NOT NULL,
+                    "OperationTime" TEXT NOT NULL,
+                    "Weight" NUMERIC NOT NULL,
+                    "VehiclePlate" TEXT NOT NULL,
+                    "VehiclePlateNormalized" TEXT NOT NULL,
+                    "Pella" TEXT NOT NULL,
+                    "BaseName" TEXT NOT NULL,
+                    "BaseCategoryName" TEXT NOT NULL DEFAULT '',
+                    "CarrierDeviceCode" TEXT NOT NULL,
+                    "LoadingDeviceCode" TEXT NOT NULL,
+                    "CreatedAtUtc" TEXT NOT NULL
+                );
+                """, cancellationToken);
+
             await EnsureColumnAsync(connection, "Devices", "OwnerName", "TEXT NULL", cancellationToken);
             await EnsureColumnAsync(connection, "Devices", "IdentityMode", "TEXT NOT NULL DEFAULT 'name'", cancellationToken);
             await EnsureColumnAsync(connection, "Devices", "LicensePlate", "TEXT NULL", cancellationToken);
@@ -38,6 +67,13 @@ public static class SqliteSchemaCompatibility
             await EnsureColumnAsync(connection, "RawScaleRecords", "ServiceNumber", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
             await EnsureColumnAsync(connection, "RawScaleRecords", "BaseCategoryName", "TEXT NOT NULL DEFAULT ''", cancellationToken);
             await EnsureColumnAsync(connection, "BaseMappings", "BaseCategoryId", "INTEGER NULL", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "Language", "TEXT NOT NULL DEFAULT 'fa'", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "CalendarType", "TEXT NOT NULL DEFAULT 'jalali'", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "CompanyName", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "WeightUnit", "TEXT NOT NULL DEFAULT 'ton'", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "CurrencyUnit", "TEXT NOT NULL DEFAULT 'rial'", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "RetentionPercent", "NUMERIC NOT NULL DEFAULT 10", cancellationToken);
+            await EnsureColumnAsync(connection, "CompanySettings", "UpdatedAtUtc", "TEXT NOT NULL DEFAULT ''", cancellationToken);
 
             await ExecuteAsync(connection, """
                 CREATE TABLE IF NOT EXISTS "ContractorStatusHistories" (
