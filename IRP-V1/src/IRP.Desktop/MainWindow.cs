@@ -153,12 +153,6 @@ public sealed class MainWindow : Form
             var manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>();
             if (manifest is null || !Version.TryParse(NormalizeVersion(manifest.Version), out var latest))
                 throw new InvalidDataException("اطلاعات نسخه جدید معتبر نیست.");
-            if (!Uri.TryCreate(manifest.DownloadUrl, UriKind.Absolute, out var downloadUri) ||
-                downloadUri.Scheme != Uri.UriSchemeHttps ||
-                downloadUri.Host != "github.com" ||
-                !IsSha256(manifest.Sha256))
-                throw new InvalidDataException("نشانی یا شناسه صحت فایل به‌روزرسانی معتبر نیست.");
-
             var current = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0);
             if (latest <= current)
             {
@@ -169,11 +163,32 @@ public sealed class MainWindow : Form
                 return;
             }
 
+            var currentVersion = current.ToString(3);
+            var useDelta = manifest.IsDelta &&
+                string.Equals(NormalizeVersion(manifest.DeltaFromVersion), currentVersion, StringComparison.OrdinalIgnoreCase);
+            var selectedUrl = useDelta
+                ? manifest.DownloadUrl
+                : (!string.IsNullOrWhiteSpace(manifest.FullDownloadUrl) ? manifest.FullDownloadUrl : manifest.DownloadUrl);
+            var selectedHash = useDelta
+                ? manifest.Sha256
+                : (!string.IsNullOrWhiteSpace(manifest.FullSha256) ? manifest.FullSha256 : manifest.Sha256);
+            var selectedSize = useDelta
+                ? manifest.SizeBytes
+                : (manifest.FullSizeBytes > 0 ? manifest.FullSizeBytes : manifest.SizeBytes);
+
+            if (!Uri.TryCreate(selectedUrl, UriKind.Absolute, out var downloadUri) ||
+                downloadUri.Scheme != Uri.UriSchemeHttps ||
+                downloadUri.Host != "github.com" ||
+                !IsSha256(selectedHash))
+                throw new InvalidDataException("نشانی یا شناسه صحت فایل به‌روزرسانی معتبر نیست.");
+
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
+            var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
             var answer = MessageBox.Show(this,
                 "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
                 + "\nنسخه جدید: " + latest.ToString(3)
-                + (manifest.SizeBytes > 0 ? "\nحجم تقریبی: " + FormatBytes(manifest.SizeBytes) : "")
+                + "\nروش دریافت: " + updateKind
+                + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
                 + "\n\nتغییرات:\n" + notes
                 + "\n\nپس از دانلود، برنامه بسته و نسخه جدید نصب می‌شود. پایگاه‌داده و اطلاعات شما در مسیر جداگانه باقی می‌ماند.\n\nاکنون به‌روزرسانی شود؟",
                 "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
@@ -183,7 +198,7 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, manifest.Sha256);
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash);
         }
         catch (HttpRequestException)
         {
@@ -339,6 +354,11 @@ public sealed class MainWindow : Form
         public string Sha256 { get; set; } = "";
         public string ReleaseNotes { get; set; } = "";
         public long SizeBytes { get; set; }
+        public bool IsDelta { get; set; }
+        public string DeltaFromVersion { get; set; } = "";
+        public string FullDownloadUrl { get; set; } = "";
+        public string FullSha256 { get; set; } = "";
+        public long FullSizeBytes { get; set; }
     }
 
     private sealed class UpdateProgressDialog : Form
