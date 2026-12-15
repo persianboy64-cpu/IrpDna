@@ -146,6 +146,12 @@ jobs:
             Write-Host "Delta generation unavailable; publishing full-package update instead: $($_.Exception.Message)"
           }
 
+          if ($isDelta -and $deltaSize -ge [long]($fullSize * 0.8)) {
+            Write-Host "Package comparison did not save enough bandwidth; use the complete package."
+            $isDelta = $false
+            $deltaFromVersion = ""
+          }
+
           if (-not $isDelta) {
             Copy-Item $fullArchive $deltaArchive -Force
             $deltaHash = $fullHash
