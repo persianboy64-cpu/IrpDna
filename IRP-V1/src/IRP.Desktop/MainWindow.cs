@@ -14,7 +14,13 @@ namespace AryaContractorManagement;
 public sealed class MainWindow : Form
 {
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
-    private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...");
+    private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...") { Spring = true };
+    private readonly ToolStripStatusLabel _updateDetails = new("") { AutoSize = true };
+    private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 150, Minimum = 0, Maximum = 1000, Visible = false };
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 30000 };
+    private UpdatePreferences _updatePreferences = new();
+    private DateTime _nextAutomaticCheckAt = DateTime.MinValue;
+    private bool _pendingUpdateReady;
     private readonly string _dataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AryaContractorManagement", "Data");
@@ -45,14 +51,17 @@ public sealed class MainWindow : Form
         var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
         _status.ForeColor = Color.White;
         strip.Items.Add(_status);
+        strip.Items.Add(_updateProgress);
+        strip.Items.Add(_updateDetails);
         Controls.Add(_web);
         Controls.Add(menu);
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
         menu.Dock = DockStyle.Top;
 
+        _updateTimer.Tick += async (_, _) => await RunScheduledUpdateCheckAsync();
         Load += async (_, _) => await InitializeOfflineAsync();
-        FormClosed += (_, _) => StopLocalServer();
+        FormClosed += (_, _) => { _updateTimer.Stop(); StopLocalServer(); };
     }
 
     private async Task InitializeOfflineAsync()
@@ -60,6 +69,8 @@ public sealed class MainWindow : Form
         try
         {
             Directory.CreateDirectory(_dataDirectory);
+            _updatePreferences = LoadUpdatePreferences();
+            _nextAutomaticCheckAt = DateTime.Now.AddSeconds(15);
             var serverDirectory = Path.Combine(AppContext.BaseDirectory, "LocalServer");
             var serverExe = Path.Combine(serverDirectory, "IRP.Api.exe");
             if (!File.Exists(serverExe))
@@ -96,6 +107,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
                 if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) &&
@@ -114,8 +126,10 @@ public sealed class MainWindow : Form
                 _status.Text = e.IsSuccess
                     ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
                     : "بارگذاری رابط آریا ناموفق بود.";
+                if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };
             _web.Source = new Uri(LocalUrl);
+            _updateTimer.Start();
 
             if (_lanMode)
             {
@@ -129,8 +143,7 @@ public sealed class MainWindow : Form
                     "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
             }
 
-            // Check quietly at startup; users can also run the check from the Program menu.
-            _ = CheckForUpdatesAsync(showNoUpdate: false);
+            // Scheduled silent checks run only inside the time window chosen in Settings.
         }
         catch (Exception ex)
         {
@@ -141,7 +154,7 @@ public sealed class MainWindow : Form
         }
     }
 
-    private async Task CheckForUpdatesAsync(bool showNoUpdate)
+    private async Task CheckForUpdatesAsync(bool showNoUpdate, bool automatic = false)
     {
         if (_updateCheckRunning) return;
         _updateCheckRunning = true;
@@ -185,6 +198,8 @@ public sealed class MainWindow : Form
 
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
+            if (!automatic)
+            {
             var answer = MessageBox.Show(this,
                 "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
                 + "\nنسخه جدید: " + latest.ToString(3)
@@ -198,8 +213,9 @@ public sealed class MainWindow : Form
                 _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
                 return;
             }
+            }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash);
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic);
         }
         catch (HttpRequestException)
         {
@@ -223,37 +239,54 @@ public sealed class MainWindow : Form
         }
     }
 
-    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash)
+    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash, long expectedSize, bool silent)
     {
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
         var archivePath = Path.Combine(updateDirectory, "arya-update-" + Guid.NewGuid().ToString("N") + ".zip");
-        using var progressDialog = new UpdateProgressDialog();
-        progressDialog.Show(this);
+        _updateProgress.Visible = true;
+        _updateProgress.Style = ProgressBarStyle.Continuous;
+        _updateProgress.Value = 0;
+        _updateDetails.Text = expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت";
+        _status.Text = silent ? "دریافت خودکار به‌روزرسانی در پس‌زمینه..." : "در حال دریافت به‌روزرسانی...";
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
-            using var response = await UpdateHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, progressDialog.CancellationToken);
+            using var response = await UpdateHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength;
-            await using var input = await response.Content.ReadAsStreamAsync(progressDialog.CancellationToken);
+            var total = response.Content.Headers.ContentLength ?? (expectedSize > 0 ? expectedSize : (long?)null);
+            await using var input = await response.Content.ReadAsStreamAsync();
             await using var output = new FileStream(archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
             var buffer = new byte[1024 * 128];
             long received = 0;
             while (true)
             {
-                var count = await input.ReadAsync(buffer, progressDialog.CancellationToken);
+                var count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length));
                 if (count == 0) break;
-                await output.WriteAsync(buffer.AsMemory(0, count), progressDialog.CancellationToken);
+                await output.WriteAsync(buffer.AsMemory(0, count));
                 received += count;
-                progressDialog.Report(received, total);
+                if (total is > 0)
+                {
+                    var value = (int)Math.Clamp(received * 1000 / total.Value, 0, 1000);
+                    _updateProgress.Value = value;
+                    _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)}";
+                }
+                else
+                {
+                    _updateDetails.Text = FormatBytes(received);
+                }
+                _status.Text = "دریافت به‌روزرسانی در پس‌زمینه؛ برنامه قابل استفاده است.";
+                Application.DoEvents();
             }
-            await output.FlushAsync(progressDialog.CancellationToken);
-            progressDialog.Complete();
+            await output.FlushAsync();
+            _updateProgress.Value = 1000;
+            _updateDetails.Text = "۱۰۰٪ · بررسی صحت فایل";
         }
         catch
         {
             try { if (File.Exists(archivePath)) File.Delete(archivePath); } catch { }
+            _updateProgress.Visible = false;
+            _updateDetails.Text = "";
             throw;
         }
 
@@ -286,10 +319,101 @@ public sealed class MainWindow : Form
         start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         start.ArgumentList.Add(expectedHash);
         if (_lanMode) start.ArgumentList.Add("--lan");
+        if (silent) start.ArgumentList.Add("--silent");
         var updaterProcess = Process.Start(start) ?? throw new InvalidOperationException("ابزار نصب به‌روزرسانی اجرا نشد.");
         updaterProcess.Dispose();
-        _status.Text = "به‌روزرسانی آماده نصب است؛ برنامه در حال بسته‌شدن...";
-        Close();
+        _pendingUpdateReady = true;
+        _updateProgress.Visible = false;
+        _updateDetails.Text = "آماده نصب";
+        _status.Text = "به‌روزرسانی دریافت شد؛ نصب بی‌صدا پس از خروج عادی از برنامه انجام می‌شود.";
+    }
+
+    private string UpdatePreferencesPath => Path.Combine(_dataDirectory, "update-preferences.json");
+
+    private UpdatePreferences LoadUpdatePreferences()
+    {
+        try
+        {
+            if (File.Exists(UpdatePreferencesPath))
+                return JsonSerializer.Deserialize<UpdatePreferences>(File.ReadAllText(UpdatePreferencesPath)) ?? new UpdatePreferences();
+        }
+        catch { }
+        return new UpdatePreferences();
+    }
+
+    private void SaveUpdatePreferences()
+    {
+        Directory.CreateDirectory(_dataDirectory);
+        File.WriteAllText(UpdatePreferencesPath, JsonSerializer.Serialize(_updatePreferences, new JsonSerializerOptions { WriteIndented = true }));
+        _nextAutomaticCheckAt = DateTime.Now.AddSeconds(5);
+    }
+
+    private void HandleWebMessage(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("type", out var typeElement)) return;
+            var type = typeElement.GetString();
+            if (type == "arya-update-settings")
+            {
+                _updatePreferences.Enabled = root.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean();
+                _updatePreferences.StartTime = root.TryGetProperty("startTime", out var start) ? start.GetString() ?? "02:00" : "02:00";
+                _updatePreferences.EndTime = root.TryGetProperty("endTime", out var end) ? end.GetString() ?? "05:00" : "05:00";
+                _updatePreferences.IntervalMinutes = root.TryGetProperty("intervalMinutes", out var interval) ? Math.Clamp(interval.GetInt32(), 15, 360) : 60;
+                SaveUpdatePreferences();
+                _status.Text = _updatePreferences.Enabled ? "زمان‌بندی به‌روزرسانی خودکار ذخیره شد." : "به‌روزرسانی خودکار غیرفعال است.";
+            }
+            else if (type == "arya-check-updates")
+            {
+                _ = CheckForUpdatesAsync(showNoUpdate: true, automatic: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "ذخیره تنظیمات به‌روزرسانی ناموفق بود: " + ex.Message;
+        }
+    }
+
+    private void SendUpdatePreferencesToWebView()
+    {
+        if (_web.CoreWebView2 is null) return;
+        var payload = JsonSerializer.Serialize(new
+        {
+            type = "arya-update-preferences",
+            enabled = _updatePreferences.Enabled,
+            startTime = _updatePreferences.StartTime,
+            endTime = _updatePreferences.EndTime,
+            intervalMinutes = _updatePreferences.IntervalMinutes
+        });
+        _web.CoreWebView2.PostWebMessageAsJson(payload);
+    }
+
+    private async Task RunScheduledUpdateCheckAsync()
+    {
+        if (_updateCheckRunning || _pendingUpdateReady || !_updatePreferences.Enabled) return;
+        var now = DateTime.Now;
+        if (now < _nextAutomaticCheckAt || !IsWithinUpdateWindow(now)) return;
+        _nextAutomaticCheckAt = now.AddMinutes(Math.Clamp(_updatePreferences.IntervalMinutes, 15, 360));
+        await CheckForUpdatesAsync(showNoUpdate: false, automatic: true);
+    }
+
+    private bool IsWithinUpdateWindow(DateTime now)
+    {
+        if (!TimeOnly.TryParse(_updatePreferences.StartTime, out var start) ||
+            !TimeOnly.TryParse(_updatePreferences.EndTime, out var end)) return false;
+        var current = TimeOnly.FromDateTime(now);
+        if (start == end) return true;
+        return start < end ? current >= start && current <= end : current >= start || current <= end;
+    }
+
+    private sealed class UpdatePreferences
+    {
+        public bool Enabled { get; set; } = true;
+        public string StartTime { get; set; } = "02:00";
+        public string EndTime { get; set; } = "05:00";
+        public int IntervalMinutes { get; set; } = 60;
     }
 
     private static string NormalizeVersion(string value)
