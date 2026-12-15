@@ -167,9 +167,9 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            var deltaBaseMatches =
-                Version.TryParse(NormalizeVersion(manifest.DeltaFromVersion), out var deltaBaseVersion) &&
-                deltaBaseVersion == current;
+            var deltaBaseMatches = manifest.DeltaFromVersions.Any(version =>
+                Version.TryParse(NormalizeVersion(version), out var supportedBase) && supportedBase == current) ||
+                (Version.TryParse(NormalizeVersion(manifest.DeltaFromVersion), out var legacyBase) && legacyBase == current);
             var useDelta = manifest.IsDelta && deltaBaseMatches;
             var selectedUrl = useDelta
                 ? manifest.DownloadUrl
@@ -483,6 +483,7 @@ public sealed class MainWindow : Form
         public long SizeBytes { get; set; }
         public bool IsDelta { get; set; }
         public string DeltaFromVersion { get; set; } = "";
+        public List<string> DeltaFromVersions { get; set; } = [];
         public string FullDownloadUrl { get; set; } = "";
         public string FullSha256 { get; set; } = "";
         public long FullSizeBytes { get; set; }
