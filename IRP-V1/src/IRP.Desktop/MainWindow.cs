@@ -255,6 +255,7 @@ public sealed class MainWindow : Form
             await using var input = await response.Content.ReadAsStreamAsync();
             await using var output = new FileStream(archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
             var buffer = new byte[1024 * 128];
+            var downloadClock = Stopwatch.StartNew();
             long received = 0;
             while (true)
             {
@@ -266,7 +267,12 @@ public sealed class MainWindow : Form
                 {
                     var value = (int)Math.Clamp(received * 1000 / total.Value, 0, 1000);
                     _updateProgress.Value = value;
-                    _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)}";
+                    var bytesPerSecond = received / Math.Max(1, downloadClock.Elapsed.TotalSeconds);
+                    var remainingSeconds = bytesPerSecond > 0 ? (total.Value - received) / bytesPerSecond : 0;
+                    var remaining = TimeSpan.FromSeconds(Math.Max(0, remainingSeconds));
+                    var eta = remaining.TotalHours >= 1 ? remaining.ToString(@"hh\\:mm\\:ss") : remaining.ToString(@"mm\\:ss");
+                    var speed = FormatBytes((long)bytesPerSecond) + "/s";
+                    _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
                 }
                 else
                 {
