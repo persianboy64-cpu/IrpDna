@@ -270,7 +270,7 @@ public sealed class MainWindow : Form
                     var bytesPerSecond = received / Math.Max(1, downloadClock.Elapsed.TotalSeconds);
                     var remainingSeconds = bytesPerSecond > 0 ? (total.Value - received) / bytesPerSecond : 0;
                     var remaining = TimeSpan.FromSeconds(Math.Max(0, remainingSeconds));
-                    var eta = remaining.TotalHours >= 1 ? remaining.ToString(@"hh\\:mm\\:ss") : remaining.ToString(@"mm\\:ss");
+                    var eta = remaining.TotalHours >= 1 ? remaining.ToString(@"hh\:mm\:ss") : remaining.ToString(@"mm\:ss");
                     var speed = FormatBytes((long)bytesPerSecond) + "/s";
                     _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
                 }
