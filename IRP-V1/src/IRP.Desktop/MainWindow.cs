@@ -167,7 +167,7 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            var deltaBaseMatches = manifest.DeltaFromVersions.Any(version =>
+            var deltaBaseMatches = (manifest.DeltaFromVersions ?? []).Any(version =>
                 Version.TryParse(NormalizeVersion(version), out var supportedBase) && supportedBase == current) ||
                 (Version.TryParse(NormalizeVersion(manifest.DeltaFromVersion), out var legacyBase) && legacyBase == current);
             var useDelta = manifest.IsDelta && deltaBaseMatches;
