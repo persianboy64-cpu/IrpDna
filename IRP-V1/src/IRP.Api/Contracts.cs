@@ -14,7 +14,7 @@ public sealed record ContractorStatusInput(bool IsActive, DateOnly EffectiveFrom
 public sealed record DeviceInput(string Code, string? Name, string Type, string WorkRole, int? ContractorId, string? IdentityMode = "name", string? LicensePlate = null, string? OwnerName = null);
 public sealed record DeviceStatusInput(bool IsActive);
 public sealed record RateInput(DateOnly EffectiveDate, string DeviceCode, string RateType, decimal Amount);
-public sealed record WeightInput(DateOnly OperationDate, string DeviceCode, string BaseName, string WorkGroup, decimal Weight, int Services, string? SourceReference = null);
+public sealed record WeightInput(DateOnly OperationDate, string DeviceCode, string BaseName, string WorkGroup, decimal Weight, int Services, string? SourceReference = null, string? BaseCategoryName = null);
 public sealed record HoursInput(DateOnly OperationDate, string DeviceCode, decimal RegularHours, decimal OvertimeHours);
 public sealed record FuelInput(DateOnly OperationDate, string DeviceCode, decimal Purchase, decimal Consumption);
 public sealed record LoginInput(string Username, string Password);

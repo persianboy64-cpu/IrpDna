@@ -622,12 +622,14 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db) => {
     if (device is null) return Results.BadRequest("دستگاه فعال با این کد یافت نشد.");
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
         return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
-    if (input.Weight < 0 || input.Services < 0 || string.IsNullOrWhiteSpace(input.BaseName)) return Results.BadRequest("وزن، خدمات یا مبنا معتبر نیست.");
+    var categoryName = input.BaseCategoryName?.Trim() ?? "";
+    if (input.Weight < 0 || input.Services < 0 || (string.IsNullOrWhiteSpace(categoryName) && string.IsNullOrWhiteSpace(input.BaseName))) return Results.BadRequest("وزن، خدمات یا دسته‌بندی معتبر نیست.");
+    if (!string.IsNullOrWhiteSpace(categoryName) && !await db.BaseCategories.AnyAsync(x => x.Name == categoryName && x.IsActive)) return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
     var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
     var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
     var storedWeight = companySettings.WeightUnit == "kg" ? input.Weight / 1000m : input.Weight;
-    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = input.BaseName.Trim(), WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
+    var entity = new WeightOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, BaseName = string.IsNullOrWhiteSpace(categoryName) ? input.BaseName.Trim() : "", BaseCategoryName = categoryName, WorkGroup = input.WorkGroup?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
 
@@ -636,11 +638,13 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);
     if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
-    if(input.Weight<0||input.Services<0||string.IsNullOrWhiteSpace(input.BaseName))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
+    var categoryName=input.BaseCategoryName?.Trim()??"";
+    if(input.Weight<0||input.Services<0||(string.IsNullOrWhiteSpace(categoryName)&&string.IsNullOrWhiteSpace(input.BaseName)))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
+    if(!string.IsNullOrWhiteSpace(categoryName)&&!await db.BaseCategories.AnyAsync(x=>x.Name==categoryName&&x.IsActive))return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
     var rate=await db.Rates.Where(x=>x.EffectiveDate<=input.OperationDate&&x.RateType=="وزنی"&&(x.DeviceCode==input.DeviceCode||x.DeviceCode=="")).OrderByDescending(x=>x.EffectiveDate).ThenByDescending(x=>x.DeviceCode!="").FirstOrDefaultAsync();
     var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
     var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
-    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.BaseName=input.BaseName.Trim();entity.WorkGroup=input.WorkGroup?.Trim()??"";entity.Weight=weight;entity.Services=input.Services;entity.UnitRate=rate?.Amount??0m;entity.Amount=weight*entity.UnitRate;entity.SourceReference=input.SourceReference;
+    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.BaseName=string.IsNullOrWhiteSpace(categoryName)?input.BaseName.Trim():"";entity.BaseCategoryName=categoryName;entity.WorkGroup=input.WorkGroup?.Trim()??"";entity.Weight=weight;entity.Services=input.Services;entity.UnitRate=rate?.Amount??0m;entity.Amount=weight*entity.UnitRate;entity.SourceReference=input.SourceReference;
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/weight/{id:long}", async (long id, IrpDb db) => {
