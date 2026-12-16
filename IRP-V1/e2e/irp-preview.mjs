@@ -188,7 +188,10 @@ try {
     await page.evaluate(() => loadBaseMappings());
     await go('weight');
     await page.locator('#weightDevice').selectOption(deviceCode);
-    await page.locator('#weightBase').selectOption(weightBase);
+    assert.equal(await page.locator('#weightBase').count(), 0, 'Legacy base dropdown must be removed');
+    const categoryOptions = await page.locator('#weightCategory option').evaluateAll(options => options.map(option => option.value));
+    assert.ok(categoryOptions.includes(categoryEdited), 'Weight category dropdown must load active categories from the database');
+    await page.locator('#weightCategory').selectOption(categoryEdited);
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#weightForm input[name=operationDate]', date);
     await page.locator('#weightForm [name=weight]').fill('10');
@@ -198,7 +201,7 @@ try {
     await page.locator('#page-records button[onclick="refreshRecords(this)"]').click();
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
-    promptAnswers = [date, deviceCode, weightBase, '12', '2'];
+    promptAnswers = [date, deviceCode, categoryEdited, '12', '2'];
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
     await row.getByRole('button', { name: 'ویرایش' }).click();
     const updateResponse = await updateResponsePromise;
