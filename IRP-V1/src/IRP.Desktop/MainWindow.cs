@@ -78,6 +78,8 @@ public sealed class MainWindow : Form
             start.Environment["ASPNETCORE_URLS"] = _lanMode ? "http://0.0.0.0:5187" : LocalUrl;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             start.Environment["IRP_STORAGE"] = "sqlite";
+            // Keep authentication disabled in the pre-release desktop build; the final release will restore it.
+            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "true";
             start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
