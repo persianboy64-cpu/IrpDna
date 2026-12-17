@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows.Forms;
+using System.IO.Pipes;
+using System.Text;
 
 internal sealed class UpdateManagerForm : Form
 {
@@ -82,7 +84,7 @@ internal sealed class UpdateManagerForm : Form
 
         _check.Click += async (_, _) => await CheckUpdatesAsync();
         _download.Click += async (_, _) => await DownloadAsync();
-        _install.Click += (_, _) => StartInstallation();
+        _install.Click += async (_, _) => await StartInstallationAsync();
         _browse.Click += (_, _) => BrowseInstallDirectory();
         _close.Click += (_, _) => Close();
         Shown += (_, _) => DetectInstallDirectory();
@@ -331,7 +333,7 @@ internal sealed class UpdateManagerForm : Form
         return string.Equals(hash, _selectedHash, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void StartInstallation()
+    private async Task StartInstallationAsync()
     {
         if (_busy || !File.Exists(_selectedFile) || !IsValidInstallDirectory(_installPath.Text)) return;
         try
@@ -346,13 +348,27 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
             start.ArgumentList.Add("--installer");
-            var running = Process.GetProcessesByName("AryaContractorManagement");
-            if (running.Length > 0)
+            using var running = Process.GetProcessesByName("AryaContractorManagement").FirstOrDefault();
+            if (running is not null)
             {
                 var answer = PersianFormMessageBox.Show(
-                    "برای نصب نسخه جدید، آریا باید بسته شود. پس از تأیید، نصب‌کننده منتظر بسته‌شدن برنامه می‌ماند. ادامه می‌دهید؟",
+                    "برای نصب نسخه جدید، آریا باید ابتدا همه اطلاعات و عملیات جاری را ذخیره کند. پس از تأیید، پیام آماده‌سازی به برنامه ارسال می‌شود. ادامه می‌دهید؟",
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                 if (answer != DialogResult.Yes) return;
+
+                _status.Text = "در انتظار ذخیره اطلاعات و اعلام آمادگی آریا...";
+                _install.Enabled = false;
+                using var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous);
+                await pipe.ConnectAsync(5000);
+                using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+                await writer.WriteLineAsync("PREPARE");
+                var response = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(70));
+                if (!string.Equals(response, "READY", StringComparison.Ordinal))
+                    throw new InvalidOperationException(response?.StartsWith("REJECT:", StringComparison.Ordinal) == true
+                        ? response.Substring("REJECT:".Length).Trim()
+                        : "آریا آمادگی خود برای به‌روزرسانی را تأیید نکرد.");
+                _status.Text = "آریا ذخیره‌سازی را تأیید کرد؛ در انتظار بسته‌شدن کامل برنامه...";
             }
             _ = Process.Start(start) ?? throw new InvalidOperationException("فرایند نصب به‌روزرسانی اجرا نشد.");
             _status.Text = "فرایند نصب اجرا شد؛ پنجره مدیریت بسته می‌شود.";
