@@ -8,9 +8,10 @@ using System.Windows.Forms;
 using System.IO.Pipes;
 using System.Text;
 
+ApplicationConfiguration.Initialize();
+
 if (args.Length < 4)
 {
-    ApplicationConfiguration.Initialize();
     Application.Run(new UpdateManagerForm());
     return 0;
 }
@@ -19,26 +20,35 @@ if (args.Length < 4)
 // to replace AryaUpdater.exe while this process is applying the update.
 if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
 {
-    var currentUpdater = Environment.ProcessPath
-        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
-    var stagingRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AryaContractorManagement", "Updater",
-        Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(stagingRoot);
-    var stagedUpdater = Path.Combine(stagingRoot, "AryaUpdater.exe");
-    File.Copy(currentUpdater, stagedUpdater, overwrite: false);
-
-    var stagedStart = new ProcessStartInfo(stagedUpdater)
+    try
     {
-        UseShellExecute = true,
-        WorkingDirectory = stagingRoot
-    };
-    foreach (var argument in args) stagedStart.ArgumentList.Add(argument);
-    stagedStart.ArgumentList.Add("--staged-updater");
-    _ = Process.Start(stagedStart)
-        ?? throw new InvalidOperationException("نسخه مستقل ابزار به‌روزرسانی اجرا نشد.");
-    return 0;
+        LaunchStagedUpdater(args);
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        var choice = PersianFormMessageBox.Show(
+            "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\\n\\n" + ex.Message +
+            "\\n\\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای آماده‌سازی نصب‌کننده\\nخیر: لغو به‌روزرسانی",
+            "آماده‌سازی نصب‌کننده آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (choice != DialogResult.Yes) return 4;
+
+        try
+        {
+            if (!int.TryParse(args[0], out var startupParentPid))
+                throw new InvalidDataException("شناسه فرایند آریا برای توقف اجباری معتبر نیست.");
+            await ForceStopAryaProcessesAsync(Path.GetFullPath(args[2]), startupParentPid);
+            LaunchStagedUpdater(args);
+            return 0;
+        }
+        catch (Exception retryError)
+        {
+            PersianFormMessageBox.Show(
+                "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\\n\\n" + retryError.Message,
+                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
 }
 
 if (!int.TryParse(args[0], out var parentPid))
@@ -332,6 +342,29 @@ catch (Exception ex)
         "\n\nنسخه فعلی تا حد امکان بازگردانی شده است. گزارش فنی: " + logPath,
         "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 1;
+}
+
+static void LaunchStagedUpdater(string[] arguments)
+{
+    var currentUpdater = Environment.ProcessPath
+        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+    var stagingRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Updater",
+        Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(stagingRoot);
+    var stagedUpdater = Path.Combine(stagingRoot, "AryaUpdater.exe");
+    File.Copy(currentUpdater, stagedUpdater, overwrite: false);
+
+    var stagedStart = new ProcessStartInfo(stagedUpdater)
+    {
+        UseShellExecute = true,
+        WorkingDirectory = stagingRoot
+    };
+    foreach (var argument in arguments) stagedStart.ArgumentList.Add(argument);
+    stagedStart.ArgumentList.Add("--staged-updater");
+    _ = Process.Start(stagedStart)
+        ?? throw new InvalidOperationException("نسخه مستقل ابزار به‌روزرسانی اجرا نشد.");
 }
 
 void BackupBeforeChange(string relative, string destination)
