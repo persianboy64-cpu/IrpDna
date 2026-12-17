@@ -371,6 +371,7 @@ try {
 
   await check('Full-screen settings hub, general settings and close controls work', async () => {
     await go('settings');
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-desktop-home.png', false);
     const frame = await page.locator('#page-settings').evaluate(el => {
       const r = el.getBoundingClientRect();
       return { position: getComputedStyle(el).position, width: r.width, height: r.height, viewportWidth: innerWidth, viewportHeight: innerHeight };
@@ -383,6 +384,7 @@ try {
     await page.locator('.settings-card-main').filter({ hasText: 'عمومی و محاسبات' }).click();
     await page.locator('#settingsDetailGeneral').waitFor({ state: 'visible' });
     await page.locator('#settingsCloseDetail').waitFor({ state: 'visible' });
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-desktop-general.png', false);
     await page.locator('#companySettingsReadOnlyHint').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#settingCompanyName').isDisabled(), true, 'Preview Manager must see general settings without editing privileges');
     const motion = await page.evaluate(() => ({ mode: document.documentElement.dataset.motion, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }));
@@ -414,6 +416,7 @@ try {
     await page.locator('.settings-card-main').filter({ hasText: 'حساب و امنیت' }).click();
     await page.locator('#settingsDetailSecurity').waitFor({ state: 'visible' });
     await page.locator('#selfPasswordForm').waitFor({ state: 'visible' });
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-security.png', false);
     assert.equal(await page.locator('#settingsUsersPanel').evaluate(el => el.hidden), true,
       'User administration must remain hidden in the preview Manager role');
     await page.locator('#settingsCloseDetail').click();
@@ -422,6 +425,7 @@ try {
     await page.locator('.settings-card-main').filter({ hasText: 'به‌روزرسانی' }).click();
     await page.locator('#settingsDetailUpdates').waitFor({ state: 'visible' });
     await page.locator('#webUpdateInfo').waitFor({ state: 'visible' });
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-updates.png', false);
     await page.locator('#settingsCloseDetail').click();
     await page.locator('#page-dashboard').waitFor({ state: 'visible' });
   });
@@ -430,6 +434,7 @@ try {
     await go('settings');
     await page.locator('.settings-card-main').filter({ hasText: 'ظاهر و تجربه کاربری' }).click();
     await page.locator('#settingsDetailAppearance').waitFor({ state: 'visible' });
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-appearance.png', false);
     const original = await page.evaluate(() => ({
       appearance: { mode: appearanceState.mode, skin: appearanceState.skin },
       ui: { ...uiPreferences }
