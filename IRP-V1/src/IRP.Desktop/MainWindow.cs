@@ -529,19 +529,21 @@ public sealed class MainWindow : Form
             if (!await RequestWebViewPreparationAsync())
                 throw new InvalidOperationException("آریا نتوانست ذخیره‌سازی عملیات جاری را تأیید کند؛ نصب به‌روزرسانی متوقف شد.");
 
-            var logPath = Path.Combine(updateDirectory, "installer-" + safeVersion + ".log");
-            var start = new ProcessStartInfo(installerPath)
+            var updaterPath = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
+            if (!File.Exists(updaterPath))
+                throw new FileNotFoundException("ابزار مستقل مدیریت نصب در پوشه برنامه پیدا نشد.", updaterPath);
+            var start = new ProcessStartInfo(updaterPath)
             {
                 UseShellExecute = true,
-                WorkingDirectory = updateDirectory
+                WorkingDirectory = AppContext.BaseDirectory
             };
-            start.ArgumentList.Add("/SILENT");
-            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
-            start.ArgumentList.Add("/NORESTART");
-            start.ArgumentList.Add("/CLOSEAPPLICATIONS");
-            start.ArgumentList.Add("/LOG=" + logPath);
-            if (_lanMode) start.ArgumentList.Add("/LANMODE");
-            _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده مستقل آریا اجرا نشد.");
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add(installerPath);
+            start.ArgumentList.Add(AppContext.BaseDirectory);
+            start.ArgumentList.Add(expectedHash);
+            start.ArgumentList.Add("--installer");
+            if (_lanMode) start.ArgumentList.Add("--lan");
+            _ = Process.Start(start) ?? throw new InvalidOperationException("ابزار مستقل به‌روزرسانی اجرا نشد.");
 
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
@@ -746,7 +748,7 @@ if ($LASTEXITCODE -le 7) {
             _updateTimer.Stop();
             _status.Text = "در حال ذخیره و تکمیل عملیات جاری برای به‌روزرسانی...";
             _updatePreparationCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _web.CoreWebView2.PostWebMessageAsJson("{\\"type\\":\\"arya-prepare-update\\"}");
+            _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "arya-prepare-update" }));
             var completed = await _updatePreparationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(65));
             if (!completed)
             {
@@ -946,7 +948,11 @@ if ($LASTEXITCODE -le 7) {
     {
         try
         {
-            if (_server is { HasExited: false }) _server.Kill(entireProcessTree: true);
+            if (_server is { HasExited: false })
+            {
+                _server.Kill(entireProcessTree: true);
+                _server.WaitForExit(15000);
+            }
             _server?.Dispose();
         }
         catch { }
