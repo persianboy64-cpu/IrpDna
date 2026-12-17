@@ -265,6 +265,27 @@ public sealed class MainWindow : Form
                 !IsSha256(selectedHash))
                 throw new InvalidDataException("نشانی یا شناسه صحت فایل به‌روزرسانی معتبر نیست.");
 
+            // Reuse a completed download from the shared Updates folder before offering a new transfer.
+            var updateDirectory = Path.Combine(_dataDirectory, "Updates");
+            var safeVersion = string.Concat(latest.ToString(3).Where(char.IsLetterOrDigit));
+            var cachedName = useDelta ? "Arya-Delta-" + safeVersion + ".exe" : "Arya-Setup-" + safeVersion + ".exe";
+            var cachedInstaller = Path.Combine(updateDirectory, cachedName);
+            var cachedIsValid = false;
+            if (File.Exists(cachedInstaller))
+            {
+                var cachedInfo = new FileInfo(cachedInstaller);
+                if (selectedSize <= 0 || cachedInfo.Length == selectedSize)
+                {
+                    await using var cachedStream = File.OpenRead(cachedInstaller);
+                    var cachedHash = Convert.ToHexString(await SHA256.HashDataAsync(cachedStream));
+                    cachedIsValid = string.Equals(cachedHash, selectedHash, StringComparison.OrdinalIgnoreCase);
+                }
+                if (!cachedIsValid)
+                {
+                    try { File.Delete(cachedInstaller); } catch { }
+                }
+            }
+
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
             var answer = FormMessageBox.Show(this,
