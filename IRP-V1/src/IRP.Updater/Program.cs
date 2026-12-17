@@ -217,6 +217,7 @@ try
 }
 catch (Exception ex)
 {
+    var rollbackErrors = new List<string>();
     foreach (var relative in touchedFiles.AsEnumerable().Reverse())
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -232,7 +233,10 @@ catch (Exception ex)
                 File.Copy(backup, destination, overwrite: true);
             }
         }
-        catch { }
+        catch (Exception rollbackError)
+        {
+            rollbackErrors.Add(relative + ": " + rollbackError.Message);
+        }
     }
 
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
@@ -249,6 +253,9 @@ catch (Exception ex)
     {
         var choice = PersianFormMessageBox.Show(
             "به‌روزرسانی با مانع روبه‌رو شد:\n\n" + ex.Message +
+            (rollbackErrors.Count > 0
+                ? "\n\nبازگردانی کامل نسخه قبلی هم با مانع روبه‌رو شد:\n" + string.Join("\n", rollbackErrors)
+                : "\n\nفایل‌های تغییرکرده با موفقیت به وضعیت قبلی بازگردانی شدند.") +
             "\n\nگزارش فنی: " + logPath +
             "\n\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای نصب\nخیر: لغو به‌روزرسانی و حفظ نسخه فعلی",
             "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
@@ -258,6 +265,37 @@ catch (Exception ex)
             try
             {
                 await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+
+                // If a file lock prevented rollback, retry restoring the old files
+                // after the Arya process tree has been stopped.
+                if (rollbackErrors.Count > 0)
+                {
+                    var restoreErrors = new List<string>();
+                    foreach (var relative in touchedFiles.AsEnumerable().Reverse())
+                    {
+                        var destination = SafeCombine(installDirectory, relative);
+                        var backup = SafeCombine(backupDirectory, relative);
+                        try
+                        {
+                            if (File.Exists(destination)) File.Delete(destination);
+                            else if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
+                            if (File.Exists(backup))
+                            {
+                                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                                File.Copy(backup, destination, overwrite: true);
+                            }
+                        }
+                        catch (Exception restoreError)
+                        {
+                            restoreErrors.Add(relative + ": " + restoreError.Message);
+                        }
+                    }
+
+                    if (restoreErrors.Count > 0)
+                        throw new IOException("پس از توقف اجباری نیز بازگردانی نسخه قبلی کامل نشد: " +
+                            string.Join(" | ", restoreErrors));
+                }
+
                 var executable = Environment.ProcessPath
                     ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
                 var retry = new ProcessStartInfo(executable)
@@ -298,11 +336,13 @@ catch (Exception ex)
 void BackupBeforeChange(string relative, string destination)
 {
     if (touchedFiles.Contains(relative, StringComparer.OrdinalIgnoreCase)) return;
+    if (File.Exists(destination))
+    {
+        var backup = SafeCombine(backupDirectory, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        File.Copy(destination, backup, overwrite: true);
+    }
     touchedFiles.Add(relative);
-    if (!File.Exists(destination)) return;
-    var backup = SafeCombine(backupDirectory, relative);
-    Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-    File.Copy(destination, backup, overwrite: true);
 }
 
 static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
