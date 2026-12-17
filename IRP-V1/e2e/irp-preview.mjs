@@ -271,9 +271,12 @@ try {
     assert.equal(refreshResponse.status(), 200, 'Hours refresh failed');
     await waitRow('#hourRows', deviceCode);
     const row = page.locator('#hourRows tr').filter({ hasText: deviceCode });
-    promptAnswers = [date, deviceCode, '9', '2'];
-    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/hours/') && r.request().method() === 'PUT');
     await row.getByRole('button', { name: 'ویرایش' }).click();
+    await page.waitForFunction(code => document.querySelector('#hoursForm [name=deviceCode]')?.value === code, deviceCode);
+    await form.locator('[name=regularHours]').fill('9');
+    await form.locator('[name=overtimeHours]').fill('2');
+    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/hours/') && r.request().method() === 'PUT');
+    await form.locator('button[type=submit]').click();
     const updateResponse = await updateResponsePromise;
     assert.equal(updateResponse.status(), 200, 'Hours update failed');
     const updated = page.locator('#hourRows tr').filter({ hasText: deviceCode });
@@ -296,6 +299,7 @@ try {
     await waitRow('#fuelRows', deviceCode);
     let row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'ویرایش' }).click();
+    await page.waitForFunction(code => document.querySelector('#fuelForm [name=deviceCode]')?.value === code, deviceCode);
     await form.locator('[name=purchase]').fill('120');
     await form.locator('[name=consumption]').fill('20');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/fuel/') && r.request().method() === 'PUT');
