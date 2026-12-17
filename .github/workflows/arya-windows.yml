@@ -225,7 +225,7 @@ jobs:
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "FULL_SHA256=$fullHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SHA256=$installerHash" | Out-File -FilePath $env:GITHUB_ENV -Append
           "FULL_SIZE=$fullSize" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Create installer update manifest
