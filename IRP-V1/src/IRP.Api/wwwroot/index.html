@@ -376,8 +376,31 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
   </section>
   <section class="page" id="page-records">
-   <div class="page-title"><div><h1>سوابق عملیات وزنی</h1><p>جست‌وجو و مشاهده سوابق ثبت‌شده</p></div><button class="btn ghost" onclick="refreshRecords(this)">↻ به‌روزرسانی</button></div>
-   <div class="panel"><div class="toolbar"><input id="recordSearch" placeholder="جست‌وجو در کد دستگاه یا مبنا..." oninput="filterRecords()"><span class="date-control"><input type="text" id="recordFromDisplay" class="date-display" data-date-key="recordFrom" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordFrom" data-date-value="recordFrom"></span><span class="date-control"><input type="text" id="recordToDisplay" class="date-display" data-date-key="recordTo" readonly placeholder="انتخاب تاریخ"><input type="hidden" id="recordTo" data-date-value="recordTo"></span><button class="btn" onclick="loadRecords()">اعمال فیلتر</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>دسته‌بندی</th><th>گروه کاری</th><th>وزن</th><th>خدمات</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="recordRows"><tr><td colspan="8" class="empty">برای دریافت سوابق، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div></div><div class="panel" style="margin-top:16px"><div class="panel-head"><h3>سوابق ساعات کارکرد</h3><button class="btn ghost" onclick="refreshHours(this)">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>دستگاه</th><th>موظفی</th><th>اضافه‌کاری</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="hourRows"></tbody></table></div></div>
+   <div class="page-title"><div><h1>سوابق جامع عملیات</h1><p>ثبت‌ها و تمام ویرایش‌ها به ترتیب زمان انجام ثبت؛ با جست‌وجو، فیلتر و مرتب‌سازی</p></div><button class="btn ghost" onclick="loadUnifiedHistory(true)">↻ به‌روزرسانی</button></div>
+   <div class="panel">
+    <div class="toolbar" style="flex-wrap:wrap">
+     <input id="historySearch" placeholder="جست‌وجو در دستگاه، کاربر و جزئیات..." oninput="filterUnifiedHistory()" style="min-width:220px;flex:1">
+     <select id="historyType" onchange="filterUnifiedHistory()"><option value="">همه انواع عملیات</option><option value="weight">عملیات وزنی</option><option value="hours">ساعات کارکرد</option><option value="fuel">سوخت</option></select>
+     <select id="historyAction" onchange="filterUnifiedHistory()"><option value="">همه رویدادها</option><option value="create">ثبت جدید</option><option value="update">ویرایش</option><option value="delete">حذف</option><option value="legacy">سوابق قبلی</option></select>
+     <span class="date-control"><input type="text" id="historyFromDisplay" class="date-display" data-date-key="historyFrom" readonly placeholder="از تاریخ ثبت"><input type="hidden" id="historyFrom" data-date-value="historyFrom"></span>
+     <span class="date-control"><input type="text" id="historyToDisplay" class="date-display" data-date-key="historyTo" readonly placeholder="تا تاریخ ثبت"><input type="hidden" id="historyTo" data-date-value="historyTo"></span>
+     <button class="btn" onclick="filterUnifiedHistory()">اعمال فیلتر</button>
+     <button class="btn ghost" onclick="resetUnifiedHistoryFilters()">پاک‌کردن فیلتر</button>
+    </div>
+    <div class="panel-head"><span id="historyCount">در حال دریافت سوابق...</span><span id="historyPageInfo"></span></div>
+    <div class="table-wrap"><table class="data-grid" id="historyGrid">
+     <thead><tr>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('id')">ترتیب ثبت ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('occurredAtUtc')">زمان ثبت ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('entityType')">نوع عملیات ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('action')">رویداد ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('operationDate')">تاریخ عملیات ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('deviceCode')">دستگاه ↕</button></th>
+      <th>جزئیات</th><th>ثبت‌کننده</th><th>تغییرات</th>
+     </tr></thead><tbody id="historyRows"><tr><td colspan="9" class="empty">برای دریافت سوابق، به‌روزرسانی را انتخاب کنید.</td></tr></tbody>
+    </table></div>
+    <div class="toolbar" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" id="historyPrev" onclick="changeUnifiedHistoryPage(-1)">قبلی</button><span id="historyPageLabel"></span><button class="btn ghost" id="historyNext" onclick="changeUnifiedHistoryPage(1)">بعدی</button></div>
+   </div>
   </section>
   <section class="page" id="page-devices">
    <div class="page-title"><div><h1>مدیریت دستگاه‌ها</h1><p>تعریف و مشاهده ناوگان عملیاتی</p></div><button class="btn" onclick="quickAdd('devices')">＋ افزودن دستگاه</button></div>
@@ -860,7 +883,7 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1086,6 +1109,71 @@ $('deviceForm').addEventListener('submit',async e=>{e.preventDefault();const f=n
 $('contractorStatusDate').value=localTodayIso();refreshDateControls();
 $('contractorForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={name:f.get('name'),phone:f.get('phone'),nationalId:f.get('nationalId'),address:f.get('address'),bankName:f.get('bankName'),accountNumber:f.get('accountNumber'),iban:f.get('iban'),contractStartDate:f.get('contractStartDate')||null,contractEndDate:f.get('contractEndDate')||null};const btn=$('saveContractorBtn');btn.disabled=true;try{if(editingContractorId){await api('/api/contractors/'+editingContractorId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast('اطلاعات پیمانکار ویرایش شد.')}else{await post('/api/contractors',payload);toast('پیمانکار ثبت شد.')}resetContractorForm();await loadContractors()}catch(err){toast(err.message)}finally{btn.disabled=false}});
 $('rateForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={effectiveDate:f.get('effectiveDate'),deviceCode:f.get('deviceCode'),rateType:f.get('rateType'),amount:Number(f.get('amount'))};try{await api(editingRateId?'/api/rates/'+editingRateId:'/api/rates',{method:editingRateId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingRateId?'تعرفه ویرایش شد.':'تعرفه ثبت شد.');editingRateId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت تعرفه';await loadRates()}catch(err){toast(err.message)}});
+let unifiedHistoryRows=[],filteredHistoryRows=[],historyPage=0,historyPageSize=50,historySortKey='id',historySortDesc=true;
+const historyTypeLabels={weight:'عملیات وزنی',hours:'ساعات کارکرد',fuel:'سوخت'};
+const historyActionLabels={create:'ثبت جدید',update:'ویرایش',delete:'حذف',legacy:'ثبت قبلی'};
+function historySnapshot(row){try{return JSON.parse(row.afterJson||row.beforeJson||'{}')}catch{return {}}}
+function historyValue(row,key){const x=historySnapshot(row);return x[key]??''}
+function historyDetail(row){
+ const x=historySnapshot(row);
+ if(row.entityType==='weight')return 'وزن: '+fmtWeight(x.weight)+' | خدمات: '+fmt(x.services)+' | مبلغ: '+fmtMoney(x.amount)+' | مبنا: '+esc(x.baseCategoryName||x.baseName||'—');
+ if(row.entityType==='hours')return 'موظفی: '+fmt(x.regularHours)+' | اضافه‌کاری: '+fmt(x.overtimeHours)+' | مبلغ: '+fmtMoney(x.amount);
+ return 'خرید: '+fmt(x.purchase)+' لیتر | مصرف: '+fmt(x.consumption)+' لیتر';
+}
+function renderUnifiedHistory(){
+ const start=historyPage*historyPageSize,rows=filteredHistoryRows.slice(start,start+historyPageSize);
+ $('historyRows').innerHTML=rows.map(row=>{
+  const x=historySnapshot(row),date=x.operationDate||'—',device=x.deviceCode||'—';
+  const canEdit=row.action!=='delete';
+  const changed=row.action==='update'&&row.beforeJson&&row.afterJson;
+  return '<tr><td>'+fmt(row.id)+'</td><td>'+esc(dateFmt(row.occurredAtUtc,{dateStyle:'short',timeStyle:'medium'}))+'</td><td>'+esc(historyTypeLabels[row.entityType]||row.entityType)+'</td><td><span class="pill">'+esc(historyActionLabels[row.action]||row.action)+'</span></td><td>'+esc(dateFmt(date))+'</td><td>'+esc(device)+'</td><td>'+historyDetail(row)+'</td><td>'+esc(row.username||'—')+'</td><td>'+(changed?'<button class="btn ghost" onclick="showHistoryDiff('+row.id+')">مشاهده</button>':'—')+(canEdit?'<button class="btn ghost" onclick="editHistoryRecord('+row.id+')">ویرایش</button>':'')+'</td></tr>';
+ }).join('')||'<tr><td colspan="9" class="empty">رکوردی با این فیلترها پیدا نشد.</td></tr>';
+ $('historyCount').textContent=fmt(filteredHistoryRows.length)+' رویداد از '+fmt(unifiedHistoryRows.length)+' رویداد';
+ $('historyPageInfo').textContent='نمایش '+fmt(Math.min(start+1,filteredHistoryRows.length))+' تا '+fmt(Math.min(start+rows.length,filteredHistoryRows.length));
+ $('historyPageLabel').textContent='صفحه '+fmt(historyPage+1)+' از '+fmt(Math.max(1,Math.ceil(filteredHistoryRows.length/historyPageSize)));
+ $('historyPrev').disabled=historyPage<=0;$('historyNext').disabled=start+historyPageSize>=filteredHistoryRows.length;
+}
+async function loadUnifiedHistory(showToast=false){
+ try{
+  const x=await api('/api/operations/history?take=1000&skip=0');
+  unifiedHistoryRows=x.rows||[];filterUnifiedHistory();
+  if(showToast)toast('سوابق جامع به‌روزرسانی شد.');
+  return true;
+ }catch(e){toast('دریافت سوابق جامع ناموفق بود: '+e.message);return false}
+}
+function filterUnifiedHistory(){
+ const term=($('historySearch')?.value||'').trim().toLowerCase(),type=$('historyType')?.value||'',action=$('historyAction')?.value||'';
+ const from=$('historyFrom')?.value||'',to=$('historyTo')?.value||'';
+ filteredHistoryRows=unifiedHistoryRows.filter(row=>{
+  if(type&&row.entityType!==type)return false;if(action&&row.action!==action)return false;
+  const stamp=String(row.occurredAtUtc||'').slice(0,10);if(from&&stamp<from)return false;if(to&&stamp>to)return false;
+  const hay=[row.username,row.entityType,row.action,row.beforeJson,row.afterJson].join(' ').toLowerCase();
+  return !term||hay.includes(term);
+ });
+ filteredHistoryRows.sort((a,b)=>{
+  const av=historySortKey==='id'?Number(a.id):historySortKey==='occurredAtUtc'?Date.parse(a.occurredAtUtc):historySortKey==='entityType'?a.entityType:historySortKey==='action'?a.action:historySortKey==='operationDate'?String(historyValue(a,'operationDate')):String(historyValue(a,'deviceCode'));
+  const bv=historySortKey==='id'?Number(b.id):historySortKey==='occurredAtUtc'?Date.parse(b.occurredAtUtc):historySortKey==='entityType'?b.entityType:historySortKey==='action'?b.action:historySortKey==='operationDate'?String(historyValue(b,'operationDate')):String(historyValue(b,'deviceCode'));
+  const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv),'fa');return historySortDesc?-cmp:cmp;
+ });
+ historyPage=0;renderUnifiedHistory();
+}
+function sortUnifiedHistory(key){if(historySortKey===key)historySortDesc=!historySortDesc;else{historySortKey=key;historySortDesc=true}filterUnifiedHistory()}
+function changeUnifiedHistoryPage(delta){historyPage=Math.max(0,Math.min(Math.ceil(filteredHistoryRows.length/historyPageSize)-1,historyPage+delta));renderUnifiedHistory()}
+function resetUnifiedHistoryFilters(){['historySearch','historyType','historyAction','historyFrom','historyTo'].forEach(id=>{const el=$(id);if(el)el.value=''});refreshDateControls();filterUnifiedHistory()}
+function showHistoryDiff(id){
+ const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row)return;
+ const before=historySnapshot({...row,afterJson:null}),after=historySnapshot(row);
+ const keys=[...new Set([...Object.keys(before),...Object.keys(after)])];
+ const labels={operationDate:'تاریخ عملیات',deviceCode:'دستگاه',baseName:'مبنا',baseCategoryName:'دسته‌بندی',workGroup:'گروه کاری',weight:'وزن',services:'خدمات',regularHours:'موظفی',overtimeHours:'اضافه‌کاری',purchase:'خرید سوخت',consumption:'مصرف سوخت',amount:'مبلغ'};
+ const lines=keys.filter(k=>String(before[k]??'')!==String(after[k]??'')).map(k=>(labels[k]||k)+': '+String(before[k]??'—')+' ← '+String(after[k]??'—'));
+ alert(lines.join('\n')||'تغییری ثبت نشده است.');
+}
+function editHistoryRecord(id){
+ const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row||row.action==='delete')return;
+ if(row.entityType==='weight')return editWeightOperation(Number(row.entityId));
+ if(row.entityType==='hours')return editHourOperation(Number(row.entityId));
+ if(row.entityType==='fuel')return editFuel(Number(row.entityId));
+}
 async function loadRecords(){try{const q=new URLSearchParams();if($('recordFrom').value)q.set('from',$('recordFrom').value);if($('recordTo').value)q.set('to',$('recordTo').value);q.set('_refresh',String(Date.now()));records=await api('/api/operations/weight?'+q);renderRecords(records);return true}catch(e){toast('دریافت دوباره سوابق عملیات ناموفق بود: '+e.message);return false}}
 function renderRecords(rows){
  const body=$('recordRows');
@@ -1095,7 +1183,7 @@ function renderRecords(rows){
   return '<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode||'—')+'</td><td>'+esc(x.baseCategoryName||x.baseName||'—')+'</td><td>'+esc(x.workGroup||'—')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editWeightOperation('+id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(\'/api/operations/weight/'+id+'\',\'عملیات وزنی\',loadRecords)">حذف</button></td></tr>';
  }).join('')||emptyRow(8);
 }
-async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await Promise.all([loadRecords(),loadHours()]);if(results.every(Boolean))toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
+async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results.every(Boolean))toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editWeightOperation(id){const x=records.find(r=>r.id===id);if(!x)return;const date=prompt('تاریخ میلادی (YYYY-MM-DD)',x.operationDate);if(date===null)return;const device=prompt('کد دستگاه',x.deviceCode);if(device===null)return;const category=prompt('دسته‌بندی',x.baseCategoryName||'');if(category===null)return;const categoryName=category.trim();if(!baseCategories.some(c=>c.isActive&&c.name===categoryName))return toast('دسته‌بندی انتخاب‌شده در فهرست دسته‌بندی‌های فعال وجود ندارد.');const weight=Number(prompt('وزن',String(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight)));if(!Number.isFinite(weight)||weight<0)return toast('وزن معتبر نیست.');const services=Number(prompt('تعداد خدمات',String(x.services)));if(!Number.isInteger(services)||services<0)return toast('تعداد خدمات معتبر نیست.');try{await api('/api/operations/weight/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationDate:date,deviceCode:device,baseName:'',baseCategoryName:categoryName,weight,services})});toast('عملیات وزنی ویرایش شد.');await Promise.all([loadRecords(),loadSummary()])}catch(e){toast(e.message)}}
 let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
