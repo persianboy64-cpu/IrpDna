@@ -874,7 +874,15 @@ const getCalendarParts=d=>{const p=calendarFormatter().formatToParts(d);return {
 const toIsoDate=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
 const fromIsoDate=s=>{const p=String(s||'').split('-').map(Number);return p.length===3&&p.every(Number.isFinite)?new Date(Date.UTC(p[0],p[1]-1,p[2])):new Date()};
 const localTodayIso=()=>{const d=new Date();return toIsoDate(new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())))};
-const datePopup=$('datePickerPopup');let activeDateInput=null,activeDateMonth=null;
+const datePopup=$('datePickerPopup')||(()=>{
+ const popup=document.createElement('div');
+ popup.id='datePickerPopup';
+ popup.className='date-picker-popup hidden';
+ popup.setAttribute('role','dialog');
+ popup.setAttribute('aria-label','انتخاب تاریخ');
+ (document.body||document.documentElement).appendChild(popup);
+ return popup;
+})();let activeDateInput=null,activeDateMonth=null;
 function refreshDateControls(){document.querySelectorAll('.date-display').forEach(input=>{const hidden=document.querySelector('[data-date-value="'+input.dataset.dateKey+'"]');if(hidden?.value)input.value=jalaliInputValue(hidden.value);else if(!input.matches(':focus'))input.value=''});datePopup.classList.add('hidden')}
 function jalaliInputValue(iso){const p=getCalendarParts(fromIsoDate(iso));return [p.year,p.month,p.day].map(x=>String(x).padStart(2,'0')).join('/')}
 function parseManualDate(value){const raw=String(value||'').trim().replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));const a=raw.split(/[\/.-]/).map(Number);if(a.length!==3||a.some(x=>!Number.isInteger(x)))return null;let y,m,d;if(a[0]>999){[y,m,d]=a}else{[d,m,y]=a}if(y<1000||m<1||m>12||d<1||d>31)return null;const iso=calendarDateToIso(y,m,d);if(!iso)return null;const p=getCalendarParts(fromIsoDate(iso));return p.year===y&&p.month===m&&p.day===d?iso:null}
