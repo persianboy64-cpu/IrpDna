@@ -167,7 +167,7 @@ public static class OperationAudit
             Action = action,
             Username = string.IsNullOrWhiteSpace(username) ? "system" : username.Trim(),
             OccurredAtUtc = occurredAtUtc ?? DateTime.UtcNow,
-            BeforeJson = before is null ? null : System.Text.Json.JsonSerializer.Serialize(before),
-            AfterJson = after is null ? null : System.Text.Json.JsonSerializer.Serialize(after)
+            BeforeJson = before is null ? null : System.Text.Json.JsonSerializer.Serialize(before, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+            AfterJson = after is null ? null : System.Text.Json.JsonSerializer.Serialize(after, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))
         };
 }
