@@ -172,8 +172,8 @@ jobs:
                   $changed += @{ Path = $rel; Sha256 = $hash }
                 }
               }
+              # Preserve installer-managed files such as Inno Setup uninstaller metadata.
               $deleted = @()
-              foreach ($rel in $previousFiles.Keys) { if (-not $currentFiles.ContainsKey($rel)) { $deleted += $rel } }
               $meta = @{ Version = "1.0.${{ github.run_number }}"; BaseVersion = $deltaFromVersion; Files = $changed; Deleted = $deleted } | ConvertTo-Json -Depth 8
               $meta | Set-Content -Encoding UTF8 "delta-package/arya-delta.json"
               Compress-Archive -Path "delta-package/*" -DestinationPath $deltaArchive -CompressionLevel Optimal -Force
