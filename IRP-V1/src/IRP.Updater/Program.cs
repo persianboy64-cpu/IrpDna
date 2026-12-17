@@ -83,9 +83,8 @@ try
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            PersianFormMessageBox.Show("برای نصب به‌روزرسانی در پوشه محافظت‌شده ویندوز، تأیید دسترسی مدیر لازم است. به‌روزرسانی نصب نشد.",
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return 3;
+            throw new InvalidOperationException(
+                "درخواست دسترسی مدیر برای نوشتن در پوشه نصب لغو شد؛ نصب‌کننده اجازه تغییر فایل‌ها را ندارد.", ex);
         }
     }
 
