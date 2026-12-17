@@ -311,16 +311,20 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
 
     var ready = false;
     string? failureReason = null;
-    using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1)))
     using (var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous))
     {
         try
         {
-            await pipe.ConnectAsync(timeout.Token);
+            using (var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                await pipe.ConnectAsync(connectTimeout.Token);
+
             using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
             await writer.WriteLineAsync("PREPARE");
-            var response = await reader.ReadLineAsync(timeout.Token);
+
+            // The full one-minute response window starts only after PREPARE is sent.
+            using var readyTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            var response = await reader.ReadLineAsync(readyTimeout.Token);
             if (string.Equals(response, "READY", StringComparison.Ordinal))
             {
                 ready = true;
