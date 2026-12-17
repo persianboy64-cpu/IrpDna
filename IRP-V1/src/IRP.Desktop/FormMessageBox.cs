@@ -7,7 +7,7 @@ namespace AryaContractorManagement;
 /// A reusable Persian, right-to-left replacement for the native Windows message box.
 /// All desktop confirmation and notification dialogs should use this component.
 /// </summary>
-public static class FormMessageBox
+public static partial class FormMessageBox
 {
     public static DialogResult Show(
         string text,
