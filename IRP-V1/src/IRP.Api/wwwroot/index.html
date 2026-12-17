@@ -1225,10 +1225,9 @@ function showHistoryDiff(id){
 }
 function editHistoryRecord(id){
  const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row||row.action==='delete')return;
- const snapshot=historySnapshot(row);
- if(row.entityType==='weight')return editWeightOperation(Number(row.entityId),snapshot);
- if(row.entityType==='hours')return editHourOperation(Number(row.entityId),snapshot);
- if(row.entityType==='fuel')return editFuel(Number(row.entityId),snapshot);
+ if(row.entityType==='weight')return editWeightOperation(Number(row.entityId));
+ if(row.entityType==='hours')return editHourOperation(Number(row.entityId));
+ if(row.entityType==='fuel')return editFuel(Number(row.entityId));
 }
 const operationGridSort={weight:{key:'operationDate',desc:true},hours:{key:'operationDate',desc:true},fuel:{key:'operationDate',desc:true}};
 let hourRowsData=[];
@@ -1262,8 +1261,8 @@ function renderRecords(rows){
  }).join('')||emptyRow(8);
 }
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results)toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
-async function editWeightOperation(id,snapshot=null){
- const x=snapshot||records.find(r=>Number(r.id)===Number(id))||await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
+async function editWeightOperation(id){
+ const x=await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
  editingWeightId=id;go('weight');const f=$('weightForm');
  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.baseCategoryName.value=x.baseCategoryName||'';
  f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);f.elements.services.value=x.services;
@@ -1288,16 +1287,16 @@ async function loadFuel(){
  }catch(e){toast('دریافت اطلاعات سوخت ناموفق بود: '+e.message)}
 }
 async function refreshFuel(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{await loadFuel();}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
-async function editFuel(id,snapshot=null){
- const x=snapshot||fuelRows.find(r=>Number(r.id)===Number(id))||await api('/api/operations/fuel').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
+async function editFuel(id){
+ const x=await api('/api/operations/fuel').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
  editingFuelId=id;const f=$('fuelForm');f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.purchase.value=x.purchase;f.elements.consumption.value=x.consumption;
  refreshDateControls();$('saveFuelBtn').textContent='ذخیره تغییرات';$('cancelFuelEdit').style.display='';
  f.scrollIntoView({behavior:'smooth',block:'center'});
 }
 async function loadHours(){try{const q=new URLSearchParams();if($('hourFrom')?.value)q.set('from',$('hourFrom').value);if($('hourTo')?.value)q.set('to',$('hourTo').value);hourRowsData=await api('/api/operations/hours?'+q+'&_refresh='+Date.now());filterHourRows();return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
 async function refreshHours(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{if(await loadHours())toast('سوابق ساعات از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
-async function editHourOperation(id,snapshot=null){
- const x=snapshot||hourRowsData.find(r=>Number(r.id)===Number(id))||await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));
+async function editHourOperation(id){
+ const x=await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));
  if(!x)return;editingHourId=id;go('hours');const f=$('hoursForm');
  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.regularHours.value=x.regularHours;f.elements.overtimeHours.value=x.overtimeHours;
  refreshDateControls();$('saveHourBtn').textContent='ذخیره تغییرات';$('cancelHourEdit').hidden=false;
