@@ -139,8 +139,8 @@ jobs:
           $deltaRoot = "delta-package"
           $deltaFromVersion = ""
           $isDelta = $false
-          $deltaHash = $installerHash
-          $deltaSize = $installerSize
+          $deltaHash = $fullHash
+          $deltaSize = $fullSize
 
           try {
             $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
@@ -216,8 +216,8 @@ jobs:
 
           if (-not $isDelta) {
             Copy-Item $fullArchive $deltaArchive -Force
-            $deltaHash = $fullHash
-            $deltaSize = $fullSize
+            $deltaHash = $installerHash
+            $deltaSize = $installerSize
             $deltaFromVersion = ""
           }
 
