@@ -1278,7 +1278,7 @@ function emptyRow(n){return '<tr><td colspan="'+n+'" class="empty">اطلاعا�
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let editingWeightId=null;
 function resetWeightForm(){editingWeightId=null;$('weightForm').reset();$('saveWeightBtn').textContent='ثبت و محاسبه عملیات';$('cancelWeightEdit').hidden=true;refreshDateControls()}
-$('weightForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:f.get('baseCategoryName'),weight:Number(f.get('weight')),services:Number(f.get('services'))};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
+$('weightForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:f.get('baseCategoryName'),weight:Number(f.get('weight')),services:Number(f.get('services'))};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
 $('fuelForm').addEventListener('submit',async e=>{
  e.preventDefault();const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),purchase:Number(f.get('purchase')),consumption:Number(f.get('consumption'))};
  if(payload.purchase<0||payload.consumption<0||(payload.purchase===0&&payload.consumption===0))return toast('خرید و مصرف را معتبر وارد کنید؛ حداقل یکی باید بیشتر از صفر باشد.');
@@ -1289,7 +1289,7 @@ $('fuelForm').addEventListener('submit',async e=>{
 });
 let editingHourId=null;
 function resetHourForm(){editingHourId=null;$('hoursForm').reset();$('saveHourBtn').textContent='ثبت ساعات کارکرد';$('cancelHourEdit').hidden=true;refreshDateControls()}
-$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
+$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
 $('deviceIdentityMode').addEventListener('change',e=>{
  const byPlate=e.target.value==='plate';
  $('deviceNameField').style.display=byPlate?'none':'';
@@ -1411,12 +1411,17 @@ function renderRecords(rows){
 }
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results)toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editWeightOperation(id){
- const x=await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
- editingWeightId=id;go('weight');const f=$('weightForm');
- f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.baseCategoryName.value=x.baseCategoryName||'';
- f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);f.elements.services.value=x.services;
- refreshDateControls();$('saveWeightBtn').textContent='ذخیره تغییرات';$('cancelWeightEdit').hidden=false;
- f.scrollIntoView({behavior:'smooth',block:'center'});
+ const f=$('weightForm'),controls=[...f.querySelectorAll('input,select,button')];
+ f.dataset.loading='true';controls.forEach(el=>el.disabled=true);
+ try{
+  const x=await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
+  editingWeightId=id;go('weight');
+  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.baseCategoryName.value=x.baseCategoryName||'';
+  f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);f.elements.services.value=x.services;
+  refreshDateControls();$('saveWeightBtn').textContent='ذخیره تغییرات';$('cancelWeightEdit').hidden=false;
+  f.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(err){toast(err.message)}
+ finally{f.dataset.loading='false';controls.forEach(el=>el.disabled=false)}
 }
 let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
@@ -1445,11 +1450,16 @@ async function editFuel(id){
 async function loadHours(){try{const q=new URLSearchParams();if($('hourFrom')?.value)q.set('from',$('hourFrom').value);if($('hourTo')?.value)q.set('to',$('hourTo').value);hourRowsData=await api('/api/operations/hours?'+q+'&_refresh='+Date.now());filterHourRows();return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
 async function refreshHours(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{if(await loadHours())toast('سوابق ساعات از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editHourOperation(id){
- const x=await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));
- if(!x)return;editingHourId=id;go('hours');const f=$('hoursForm');
- f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.regularHours.value=x.regularHours;f.elements.overtimeHours.value=x.overtimeHours;
- refreshDateControls();$('saveHourBtn').textContent='ذخیره تغییرات';$('cancelHourEdit').hidden=false;
- f.scrollIntoView({behavior:'smooth',block:'center'});
+ const f=$('hoursForm'),controls=[...f.querySelectorAll('input,select,button')];
+ f.dataset.loading='true';controls.forEach(el=>el.disabled=true);
+ try{
+  const x=await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
+  editingHourId=id;go('hours');
+  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.regularHours.value=x.regularHours;f.elements.overtimeHours.value=x.overtimeHours;
+  refreshDateControls();$('saveHourBtn').textContent='ذخیره تغییرات';$('cancelHourEdit').hidden=false;
+  f.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(err){toast(err.message)}
+ finally{f.dataset.loading='false';controls.forEach(el=>el.disabled=false)}
 }
 function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase();renderRecords(sortGridRows(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup).toLowerCase().includes(term)),'weight'))}
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
