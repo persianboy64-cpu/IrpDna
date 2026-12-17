@@ -152,7 +152,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .page-title .btn{white-space:nowrap}
 .settings-hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin:18px 0 24px}.settings-hub-card{border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:15px;display:flex;align-items:center;gap:12px;text-align:right;color:var(--text);cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;min-height:82px}.settings-hub-card:hover{transform:translateY(-2px);border-color:var(--primary);box-shadow:0 8px 22px #00000012}.settings-hub-icon{width:44px;height:44px;flex:0 0 44px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 13%,var(--panel));color:var(--primary)}.settings-hub-icon svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.settings-hub-card b{display:block;font-size:13px}.settings-hub-card small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.settings-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 26px}.settings-quick-card{border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:15px;min-width:0}.settings-quick-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}.settings-quick-head .settings-hub-icon{width:36px;height:36px;flex-basis:36px}.settings-quick-head .settings-hub-icon svg{width:20px;height:20px}.settings-quick-head b{font-size:12px}.settings-quick-actions{display:flex;gap:7px;flex-wrap:wrap}.settings-quick-actions button{border:1px solid var(--line);background:var(--surface,var(--panel));color:var(--text);border-radius:9px;padding:7px 10px;font-size:11px;cursor:pointer}.settings-quick-actions button:hover,.settings-quick-actions button[aria-pressed=true]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--panel));color:var(--primary)}.settings-group-title{scroll-margin-top:24px}.settings-group-focus{animation:settingsFocus .9s ease}@keyframes settingsFocus{0%,100%{color:var(--text)}35%{color:var(--primary);text-shadow:0 0 16px color-mix(in srgb,var(--primary) 30%,transparent)}}font-size:15px;font-weight:800;color:var(--text);margin:24px 0 12px;padding-right:10px;border-right:3px solid var(--primary)}
 #desktopUpdateSettings .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-#desktopUpdateSettings[hidden],#webUpdateInfo[hidden]{display:none!important}
+#desktopUpdateSettings[hidden],#webUpdateInfo[hidden],.settings-users-panel[hidden]{display:none!important}
 .arya-category-mark{border:0;background:transparent;padding:0}
 .arya-category-mark svg{width:52px;height:52px;filter:drop-shadow(0 5px 5px #0004)}
 @media(max-width:760px){.nav-entry .nav-add{width:36px;height:36px;flex-basis:36px;background:#ffffff0b;opacity:1}.nav .ico{width:34px;height:34px;flex-basis:34px}.nav .ico svg{width:32px;height:32px}.page-title .btn{font-size:10px;padding:9px 11px}}
@@ -582,6 +582,29 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
 
+   <div id="settingsUsersPanel" class="settings-users-panel" hidden>
+    <div class="panel-head"><div><h3>مدیریت کاربران و سطح دسترسی</h3><p class="muted">ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" type="button" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
+    <div class="panel">
+    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
+    <form id="userForm">
+     <div class="form-grid">
+      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
+      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
+      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
+     </div>
+     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
+    </form>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
+    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
+   </div>
+   <div class="panel">
+    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی پشتیبان از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
+    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
+   </div>
+   </div>
+
    </div>
     <div id="settingsDetailAppearance" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-appearance">ظاهر و تجربه کاربری</h2>
    <div class="panel" style="margin-bottom:16px">
@@ -643,28 +666,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel" id="webUpdateInfo" hidden><p class="muted">نسخه وب به‌صورت مرکزی به‌روزرسانی می‌شود و نیازی به دریافت فایل از این بخش ندارد.</p></div></div>
    </div>
   </section>
-  <section class="page" id="page-users">
-   <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
-   <div class="panel">
-    <div class="panel-head"><div><h3 id="userFormTitle">ایجاد کاربر جدید</h3><p class="muted">مدیریت حساب‌های ورود به سامانه</p></div></div>
-    <form id="userForm">
-     <div class="form-grid">
-      <div class="field"><label>نام کاربری</label><input id="userName" maxlength="80" autocomplete="off" required></div>
-      <div class="field"><label>رمز عبور <small id="userPasswordHint">حداقل ۱۰ نویسه</small></label><input id="userPassword" type="password" minlength="10" autocomplete="new-password"></div>
-      <div class="field"><label>نقش کاربر</label><select id="userRole"><option value="Manager">مدیر اجرایی</option><option value="Operator">اپراتور</option><option value="Viewer">فقط مشاهده</option><option value="Admin">مدیر سامانه</option></select></div>
-     </div>
-     <div class="form-actions"><button class="btn" type="submit" id="saveUserBtn">ثبت کاربر</button><button class="btn ghost" type="button" id="cancelUserEdit" onclick="resetUserForm()" hidden>انصراف از ویرایش</button></div>
-    </form>
-   </div>
-   <div class="panel">
-    <div class="panel-head"><div><h3>فهرست کاربران</h3><p class="muted">نقش‌ها در تمام نسخه‌های آنلاین، آفلاین و شبکه‌ای یکسان اعمال می‌شوند.</p></div><button class="btn secondary" onclick="loadUsers()">بازخوانی</button></div>
-    <div class="table-wrap"><table><thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="userRows"><tr><td colspan="4" class="empty">در حال بارگذاری...</td></tr></tbody></table></div>
-   </div>
-   <div class="panel">
-    <div class="panel-head"><div><h3>پشتیبان‌گیری اطلاعات</h3><p class="muted">دریافت خروجی پشتیبان از اطلاعات و تنظیمات برای نگهداری امن</p></div><button class="btn" onclick="downloadAdminBackup()">دریافت نسخه پشتیبان</button></div>
-    <div class="notice">فایل پشتیبان شامل اطلاعات عملیاتی، پیمانکاران، دستگاه‌ها، تعرفه‌ها، نگاشت مبناها و فهرست کاربران است؛ هش رمز عبور کاربران صادر نمی‌شود.</div>
-   </div>
-  </section>
+  
 
  </div>
 </main>
@@ -1024,7 +1026,7 @@ async function installAryaApp(){
 }
 
 function notifyServiceWorkerAuth(){if(token&&navigator.serviceWorker?.controller)navigator.serviceWorker.controller.postMessage({type:'AUTH_TOKEN',token});}
-function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';const isAdmin=currentUserRole==='Admin',canManage=isAdmin||currentUserRole==='Manager',isViewer=currentUserRole==='Viewer';document.body.dataset.role=currentUserRole;$('usersNav').hidden=!isAdmin;$('usersNav').closest('.nav-entry').hidden=!isAdmin;$('companySettingsPanel').hidden=!isAdmin;$('baseMappingPanel').hidden=!canManage;$('scaleImportPanel').hidden=!canManage;['deviceForm','contractorForm','rateForm','pellaForm','baseCategoryForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=!canManage}});if(isViewer)['weightForm','hoursForm','fuelForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=true}});$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
+function showShell(user,role){currentUser=user||'کاربر';currentUserRole=role||currentUserRole||'';const isAdmin=currentUserRole==='Admin',canManage=isAdmin||currentUserRole==='Manager',isViewer=currentUserRole==='Viewer';document.body.dataset.role=currentUserRole;$('settingsUsersPanel').hidden=!isAdmin;$('usersNav').hidden=!isAdmin;$('usersNav').closest('.nav-entry').hidden=!isAdmin;$('companySettingsPanel').hidden=!isAdmin;$('baseMappingPanel').hidden=!canManage;$('scaleImportPanel').hidden=!canManage;['deviceForm','contractorForm','rateForm','pellaForm','baseCategoryForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=!canManage}});if(isViewer)['weightForm','hoursForm','fuelForm'].forEach(id=>{const form=$(id);if(form){const panel=form.closest('.panel');if(panel)panel.hidden=true}});$('loginScreen').classList.add('hidden');$('shell').classList.remove('hidden');$('sideUser').textContent=currentUser;$('avatar').textContent=currentUser.slice(0,1);$('todayLabel').textContent=dateFmt(new Date().toISOString(),{dateStyle:'full'});}
 async function login(){
  const btn=$('loginBtn');
  if(btn.disabled)return;
@@ -1064,7 +1066,7 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1075,6 +1077,7 @@ function openSettingsDetail(key){
  $('settingsDetailTitle').textContent=meta[0];$('settingsDetailDescription').textContent=meta[1];
  $('settingsDetailView').scrollIntoView({behavior:'smooth',block:'start'});
  if(key==='general')loadSettings();
+ if(key==='security'&&currentUserRole==='Admin')loadUsers();
 }
 function backToSettingsMenu(){
  $('settingsDetailView').hidden=true;$('settingsHomeView').hidden=false;
