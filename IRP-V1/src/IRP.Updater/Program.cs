@@ -103,10 +103,27 @@ try
             }
             else
             {
-                foreach (var app in Process.GetProcessesByName("AryaContractorManagement"))
+                // The standalone manager has no parent desktop PID. Require a short
+                // quiet window so a just-closing desktop process cannot be missed.
+                var noDesktopSince = DateTime.UtcNow;
+                while (true)
                 {
-                    try { await app.WaitForExitAsync(desktopShutdownTimeout.Token); }
-                    finally { app.Dispose(); }
+                    var desktopProcesses = Process.GetProcessesByName("AryaContractorManagement");
+                    if (desktopProcesses.Length == 0)
+                    {
+                        if (DateTime.UtcNow - noDesktopSince >= TimeSpan.FromSeconds(2))
+                            break;
+
+                        await Task.Delay(250, desktopShutdownTimeout.Token);
+                        continue;
+                    }
+
+                    noDesktopSince = DateTime.UtcNow;
+                    foreach (var app in desktopProcesses)
+                    {
+                        try { await app.WaitForExitAsync(desktopShutdownTimeout.Token); }
+                        finally { app.Dispose(); }
+                    }
                 }
             }
         }
