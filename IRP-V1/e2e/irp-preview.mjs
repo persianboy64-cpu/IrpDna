@@ -215,9 +215,12 @@ try {
     await page.locator('#page-weight button[onclick="loadRecords()"]').filter({ hasText: 'دریافت اطلاعات' }).click();
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
-    promptAnswers = [date, deviceCode, categoryEdited, '12', '2'];
-    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
     await row.getByRole('button', { name: 'ویرایش' }).click();
+    // Editing now loads the selected row into the form; submit the form to persist the changes.
+    await page.locator('#weightForm [name=weight]').fill('12');
+    await page.locator('#weightForm [name=services]').fill('2');
+    const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
+    await page.locator('#weightForm button[type=submit]').click();
     const updateResponse = await updateResponsePromise;
     assert.equal(updateResponse.status(), 200, 'Weight operation update failed');
     const updated = page.locator('#recordRows tr').filter({ hasText: deviceCode });
