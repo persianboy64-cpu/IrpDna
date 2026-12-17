@@ -240,7 +240,7 @@ public sealed class MainWindow : Form
             {
                 _status.Text = "نسخه آریا به‌روز است.";
                 if (showNoUpdate)
-                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + current.ToString(3),
+                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + FormMessageBox.PersianDigits(current.ToString(3)),
                         "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -268,7 +268,7 @@ public sealed class MainWindow : Form
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
             var answer = FormMessageBox.Show(this,
-                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
+                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + FormMessageBox.PersianDigits(current.ToString(3))
                 + "\nنسخه جدید: " + latest.ToString(3)
                 + "\nروش دریافت: " + updateKind
                 + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
