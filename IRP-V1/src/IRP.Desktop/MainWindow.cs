@@ -271,6 +271,22 @@ public sealed class MainWindow : Form
             var cachedName = useDelta ? "Arya-Delta-" + safeVersion + ".exe" : "Arya-Setup-" + safeVersion + ".exe";
             var cachedInstaller = Path.Combine(updateDirectory, cachedName);
             var cachedIsValid = false;
+            var completedPartial = cachedInstaller + ".download";
+            if (!File.Exists(cachedInstaller) && File.Exists(completedPartial))
+            {
+                var partialInfo = new FileInfo(completedPartial);
+                if (selectedSize <= 0 || partialInfo.Length == selectedSize)
+                {
+                    await using var partialStream = File.OpenRead(completedPartial);
+                    var partialHash = Convert.ToHexString(await SHA256.HashDataAsync(partialStream));
+                    if (string.Equals(partialHash, selectedHash, StringComparison.OrdinalIgnoreCase))
+                        File.Move(completedPartial, cachedInstaller, overwrite: true);
+                    else
+                    {
+                        try { File.Delete(completedPartial); } catch { }
+                    }
+                }
+            }
             if (File.Exists(cachedInstaller))
             {
                 var cachedInfo = new FileInfo(cachedInstaller);
