@@ -1201,7 +1201,7 @@ internal static class DiagnosticPayloadSanitizer
     private static readonly HashSet<string> Blocked = new(StringComparer.OrdinalIgnoreCase)
     {
         "password", "token", "secret", "authorization", "cookie", "email", "phone", "mobile",
-        "iban", "account", "nationalId", "address", "form", "value", "requestBody", "responseBody"
+        "iban", "account", "nationalId", "address", "form", "value", "message", "inner", "url", "uri", "requestBody", "responseBody"
     };
 
     public static object? Sanitize(JsonElement? element)
