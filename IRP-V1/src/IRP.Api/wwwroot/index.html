@@ -742,6 +742,27 @@ function recordClientMetric(path,method,status,elapsed,error){
  window.irpClientDiagnostics.push(item);
  if(window.irpClientDiagnostics.length>500)window.irpClientDiagnostics.shift();
 }
+let dashboardRefreshTimer=null,dashboardRefreshRunning=false,dashboardRefreshPending=false;
+function scheduleDashboardRefresh(){
+ if(!$('page-dashboard')?.classList.contains('active'))return;
+ clearTimeout(dashboardRefreshTimer);
+ dashboardRefreshTimer=setTimeout(async()=>{
+  if(document.visibilityState!=='visible')return;
+  if(dashboardRefreshRunning){dashboardRefreshPending=true;return}
+  dashboardRefreshRunning=true;
+  try{await loadExecutiveDashboard(false)}
+  finally{
+   dashboardRefreshRunning=false;
+   if(dashboardRefreshPending){dashboardRefreshPending=false;scheduleDashboardRefresh()}
+  }
+ },180);
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
+});
+setInterval(()=>{
+ if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
+},10000);
 const api=async(path,opts={})=>{
  const method=(opts.method||'GET').toUpperCase();
  const submitForm=method==='GET'?null:(document.activeElement?.form||[...document.querySelectorAll('form[data-irp-busy="1"]')].at(-1)||null);
@@ -757,8 +778,13 @@ const api=async(path,opts={})=>{
    if(method==='GET'&&[408,429,502,503,504].includes(r.status)&&attempt<attempts-1){await wait(500*(attempt+1));continue}
    if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
    if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=(j.message||j.title||msg)+(j.requestId?' (شناسه پیگیری: '+j.requestId+')':'')}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
-   if(r.status===204)return null;
-   return r.headers.get('content-type')?.includes('json')?r.json():r.blob();
+   if(r.status===204){
+    if(method!=='GET')scheduleDashboardRefresh();
+    return null;
+   }
+   const result=r.headers.get('content-type')?.includes('json')?await r.json():await r.blob();
+   if(method!=='GET')scheduleDashboardRefresh();
+   return result;
   }
   throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
  }finally{
