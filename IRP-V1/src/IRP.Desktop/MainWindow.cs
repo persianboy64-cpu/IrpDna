@@ -542,6 +542,7 @@ public sealed class MainWindow : Form
             start.ArgumentList.Add(AppContext.BaseDirectory);
             start.ArgumentList.Add(expectedHash);
             start.ArgumentList.Add("--installer");
+            if (silent) start.ArgumentList.Add("--silent");
             if (_lanMode) start.ArgumentList.Add("--lan");
             _ = Process.Start(start) ?? throw new InvalidOperationException("ابزار مستقل به‌روزرسانی اجرا نشد.");
 
