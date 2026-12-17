@@ -347,8 +347,11 @@ jobs:
               }
               # Preserve installer-managed files such as Inno Setup uninstaller metadata.
               $deleted = @()
-              $deltaDefines = '#define SourceDir "delta-package"' + "`n" + '#define IsDeltaBuild "yes"' + "`n" + '#define BaseVersion "' + $deltaFromVersion + '"'
-              $deltaScript = (Get-Content "AryaSetup.iss" -Raw).Replace('#define SourceDir "package"' + "`n" + '#define IsDeltaBuild "no"' + "`n" + '#define BaseVersion ""', $deltaDefines).Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
+              $deltaScript = Get-Content "AryaSetup.iss" -Raw
+              $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
+              $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
+              $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
+              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
               $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
               $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
               if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
