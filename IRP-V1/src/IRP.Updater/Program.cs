@@ -177,8 +177,13 @@ try
         setup.ArgumentList.Add("/SUPPRESSMSGBOXES");
         setup.ArgumentList.Add("/NORESTART");
         setup.ArgumentList.Add("/CLOSEAPPLICATIONS");
+        setup.ArgumentList.Add("/LOG=" + Path.Combine(workRoot, "installer-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".log"));
         if (restartWithLan) setup.ArgumentList.Add("/LANMODE");
-        _ = Process.Start(setup) ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
+        using var setupProcess = Process.Start(setup)
+            ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
+        await setupProcess.WaitForExitAsync();
+        if (setupProcess.ExitCode != 0)
+            throw new InvalidOperationException("نصب‌کننده ویندوز با کد خروج " + setupProcess.ExitCode + " متوقف شد. گزارش نصب در پوشه Updates ذخیره شده است.");
         return 0;
     }
 
