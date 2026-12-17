@@ -21,9 +21,11 @@ concurrency:
 jobs:
   browser-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       IRP_BASE_URL: https://irp-v1-preview.onrender.com
+      IRP_E2E_HEADLESS: "false"
+      IRP_E2E_VISUAL: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,7 +35,7 @@ jobs:
         run: |
           for i in $(seq 1 36); do
             if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null \
-              && curl --fail --silent "$IRP_BASE_URL/index.html" | grep -q 'id="weightCategory"' \
+              && curl --fail --silent "$IRP_BASE_URL/index.html" | grep -q 'settings-card-copy' \
               && curl --fail --silent "$IRP_BASE_URL/api/operations/fuel" >/dev/null; then
               echo "Preview API, database and latest web build are ready."
               break
@@ -48,17 +50,26 @@ jobs:
           echo "Allowing the Render rolling update to settle before browser CRUD."
           sleep 60
           curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null
-      - name: Install Playwright
+      - name: Install Chromium and virtual display
         run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
           npm install --no-save playwright@1.58.0
           npx playwright install --with-deps chromium
-      - name: Run real-browser CRUD and diagnostics tests
-        run: node IRP-V1/e2e/irp-preview.mjs
-      - name: Upload failure screenshot
-        if: failure()
+      - name: Run headed Chromium acceptance and capture visual evidence
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          xvfb-run -a --server-args="-screen 0 1600x1200x24" \
+            node IRP-V1/e2e/irp-preview.mjs 2>&1 | tee artifacts/run.log
+      - name: Upload screenshots, video, trace and logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: irp-preview-e2e-failure
-          path: playwright-failure.png
-          if-no-files-found: ignore
-          retention-days: 7
+          name: irp-preview-visual-e2e-${{ github.run_number }}
+          path: |
+            artifacts/
+            playwright-failure.png
+          if-no-files-found: warn
+          retention-days: 14
