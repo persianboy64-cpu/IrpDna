@@ -305,7 +305,10 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc AryaSetup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
-          if (!(Test-Path $installer)) { throw "Installer output missing: $installer" }
+          if (!(Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer output missing: $installer" }
+          $installerInfo = Get-Item -LiteralPath $installer
+          if ($installerInfo.Length -lt 1MB) { throw "Installer output is unexpectedly small: $($installerInfo.Length) bytes" }
+          Write-Host "Verified installer: $($installerInfo.Name) ($($installerInfo.Length) bytes)"
       - name: Build minimal file-level delta package
         shell: pwsh
         run: |
