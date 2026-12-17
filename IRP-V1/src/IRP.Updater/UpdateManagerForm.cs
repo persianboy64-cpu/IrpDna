@@ -376,9 +376,9 @@ internal sealed class UpdateManagerForm : Form
         }
         catch (Exception ex)
         {
-            PersianFormMessageBox.Show("اجرای نصب‌کننده ناموفق بود.
-
-" + ex.Message, Text,
+            _install.Enabled = File.Exists(_selectedFile);
+            _status.Text = "آماده‌سازی یا اجرای نصب انجام نشد؛ آریا بسته نمی‌شود.";
+            PersianFormMessageBox.Show("اجرای نصب‌کننده ناموفق بود.\\n\\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
