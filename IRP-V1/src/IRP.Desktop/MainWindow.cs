@@ -73,6 +73,7 @@ public sealed class MainWindow : Form
     {
         try
         {
+            DiagnosticService.Record("startup.begin", new { baseDirectory = AppContext.BaseDirectory, lanMode = _lanMode });
             Directory.CreateDirectory(_dataDirectory);
             UpdateRollbackButton();
             _updatePreferences = LoadUpdatePreferences();
@@ -104,6 +105,7 @@ public sealed class MainWindow : Form
             start.Environment["Cors__Origins__0"] = LocalUrl;
 
             _server = Process.Start(start) ?? throw new InvalidOperationException("سرویس محلی اجرا نشد.");
+            DiagnosticService.Record("local-server.started", new { processId = _server.Id });
             _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
             await WaitForServerAsync();
 
@@ -117,6 +119,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            DiagnosticService.Record("webview.initialized", new { runtime = _web.CoreWebView2.Environment.BrowserVersionString });
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
@@ -139,6 +142,7 @@ public sealed class MainWindow : Form
                 if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };
             _web.Source = new Uri(LocalUrl);
+            DiagnosticService.Record("startup.completed", new { localUrl = LocalUrl });
             _updateTimer.Start();
 
             if (_lanMode)
@@ -157,6 +161,7 @@ public sealed class MainWindow : Form
         }
         catch (Exception ex)
         {
+            DiagnosticService.Exception("startup", ex);
             _status.Text = "راه‌اندازی نسخه آفلاین ناموفق بود.";
             MessageBox.Show(
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
