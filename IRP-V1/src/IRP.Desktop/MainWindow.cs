@@ -740,6 +740,16 @@ if ($LASTEXITCODE -le 7) {
 
     private async Task<bool> RequestWebViewPreparationAsync()
     {
+        if (InvokeRequired)
+        {
+            var marshalled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            BeginInvoke(new Action(async () =>
+            {
+                try { marshalled.TrySetResult(await RequestWebViewPreparationAsync()); }
+                catch (Exception ex) { marshalled.TrySetException(ex); }
+            }));
+            return await marshalled.Task;
+        }
         if (Interlocked.Exchange(ref _updatePreparationRunning, 1) != 0)
             return false;
         try
