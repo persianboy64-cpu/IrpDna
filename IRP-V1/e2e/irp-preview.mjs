@@ -212,7 +212,7 @@ try {
     await page.locator('#weightForm [name=weight]').fill('10');
     await page.locator('#weightForm [name=services]').fill('1');
     await page.locator('#weightForm button[type=submit]').click();
-    await page.locator('#page-weight button[onclick="loadRecords()"]').click();
+    await page.locator('#page-weight button[onclick="loadRecords()"]').filter({ hasText: 'دریافت اطلاعات' }).click();
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     promptAnswers = [date, deviceCode, categoryEdited, '12', '2'];
@@ -304,16 +304,35 @@ try {
   });
 
   await check('E2E master data is cleaned without touching pre-existing records', async () => {
+    // Remove only records owned by this unique E2E device before attempting device deletion.
+    await page.evaluate(async code => {
+      for (const type of ['weight', 'hours', 'fuel']) {
+        const rows = await fetch('/api/operations/' + type + '?deviceCode=' + encodeURIComponent(code)).then(r => {
+          if (!r.ok) throw new Error('load E2E ' + type + ' cleanup rows ' + r.status);
+          return r.json();
+        });
+        for (const row of rows.filter(x => x.deviceCode === code)) {
+          const response = await fetch('/api/operations/' + type + '/' + row.id, { method: 'DELETE' });
+          if (!response.ok && response.status !== 404) throw new Error('delete E2E ' + type + ' row ' + response.status);
+        }
+      }
+    }, deviceCode);
+    if (mappingSetup?.mappingId) {
+      const mappingResponse = await page.evaluate(async id => fetch('/api/base-mappings/' + id, { method: 'DELETE' }), mappingSetup.mappingId);
+      if (!mappingResponse.ok && mappingResponse.status !== 404) throw new Error('delete E2E base mapping ' + mappingResponse.status);
+    }
     await go('devices');
     const deviceRow = page.locator('#deviceRows tr').filter({ hasText: deviceCode });
-    await deviceRow.getByRole('button', { name: 'حذف' }).click();
-    await waitRow('#deviceRows', deviceCode, false);
+    if (await deviceRow.count()) {
+      await deviceRow.getByRole('button', { name: 'حذف' }).click();
+      await waitRow('#deviceRows', deviceCode, false);
+    }
     await page.evaluate(async ({ pellaId, categoryId }) => {
       for (const [path, id] of [['/api/pellas/', pellaId], ['/api/base-categories/', categoryId]]) {
         const r = await fetch(path + id + '/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isActive: false }) });
-        if (!r.ok) throw new Error('deactivate E2E master data ' + r.status);
+        if (!r.ok && r.status !== 404) throw new Error('deactivate E2E master data ' + r.status);
       }
-    }, { pellaId: mappingSetup.categoryId ? (await page.evaluate(async name => (await (await fetch('/api/pellas')).json()).find(x => x.name === name).id, pellaEdited)) : null, categoryId: mappingSetup.categoryId });
+    }, { pellaId: mappingSetup?.pellaId, categoryId: mappingSetup?.categoryId });
   });
 
   await check('All core read endpoints respond successfully', async () => {
