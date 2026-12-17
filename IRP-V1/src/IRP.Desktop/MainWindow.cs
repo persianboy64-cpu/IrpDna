@@ -526,9 +526,6 @@ public sealed class MainWindow : Form
                 }
             }
 
-            if (!await RequestWebViewPreparationAsync())
-                throw new InvalidOperationException("آریا نتوانست ذخیره‌سازی عملیات جاری را تأیید کند؛ نصب به‌روزرسانی متوقف شد.");
-
             var updaterPath = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
             if (!File.Exists(updaterPath))
                 throw new FileNotFoundException("ابزار مستقل مدیریت نصب در پوشه برنامه پیدا نشد.", updaterPath);
@@ -549,10 +546,9 @@ public sealed class MainWindow : Form
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
             _updateDetails.Text = "نصب‌کننده مستقل نسخه " + version + " اجرا شد";
-            _status.Text = "نصب‌کننده مستقل اجرا شد؛ آریا برای آزادسازی فایل‌ها به‌صورت ایمن بسته می‌شود.";
-            // Close gracefully so FormClosed stops the local API process tree and releases
-            // SQLite, WebView2, and application files before Inno Setup replaces them.
-            BeginInvoke(new Action(Close));
+            _status.Text = "نصب‌کننده مستقل اجرا شد؛ بررسی آمادگی، مهلت پاسخ و بستن ایمن آریا بر عهده نصب‌کننده است.";
+            // The updater owns the PREPARE/READY handshake and requests shutdown only
+            // after it has accepted READY and is ready to continue installation.
         }
         catch
         {
