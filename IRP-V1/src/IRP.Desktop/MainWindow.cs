@@ -257,7 +257,10 @@ public sealed class MainWindow : Form
     {
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
-        var installerPath = Path.Combine(updateDirectory, "Arya-Setup-" + Guid.NewGuid().ToString("N") + ".exe");
+        var safeVersion = string.Concat(version.Where(char.IsLetterOrDigit));
+        var installerPath = Path.Combine(updateDirectory, "Arya-Setup-" + safeVersion + ".exe");
+        var partialPath = installerPath + ".download";
+        var metadataPath = installerPath + ".json";
         _updateDownloadCts?.Dispose();
         _updateDownloadCts = new CancellationTokenSource();
         var cancellationToken = _updateDownloadCts.Token;
@@ -269,67 +272,150 @@ public sealed class MainWindow : Form
         _updateProgress.Value = 0;
         _updateDetails.Text = "نسخه " + version + " · " + (expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت");
         _status.Text = "در حال دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
+
+        async Task<bool> IsValidInstallerAsync(string path)
+        {
+            if (!File.Exists(path)) return false;
+            var info = new FileInfo(path);
+            if (expectedSize > 0 && info.Length != expectedSize) return false;
+            await using var cached = File.OpenRead(path);
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(cached, cancellationToken));
+            return string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase);
+        }
+
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
-            using var response = await UpdateHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength ?? (expectedSize > 0 ? expectedSize : (long?)null);
-            await using var input = await response.Content.ReadAsStreamAsync();
-            await using var output = new FileStream(installerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
-            var buffer = new byte[1024 * 128];
-            var downloadClock = Stopwatch.StartNew();
-            long received = 0;
-            while (true)
+            // A verified installer is kept on disk and reused; retries never download it again.
+            if (!await IsValidInstallerAsync(installerPath))
             {
-                var count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length));
-                if (count == 0) break;
-                await output.WriteAsync(buffer.AsMemory(0, count));
-                received += count;
-                if (total is > 0)
+                if (File.Exists(installerPath)) File.Delete(installerPath);
+
+                var resumeAllowed = false;
+                if (File.Exists(metadataPath) && File.Exists(partialPath))
                 {
-                    var value = (int)Math.Clamp(received * 1000 / total.Value, 0, 1000);
-                    _updateProgress.Value = value;
-                    var bytesPerSecond = received / Math.Max(1, downloadClock.Elapsed.TotalSeconds);
-                    var remainingSeconds = bytesPerSecond > 0 ? (total.Value - received) / bytesPerSecond : 0;
-                    var remaining = TimeSpan.FromSeconds(Math.Max(0, remainingSeconds));
-                    var eta = remaining.TotalHours >= 1 ? remaining.ToString(@"hh\:mm\:ss") : remaining.ToString(@"mm\:ss");
-                    var speed = FormatBytes((long)bytesPerSecond) + "/s";
-                    _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
+                    try
+                    {
+                        using var metadata = JsonDocument.Parse(await File.ReadAllTextAsync(metadataPath, cancellationToken));
+                        var root = metadata.RootElement;
+                        resumeAllowed =
+                            root.GetProperty("url").GetString() == downloadUri.AbsoluteUri &&
+                            string.Equals(root.GetProperty("sha256").GetString(), expectedHash, StringComparison.OrdinalIgnoreCase) &&
+                            root.GetProperty("sizeBytes").GetInt64() == expectedSize;
+                    }
+                    catch { resumeAllowed = false; }
                 }
-                else _updateDetails.Text = FormatBytes(received);
-                _status.Text = "دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
+
+                if (!resumeAllowed)
+                {
+                    if (File.Exists(partialPath)) File.Delete(partialPath);
+                    if (File.Exists(metadataPath)) File.Delete(metadataPath);
+                    var metadata = JsonSerializer.Serialize(new { url = downloadUri.AbsoluteUri, sha256 = expectedHash, sizeBytes = expectedSize });
+                    await File.WriteAllTextAsync(metadataPath, metadata, cancellationToken);
+                }
+
+                var offset = File.Exists(partialPath) ? new FileInfo(partialPath).Length : 0L;
+                if (expectedSize > 0 && offset > expectedSize)
+                {
+                    File.Delete(partialPath);
+                    offset = 0;
+                }
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
+                if (offset > 0)
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
+
+                using var response = await UpdateHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (offset > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    response.EnsureSuccessStatusCode();
+                }
+                response.EnsureSuccessStatusCode();
+
+                var append = offset > 0 &&
+                    response.StatusCode == HttpStatusCode.PartialContent &&
+                    response.Content.Headers.ContentRange?.From == offset;
+                if (offset > 0 && !append)
+                {
+                    // The server ignored Range or returned an unrelated segment: restart safely.
+                    offset = 0;
+                }
+
+                var segmentLength = response.Content.Headers.ContentLength;
+                var total = expectedSize > 0 ? expectedSize :
+                    (append && response.Content.Headers.ContentRange?.Length is > 0
+                        ? response.Content.Headers.ContentRange.Length
+                        : segmentLength);
+
+                await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var output = new FileStream(
+                    partialPath,
+                    append ? FileMode.Append : FileMode.Create,
+                    FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
+
+                var buffer = new byte[1024 * 128];
+                var downloadClock = Stopwatch.StartNew();
+                long received = offset;
+                while (true)
+                {
+                    var count = await input.ReadAsync(buffer.AsMemory(0, buffer.Length), cancellationToken);
+                    if (count == 0) break;
+                    await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                    received += count;
+                    if (total is > 0)
+                    {
+                        var value = (int)Math.Clamp(received * 1000 / total.Value, 0, 1000);
+                        _updateProgress.Value = value;
+                        var bytesPerSecond = (received - offset) / Math.Max(1, downloadClock.Elapsed.TotalSeconds);
+                        var remainingSeconds = bytesPerSecond > 0 ? (total.Value - received) / bytesPerSecond : 0;
+                        var remaining = TimeSpan.FromSeconds(Math.Max(0, remainingSeconds));
+                        var eta = remaining.TotalHours >= 1 ? remaining.ToString(@"hh\:mm\:ss") : remaining.ToString(@"mm\:ss");
+                        var speed = FormatBytes((long)bytesPerSecond) + "/s";
+                        _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
+                    }
+                    else _updateDetails.Text = "نسخه " + version + " · " + FormatBytes(received);
+                    _status.Text = "دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
+                }
+                await output.FlushAsync(cancellationToken);
+                await output.DisposeAsync();
+
+                var completedLength = new FileInfo(partialPath).Length;
+                if (expectedSize > 0 && completedLength != expectedSize)
+                    throw new EndOfStreamException("دانلود هنوز کامل نشده است؛ بخش دریافت‌شده حفظ شد و در تلاش بعدی ادامه پیدا می‌کند.");
+
+                _updateProgress.Value = 1000;
+                _updateDetails.Text = "۱۰۰٪ · بررسی صحت فایل";
+                await using var downloaded = File.OpenRead(partialPath);
+                var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(downloaded, cancellationToken));
+                if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(partialPath);
+                    throw new InvalidDataException("فایل دریافتی با شناسه صحت انتشار مطابقت ندارد؛ دریافت بعدی از ابتدا انجام می‌شود.");
+                }
+
+                File.Move(partialPath, installerPath, overwrite: true);
+                try { File.Delete(metadataPath); } catch { }
             }
-            await output.FlushAsync();
-            _updateProgress.Value = 1000;
-            _updateDetails.Text = "۱۰۰٪ · بررسی صحت فایل";
+
+            var start = new ProcessStartInfo(installerPath) { UseShellExecute = true, WorkingDirectory = updateDirectory };
+            start.ArgumentList.Add("/SILENT");
+            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
+            start.ArgumentList.Add("/NORESTART");
+            start.ArgumentList.Add("/CLOSEAPPLICATIONS");
+            _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده آریا اجرا نشد.");
+            _pendingUpdateReady = true;
+            _updateProgress.Visible = false;
+            _updateDetails.Text = "نصب‌کننده نسخه " + version + " آماده و اجرا شد";
+            _status.Text = "نصب نسخه جدید آغاز شد؛ برنامه در حال بسته‌شدن است.";
+            BeginInvoke(new Action(Close));
         }
         catch
         {
-            try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
             _updateProgress.Visible = false;
-            _updateDetails.Text = "";
+            _updateDetails.Text = File.Exists(partialPath)
+                ? "نسخه " + version + " · دریافت ناقص نگهداری شد"
+                : "";
             throw;
         }
-
-        await using (var file = File.OpenRead(installerPath))
-        {
-            var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file));
-            if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
-                throw new InvalidDataException("فایل نصب‌کننده با اطلاعات انتشار مطابقت ندارد؛ نصب متوقف شد.");
-        }
-
-        var start = new ProcessStartInfo(installerPath) { UseShellExecute = true, WorkingDirectory = updateDirectory };
-        start.ArgumentList.Add("/SILENT");
-        start.ArgumentList.Add("/SUPPRESSMSGBOXES");
-        start.ArgumentList.Add("/NORESTART");
-        start.ArgumentList.Add("/CLOSEAPPLICATIONS");
-        _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده آریا اجرا نشد.");
-        _pendingUpdateReady = true;
-        _updateProgress.Visible = false;
-        _updateDetails.Text = "نصب‌کننده اجرا شد";
-        _status.Text = "نصب نسخه جدید آغاز شد؛ برنامه در حال بسته‌شدن است.";
-        BeginInvoke(new Action(Close));
     }
 
     private void CancelUpdateDownload()
