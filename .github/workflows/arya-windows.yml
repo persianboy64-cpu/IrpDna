@@ -50,8 +50,6 @@ jobs:
         run: ./scripts/smoke-test-offline.ps1
       - name: Restore desktop
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
-      - name: Publish Windows updater helper
-        run: dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.0 --output artifacts/updater
       - name: Publish Windows desktop
         run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=1.0.${{ github.run_number }} --output artifacts/desktop
       - name: Download WebView2 runtime bootstrapper
@@ -62,7 +60,6 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force package/LocalServer | Out-Null
           Copy-Item artifacts/desktop/* package/
-          Copy-Item artifacts/updater/AryaUpdater.exe package/
           Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse
           New-Item -ItemType Directory -Force package/Prerequisites | Out-Null
           Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/Prerequisites/
@@ -94,6 +91,7 @@ jobs:
         run: |
           @'
           #define MyAppVersion "1.0.${{ github.run_number }}"
+          #define SourceDir "package"
           [Setup]
           AppId={{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}}
           AppName=Arya Contractor Management
@@ -110,20 +108,124 @@ jobs:
           SetupIconFile=IRP-V1\assets\arya.ico
           UninstallDisplayIcon={app}\AryaContractorManagement.exe
           DisableProgramGroupPage=yes
-          CloseApplications=yes
+          CloseApplications=force
           RestartApplications=no
+          SetupLogging=yes
           Uninstallable=yes
           Compression=lzma2
           SolidCompression=yes
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
           [Files]
-          Source: "package\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
           [Icons]
-          Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"
-          Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon
+          Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Check: not IsExtractOnly
+          Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon; Check: not IsExtractOnly
           [Run]
-          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait skipifsilent
+          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Parameters: "{code:GetLaunchParameters}"; Check: ShouldLaunchApp; Flags: nowait
+          [Registry]
+          Root: HKLM64; Subkey: "Software\Arya\ContractorManagement"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue; Check: not IsExtractOnly
+          [Code]
+          procedure CopyDirectoryRecursive(SourceDir, DestDir: String);
+          var
+            FindRec: TFindRec;
+            SourcePath, DestPath: String;
+          begin
+            if not ForceDirectories(DestDir) then
+              RaiseException("Cannot create backup directory: " + DestDir);
+            if FindFirst(AddBackslash(SourceDir) + "*", FindRec) then
+            try
+              repeat
+                if (FindRec.Name <> ".") and (FindRec.Name <> "..") then
+                begin
+                  SourcePath := AddBackslash(SourceDir) + FindRec.Name;
+                  DestPath := AddBackslash(DestDir) + FindRec.Name;
+                  if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+                    CopyDirectoryRecursive(SourcePath, DestPath)
+                  else if not FileCopy(SourcePath, DestPath, False) then
+                    RaiseException("Cannot back up file: " + SourcePath);
+                end;
+              until not FindNext(FindRec);
+            finally
+              FindClose(FindRec);
+            end;
+          end;
+
+          procedure CreatePreUpdateBackup();
+          var
+            Root, RollbackDir, TempDir, OldDir, DataDir, DbPath, DbBackupDir, PreviousVersion: String;
+          begin
+            if not DirExists(ExpandConstant("{app}")) then
+              exit;
+
+            Root := ExpandConstant("{localappdata}\AryaContractorManagement\Updates");
+            if not ForceDirectories(Root) then
+              RaiseException("Cannot create update backup directory.");
+
+            RollbackDir := AddBackslash(Root) + "PreviousStable";
+            TempDir := RollbackDir + ".new-" + GetDateTimeString("yyyymmddhhnnss", "-", ":");
+            OldDir := RollbackDir + ".old";
+            if DirExists(TempDir) then
+              DelTree(TempDir, True, True, True);
+            if not ForceDirectories(TempDir) then
+              RaiseException("Cannot create temporary rollback directory.");
+
+            CopyDirectoryRecursive(ExpandConstant("{app}"), TempDir);
+            if DirExists(OldDir) then
+              DelTree(OldDir, True, True, True);
+            if DirExists(RollbackDir) and not RenameFile(RollbackDir, OldDir) then
+              RaiseException("Cannot rotate the previous rollback snapshot.");
+            if not RenameFile(TempDir, RollbackDir) then
+            begin
+              if DirExists(OldDir) then RenameFile(OldDir, RollbackDir);
+              RaiseException("Cannot activate the new rollback snapshot.");
+            end;
+            if DirExists(OldDir) then
+              DelTree(OldDir, True, True, True);
+
+            PreviousVersion := "unknown";
+            RegQueryStringValue(HKLM64, "Software\Arya\ContractorManagement", "Version", PreviousVersion);
+            SaveStringToFile(AddBackslash(Root) + "PreviousStable.version", PreviousVersion, False);
+
+            DataDir := ExpandConstant("{localappdata}\AryaContractorManagement\Data");
+            DbPath := AddBackslash(DataDir) + "arya.db";
+            if FileExists(DbPath) then
+            begin
+              DbBackupDir := AddBackslash(Root) + "Database-" + GetDateTimeString("yyyymmddhhnnss", "-", ":");
+              if not ForceDirectories(DbBackupDir) then
+                RaiseException("Cannot create database backup directory.");
+              if not FileCopy(DbPath, AddBackslash(DbBackupDir) + "arya.db", False) then
+                RaiseException("Cannot back up the SQLite database.");
+              if FileExists(DbPath + "-wal") and not FileCopy(DbPath + "-wal", AddBackslash(DbBackupDir) + "arya.db-wal", False) then
+                RaiseException("Cannot back up the SQLite write-ahead log.");
+              if FileExists(DbPath + "-shm") and not FileCopy(DbPath + "-shm", AddBackslash(DbBackupDir) + "arya.db-shm", False) then
+                RaiseException("Cannot back up the SQLite shared-memory file.");
+            end;
+          end;
+
+          function IsExtractOnly(): Boolean;
+          begin
+            Result := Pos("/EXTRACTONLY", Uppercase(GetCmdTail)) > 0;
+          end;
+
+          function ShouldLaunchApp(): Boolean;
+          begin
+            Result := not IsExtractOnly();
+          end;
+
+          function GetLaunchParameters(Param: String): String;
+          begin
+            if Pos("/LANMODE", Uppercase(GetCmdTail)) > 0 then
+              Result := "--lan"
+            else
+              Result := "";
+          end;
+
+          procedure CurStepChanged(CurStep: TSetupStep);
+          begin
+            if (CurStep = ssInstall) and not IsExtractOnly() then
+              CreatePreUpdateBackup();
+          end;
           '@ | Set-Content -Encoding UTF8 AryaSetup.iss
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
@@ -137,7 +239,7 @@ jobs:
           $installerHash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           $installerSize = (Get-Item $installer).Length
           $fullArchive = "Arya-Offline-Windows-x64.zip"
-          $deltaArchive = "Arya-Delta-Windows-x64.zip"
+          $deltaArchive = "Arya-Delta-Windows-x64.exe"
           $deltaFromVersion = ""
           $isDelta = $false
           $deltaHash = $installerHash
@@ -156,7 +258,7 @@ jobs:
               Invoke-WebRequest -Uri $previousInstaller.browser_download_url -OutFile "previous-installer.exe" -TimeoutSec 240
               Write-Host "Previous installer downloaded in $([math]::Round($phase.Elapsed.TotalSeconds, 1)) seconds."
               $phase.Restart()
-              $setup = Start-Process -FilePath (Join-Path $PWD "previous-installer.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$previousRoot") -PassThru
+              $setup = Start-Process -FilePath (Join-Path $PWD "previous-installer.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/EXTRACTONLY", "/DIR=$previousRoot") -PassThru
               if (-not $setup.WaitForExit(240000)) {
                 Write-Warning "Previous installer exceeded 240 seconds; terminating it and using the full installer."
                 & taskkill.exe /PID $setup.Id /T /F | Out-Null
@@ -187,9 +289,13 @@ jobs:
               }
               # Preserve installer-managed files such as Inno Setup uninstaller metadata.
               $deleted = @()
-              $meta = @{ Version = "1.0.${{ github.run_number }}"; BaseVersion = $deltaFromVersion; Files = $changed; Deleted = $deleted } | ConvertTo-Json -Depth 8
-              $meta | Set-Content -Encoding UTF8 "delta-package/arya-delta.json"
-              Compress-Archive -Path "delta-package/*" -DestinationPath $deltaArchive -CompressionLevel Optimal -Force
+              $deltaScript = (Get-Content "AryaSetup.iss" -Raw).Replace('#define SourceDir "package"', '#define SourceDir "delta-package"').Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
+              $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+              if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+              & $iscc "AryaDeltaSetup.iss"
+              if ($LASTEXITCODE -ne 0) { throw "Delta installer compilation failed: $LASTEXITCODE" }
+              if (!(Test-Path $deltaArchive)) { throw "Delta installer output missing." }
               $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
               $deltaSize = (Get-Item $deltaArchive).Length
               $isDelta = $true
@@ -203,7 +309,7 @@ jobs:
             $isDelta = $false
             $deltaFromVersion = ""
           }
-          if (-not $isDelta) { Copy-Item $installer $deltaArchive -Force }
+          if (-not $isDelta) { Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
           "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -216,7 +322,7 @@ jobs:
         run: |
           $tag = "arya-windows-v1.0.${{ github.run_number }}"
           $installer = "Arya-Setup-Windows-x64.exe"
-          $deltaAsset = "Arya-Delta-Windows-x64.zip"
+          $deltaAsset = "Arya-Delta-Windows-x64.exe"
           $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
           $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
           $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
@@ -244,7 +350,7 @@ jobs:
           name: Arya-Windows-Installer
           path: |
             Arya-Setup-Windows-x64.exe
-            Arya-Delta-Windows-x64.zip
+            Arya-Delta-Windows-x64.exe
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -283,5 +389,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/Arya-Setup-Windows-x64.exe
-            release-assets/Arya-Delta-Windows-x64.zip
+            release-assets/Arya-Delta-Windows-x64.exe
             release-assets/arya-update.json
