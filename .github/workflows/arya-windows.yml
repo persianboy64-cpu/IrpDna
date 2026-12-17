@@ -61,14 +61,15 @@ jobs:
           Copy-Item artifacts/desktop/* package/
           Copy-Item artifacts/updater/AryaUpdater.exe package/
           Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse
-          Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/
+          New-Item -ItemType Directory -Force package/Prerequisites | Out-Null
+          Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/Prerequisites/
           @'
           سامانه هوشمند مدیریت پیمانکار آریا - نسخه آفلاین ویندوز x64
 
           نصب و اجرا:
           1) فایل ZIP را کامل در یک پوشه استخراج کنید.
-          2) اگر WebView2 Runtime روی ویندوز نصب نیست، فایل MicrosoftEdgeWebView2RuntimeInstallerX64.exe را اجرا کنید.
-          3) AryaContractorManagement.exe را اجرا کنید. اتصال اینترنت لازم نیست.
+          2) AryaContractorManagement.exe را اجرا کنید؛ در صورت نبود WebView2 Runtime، نصب‌کننده به‌صورت خودکار اجرا می‌شود.
+          3) برای دریافت WebView2 Runtime در اولین نصب، اتصال اینترنت لازم است. پس از نصب، اجرای آریا آفلاین خواهد بود.
           4) برای فعال‌کردن حالت میزبان شبکه محلی، در Command Prompt داخل پوشه برنامه دستور AryaContractorManagement.exe --lan را اجرا کنید. دستگاه‌های دیگر همان شبکه با آدرس نمایش‌داده‌شده و پورت 5187 متصل می‌شوند.
 
           ورود اولیه:
@@ -126,13 +127,16 @@ jobs:
                 }
               }
 
-              # The desktop app extracts the updater helper from every update archive.
-              $updaterRelative = "AryaUpdater.exe"
-              if ($currentNames.ContainsKey($updaterRelative) -and -not ($changedFiles | Where-Object { $_.Path -eq $updaterRelative })) {
-                $updaterSource = Join-Path $currentRoot $updaterRelative
-                $updaterHash = (Get-FileHash $updaterSource -Algorithm SHA256).Hash.ToLowerInvariant()
-                Copy-Item $updaterSource (Join-Path $deltaRoot $updaterRelative) -Force
-                $changedFiles += @{ Path = $updaterRelative; Sha256 = $updaterHash }
+              # Always include the updater helper and WebView2 bootstrapper in every delta.
+              foreach ($requiredRelative in @("AryaUpdater.exe", "Prerequisites/MicrosoftEdgeWebView2RuntimeInstallerX64.exe")) {
+                if ($currentNames.ContainsKey($requiredRelative) -and -not ($changedFiles | Where-Object { $_.Path -eq $requiredRelative })) {
+                  $requiredSource = Join-Path $currentRoot ($requiredRelative.Replace("/", [IO.Path]::DirectorySeparatorChar))
+                  $requiredHash = (Get-FileHash $requiredSource -Algorithm SHA256).Hash.ToLowerInvariant()
+                  $requiredDestination = Join-Path $deltaRoot ($requiredRelative.Replace("/", [IO.Path]::DirectorySeparatorChar))
+                  New-Item -ItemType Directory -Force (Split-Path $requiredDestination) | Out-Null
+                  Copy-Item $requiredSource $requiredDestination -Force
+                  $changedFiles += @{ Path = $requiredRelative; Sha256 = $requiredHash }
+                }
               }
 
               $deletedFiles = @()
