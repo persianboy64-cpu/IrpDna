@@ -792,6 +792,31 @@ if ($LASTEXITCODE -le 7) {
         }
     }
 
+    private void CancelWebViewPreparation()
+    {
+        if (InvokeRequired)
+        {
+            if (!IsDisposed && IsHandleCreated)
+                BeginInvoke(new Action(CancelWebViewPreparation));
+            return;
+        }
+
+        try
+        {
+            if (_web.CoreWebView2 is not null && !_web.IsDisposed)
+                _web.CoreWebView2.PostWebMessageAsJson(
+                    JsonSerializer.Serialize(new { type = "arya-cancel-update-preparation" }));
+        }
+        catch (Exception ex)
+        {
+            DiagnosticService.Record("update.prepare.cancel.failed", new { error = ex.Message });
+        }
+
+        _pendingUpdateReady = false;
+        _updateTimer.Start();
+        _status.Text = "درخواست به‌روزرسانی لغو شد؛ آریا باز می‌ماند و قابل استفاده است.";
+    }
+
     private void HandleWebMessage(string json)
     {
         try
