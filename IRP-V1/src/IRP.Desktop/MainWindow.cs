@@ -77,6 +77,7 @@ public sealed class MainWindow : Form
             DiagnosticService.Record("startup.begin", new { baseDirectory = AppContext.BaseDirectory, lanMode = _lanMode });
             Directory.CreateDirectory(_dataDirectory);
             UpdateRollbackButton();
+            if (Directory.Exists(RollbackDirectory)) PrepareRollbackLauncher();
             _updatePreferences = LoadUpdatePreferences();
             _nextAutomaticCheckAt = DateTime.Now.AddSeconds(15);
             var serverDirectory = Path.Combine(AppContext.BaseDirectory, "LocalServer");
@@ -301,7 +302,7 @@ public sealed class MainWindow : Form
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
         var safeVersion = string.Concat(version.Where(char.IsLetterOrDigit));
-        var updateFileName = useDelta ? "Arya-Delta-" + safeVersion + ".zip" : "Arya-Setup-" + safeVersion + ".exe";
+        var updateFileName = useDelta ? "Arya-Delta-" + safeVersion + ".exe" : "Arya-Setup-" + safeVersion + ".exe";
         var installerPath = Path.Combine(updateDirectory, updateFileName);
         var partialPath = installerPath + ".download";
         var metadataPath = installerPath + ".json";
@@ -458,29 +459,24 @@ public sealed class MainWindow : Form
                 }
             }
 
-            CreateRollbackSnapshot();
-            var updaterPath = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
-            if (!File.Exists(updaterPath))
-                throw new FileNotFoundException("موتور به‌روزرسانی مستقل در کنار برنامه پیدا نشد.", updaterPath);
-
-            var start = new ProcessStartInfo(updaterPath)
+            var logPath = Path.Combine(updateDirectory, "installer-" + safeVersion + ".log");
+            var start = new ProcessStartInfo(installerPath)
             {
                 UseShellExecute = true,
-                WorkingDirectory = AppContext.BaseDirectory
+                WorkingDirectory = updateDirectory
             };
-            start.ArgumentList.Add(Environment.ProcessId.ToString());
-            start.ArgumentList.Add(installerPath);
-            start.ArgumentList.Add(AppContext.BaseDirectory);
-            start.ArgumentList.Add(expectedHash);
-            if (!useDelta) start.ArgumentList.Add("--installer");
-            if (_lanMode) start.ArgumentList.Add("--lan");
-            if (silent) start.ArgumentList.Add("--silent");
-            _ = Process.Start(start) ?? throw new InvalidOperationException("موتور به‌روزرسانی آریا اجرا نشد.");
+            start.ArgumentList.Add("/SILENT");
+            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
+            start.ArgumentList.Add("/NORESTART");
+            start.ArgumentList.Add("/CLOSEAPPLICATIONS");
+            start.ArgumentList.Add("/LOG=" + logPath);
+            if (_lanMode) start.ArgumentList.Add("/LANMODE");
+            _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده مستقل آریا اجرا نشد.");
+
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
-            _updateDetails.Text = "بسته به‌روزرسانی نسخه " + version + " آماده و اجرا شد";
-            _status.Text = "نصب نسخه جدید آغاز شد؛ برنامه در حال بسته‌شدن است.";
-            BeginInvoke(new Action(Close));
+            _updateDetails.Text = "نصب‌کننده مستقل نسخه " + version + " اجرا شد";
+            _status.Text = "نصب‌کننده مستقل، بستن برنامه و نصب نسخه جدید را مدیریت می‌کند.";
         }
         catch
         {
