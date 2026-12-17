@@ -3,7 +3,13 @@ using System.Windows.Forms;
 
 internal static class PersianFormMessageBox
 {
-    public static DialogResult Show(string message, string title, MessageBoxButtons buttons, MessageBoxIcon icon)
+    public static DialogResult Show(
+        string message,
+        string title,
+        MessageBoxButtons buttons,
+        MessageBoxIcon icon,
+        string? yesButtonText = null,
+        string? noButtonText = null)
     {
         using var form = new Form
         {
@@ -61,8 +67,8 @@ internal static class PersianFormMessageBox
         {
             var text = result switch
             {
-                DialogResult.Yes => "بله",
-                DialogResult.No => "خیر",
+                DialogResult.Yes => yesButtonText ?? "بله",
+                DialogResult.No => noButtonText ?? "خیر",
                 DialogResult.Cancel => "انصراف",
                 _ => "تأیید"
             };
