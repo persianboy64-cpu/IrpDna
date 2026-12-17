@@ -127,6 +127,28 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            _web.CoreWebView2.ScriptDialogOpening += (_, e) =>
+            {
+                const string caption = "سامانه آریا";
+                if (e.Kind == CoreWebView2ScriptDialogKind.Alert)
+                {
+                    FormMessageBox.Show(this, e.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    e.Accept();
+                }
+                else if (e.Kind == CoreWebView2ScriptDialogKind.Confirm)
+                {
+                    if (FormMessageBox.Show(this, e.Message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        e.Accept();
+                }
+                else if (e.Kind == CoreWebView2ScriptDialogKind.Prompt)
+                {
+                    if (FormMessageBox.Prompt(this, e.Message, caption, e.DefaultText, out var value))
+                    {
+                        e.ResultText = value;
+                        e.Accept();
+                    }
+                }
+            };
             await _web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DiagnosticScript);
             DiagnosticService.Record("webview.initialized", new { runtime = _web.CoreWebView2.Environment.BrowserVersionString });
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
