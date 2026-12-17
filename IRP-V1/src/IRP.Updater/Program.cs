@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Windows.Forms;
+using System.IO.Pipes;
+using System.Text;
 
 if (args.Length < 4)
 {
@@ -88,73 +90,9 @@ try
 
     Directory.CreateDirectory(workRoot);
 
-    using (var desktopShutdownTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
-    {
-        try
-        {
-            if (parentPid > 0)
-            {
-                try
-                {
-                    using var parent = Process.GetProcessById(parentPid);
-                    await parent.WaitForExitAsync(desktopShutdownTimeout.Token);
-                }
-                catch (ArgumentException) { }
-            }
-            else
-            {
-                // The standalone manager has no parent desktop PID. Require a short
-                // quiet window so a just-closing desktop process cannot be missed.
-                var noDesktopSince = DateTime.UtcNow;
-                while (true)
-                {
-                    var desktopProcesses = Process.GetProcessesByName("AryaContractorManagement");
-                    if (desktopProcesses.Length == 0)
-                    {
-                        if (DateTime.UtcNow - noDesktopSince >= TimeSpan.FromSeconds(2))
-                            break;
-
-                        await Task.Delay(250, desktopShutdownTimeout.Token);
-                        continue;
-                    }
-
-                    noDesktopSince = DateTime.UtcNow;
-                    foreach (var app in desktopProcesses)
-                    {
-                        try { await app.WaitForExitAsync(desktopShutdownTimeout.Token); }
-                        finally { app.Dispose(); }
-                    }
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw new TimeoutException("برنامه آریا در مهلت مقرر بسته نشد؛ برای جلوگیری از جایگزینی فایل‌های در حال استفاده، نصب متوقف شد.");
-        }
-    }
-
-    // The desktop process owns the local API. Do not touch installed files until both
-    // the desktop and its SQLite-backed API process have fully exited.
-    using (var shutdownTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
-    {
-        try
-        {
-            while (true)
-            {
-                var apiProcesses = Process.GetProcessesByName("IRP.Api");
-                if (apiProcesses.Length == 0) break;
-                foreach (var apiProcess in apiProcesses)
-                {
-                    using (apiProcess)
-                        await apiProcess.WaitForExitAsync(shutdownTimeout.Token);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw new TimeoutException("سرویس محلی آریا در مهلت مقرر بسته نشد؛ برای جلوگیری از خرابی اطلاعات، نصب متوقف شد.");
-        }
-    }
+    var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
+    if (!shutdownResult)
+        return 4;
 
     await using (var stream = File.OpenRead(archivePath))
     {
@@ -317,6 +255,154 @@ void BackupBeforeChange(string relative, string destination)
     var backup = SafeCombine(backupDirectory, relative);
     Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
     File.Copy(destination, backup, overwrite: true);
+}
+
+static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
+{
+    var appProcesses = GetAryaProcesses(installDirectory, parentPid);
+    if (appProcesses.Count == 0) return true;
+
+    var ready = false;
+    string? failureReason = null;
+    using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1)))
+    using (var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous))
+    {
+        try
+        {
+            await pipe.ConnectAsync(timeout.Token);
+            using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            await writer.WriteLineAsync("PREPARE");
+            var response = await reader.ReadLineAsync(timeout.Token);
+            if (string.Equals(response, "READY", StringComparison.Ordinal))
+            {
+                ready = true;
+                await writer.WriteLineAsync("CLOSE");
+            }
+            else
+            {
+                failureReason = response?.StartsWith("REJECT:", StringComparison.Ordinal) == true
+                    ? response.Substring("REJECT:".Length).Trim()
+                    : "آریا در مهلت مقرر آمادگی خود را تأیید نکرد.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            failureReason = "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد.";
+        }
+        catch (TimeoutException)
+        {
+            failureReason = "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد.";
+        }
+        catch (IOException ex)
+        {
+            failureReason = "ارتباط با آریا برای دریافت تأیید آمادگی برقرار نشد: " + ex.Message;
+        }
+    }
+
+    if (!ready)
+    {
+        var force = PersianFormMessageBox.Show(
+            (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
+            "\\n\\nبرای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا لغو را انتخاب کنید. اگر از وضعیت اطلاعات مطمئن هستید، می‌توانید توقف اجباری تمام فرایندهای آریا و ادامه نصب را انتخاب کنید.\\n\\nبله: توقف اجباری و ادامه نصب\\nخیر: لغو به‌روزرسانی",
+            "آماده‌سازی آریا برای به‌روزرسانی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (force != DialogResult.Yes) return false;
+        await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+        return true;
+    }
+
+    if (await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(30)))
+        return true;
+
+    var forceAfterReady = PersianFormMessageBox.Show(
+        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد.\\n\\nبله: توقف اجباری فرایندهای آریا و ادامه نصب\\nخیر: لغو به‌روزرسانی",
+        "بسته‌شدن آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+    if (forceAfterReady != DialogResult.Yes) return false;
+
+    await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+    return true;
+}
+
+static async Task<bool> WaitForAryaExitAsync(string installDirectory, int parentPid, TimeSpan timeout)
+{
+    var deadline = DateTime.UtcNow + timeout;
+    while (DateTime.UtcNow < deadline)
+    {
+        if (GetAryaProcesses(installDirectory, parentPid).Count == 0)
+            return true;
+        await Task.Delay(250);
+    }
+    return GetAryaProcesses(installDirectory, parentPid).Count == 0;
+}
+
+static async Task ForceStopAryaProcessesAsync(string installDirectory, int parentPid)
+{
+    foreach (var process in GetAryaProcesses(installDirectory, parentPid))
+    {
+        using (process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                throw new InvalidOperationException("توقف اجباری یکی از فرایندهای آریا ناموفق بود: " + ex.Message);
+            }
+        }
+    }
+
+    if (!await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(20)))
+        throw new TimeoutException("با وجود درخواست توقف اجباری، همه فرایندهای آریا بسته نشدند؛ نصب برای جلوگیری از خرابی فایل‌ها متوقف شد.");
+}
+
+static List<Process> GetAryaProcesses(string installDirectory, int parentPid)
+{
+    var root = Path.GetFullPath(installDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+    var mainExecutable = Path.Combine(installDirectory, "AryaContractorManagement.exe");
+    var results = new Dictionary<int, Process>();
+
+    foreach (var name in new[] { "AryaContractorManagement", "IRP.Api" })
+    {
+        foreach (var process in Process.GetProcessesByName(name))
+        {
+            try
+            {
+                var executable = process.MainModule?.FileName;
+                if (string.IsNullOrWhiteSpace(executable)) { process.Dispose(); continue; }
+                var fullPath = Path.GetFullPath(executable);
+                if (fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(fullPath, mainExecutable, StringComparison.OrdinalIgnoreCase))
+                    results[process.Id] = process;
+                else
+                    process.Dispose();
+            }
+            catch
+            {
+                process.Dispose();
+            }
+        }
+    }
+
+    if (parentPid > 0 && !results.ContainsKey(parentPid))
+    {
+        try
+        {
+            var parent = Process.GetProcessById(parentPid);
+            var executable = parent.MainModule?.FileName;
+            if (!string.IsNullOrWhiteSpace(executable) &&
+                string.Equals(Path.GetFullPath(executable), mainExecutable, StringComparison.OrdinalIgnoreCase))
+                results[parent.Id] = parent;
+            else
+                parent.Dispose();
+        }
+        catch (ArgumentException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    return results.Values.ToList();
 }
 
 static bool IsAdministrator()
