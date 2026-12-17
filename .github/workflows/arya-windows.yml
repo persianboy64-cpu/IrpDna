@@ -6,6 +6,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/src/IRP.OnlineInstaller/**"
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/assets/arya.ico"
       - "scripts/**"
@@ -14,6 +15,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/src/IRP.OnlineInstaller/**"
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/assets/arya.ico"
       - "scripts/**"
@@ -56,6 +58,14 @@ jobs:
         run: dotnet restore IRP-V1/src/IRP.Updater/IRP.Updater.csproj
       - name: Publish standalone update manager
         run: dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.${{ github.run_number }} --output artifacts/updater
+
+      - name: Restore online installer
+        run: dotnet restore IRP-V1/src/IRP.OnlineInstaller/IRP.OnlineInstaller.csproj
+      - name: Publish standalone online installer
+        run: dotnet publish IRP-V1/src/IRP.OnlineInstaller/IRP.OnlineInstaller.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.${{ github.run_number }} --output artifacts/online-installer
+      - name: Stage online installer
+        shell: pwsh
+        run: Copy-Item artifacts/online-installer/AryaOnlineInstaller.exe Arya-Online-Setup-Windows-x64.exe
       - name: Download WebView2 runtime bootstrapper
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
@@ -261,7 +271,17 @@ jobs:
             if (CurStep = ssInstall) and not IsExtractOnly() then
               CreatePreUpdateBackup();
             if CurStep = ssPostInstall then
+            begin
               InstallCompleted := True;
+              if FileExists(ExpandConstant('{srcexe}')) then
+              begin
+                if FileExists(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe')) then
+                  DeleteFile(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'));
+                if not FileCopy(ExpandConstant('{srcexe}'), ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'), False) then
+                  SaveStringToFile(ExpandConstant('{localappdata}\\AryaContractorManagement\\installer-cache-warning.log'),
+                    'The full installer could not be cached beside the application executable.', False);
+              end;
+            end;
           end;
 
           procedure DeinitializeSetup();
@@ -420,6 +440,7 @@ jobs:
           path: |
             Arya-Setup-Windows-x64.exe
             Arya-Delta-Windows-x64.exe
+            Arya-Online-Setup-Windows-x64.exe
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -459,4 +480,5 @@ jobs:
           files: |
             release-assets/Arya-Setup-Windows-x64.exe
             release-assets/Arya-Delta-Windows-x64.exe
+            release-assets/Arya-Online-Setup-Windows-x64.exe
             release-assets/arya-update.json
