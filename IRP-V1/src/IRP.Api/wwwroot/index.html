@@ -1552,8 +1552,11 @@ async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابت�
 })();
 // Restore any unsubmitted form values saved immediately before an update.
 restoreUpdateFormDrafts();
-if(document.body){
- const updateDraftObserver=new MutationObserver(()=>restoreUpdateFormDrafts());
+if(localStorage.getItem(ARYA_UPDATE_DRAFT_KEY)&&document.body){
+ const updateDraftObserver=new MutationObserver(()=>{
+  restoreUpdateFormDrafts();
+  if(!localStorage.getItem(ARYA_UPDATE_DRAFT_KEY))updateDraftObserver.disconnect();
+ });
  updateDraftObserver.observe(document.body,{childList:true,subtree:true});
 }
 </script>
