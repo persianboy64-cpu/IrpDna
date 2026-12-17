@@ -190,6 +190,7 @@ jobs:
             $isDelta = $false
             $deltaFromVersion = ""
           }
+          if (-not $isDelta) { Copy-Item $installer $deltaArchive -Force }
           "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
