@@ -757,6 +757,7 @@ if(window.chrome?.webview){
   if(event.data?.type!=='arya-prepare-update')return;
   aryaPreparingForUpdate=true;
   document.documentElement.dataset.updatePreparing='true';
+  if(document.body)document.body.inert=true;
   try{
    const deadline=Date.now()+60000;
    while(apiInFlight>0&&Date.now()<deadline)await wait(100);
@@ -766,6 +767,7 @@ if(window.chrome?.webview){
    window.chrome.webview.postMessage({type:'arya-update-ready',ok:true});
   }catch(error){
    aryaPreparingForUpdate=false;
+   if(document.body)document.body.inert=false;
    delete document.documentElement.dataset.updatePreparing;
    window.chrome.webview.postMessage({type:'arya-update-ready',ok:false,error:String(error?.message||error)});
   }
@@ -883,6 +885,7 @@ setInterval(()=>{
 let apiInFlight=0;
 let aryaPreparingForUpdate=false;
 const api=async(path,opts={})=>{
+ if(aryaPreparingForUpdate)throw new Error('آریا در حال آماده‌سازی برای به‌روزرسانی است؛ عملیات جدید پذیرفته نمی‌شود.');
  apiInFlight++;
  const method=(opts.method||'GET').toUpperCase();
  const submitForm=method==='GET'?null:(document.activeElement?.form||[...document.querySelectorAll('form[data-irp-busy="1"]')].at(-1)||null);
