@@ -124,7 +124,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
-                DiagnosticService.Record("webview.navigation.start", new { uri = SafeUri(e.Uri) });
+                DiagnosticService.Record("webview.navigation.start", new { uri = new Uri(e.Uri).GetLeftPart(UriPartial.Path) });
                 if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeMailto || uri.Scheme == "tel"))
                 {
@@ -138,6 +138,7 @@ public sealed class MainWindow : Form
             };
             _web.CoreWebView2.NavigationCompleted += (_, e) =>
             {
+                DiagnosticService.Record("webview.navigation.completed", new { success = e.IsSuccess, webError = e.WebErrorStatus.ToString() }, e.IsSuccess ? "info" : "error");
                 _status.Text = e.IsSuccess
                     ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
                     : "بارگذاری رابط آریا ناموفق بود.";
