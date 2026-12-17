@@ -383,6 +383,8 @@ try {
     await page.locator('.settings-card-main').filter({ hasText: 'عمومی و محاسبات' }).click();
     await page.locator('#settingsDetailGeneral').waitFor({ state: 'visible' });
     await page.locator('#settingsCloseDetail').waitFor({ state: 'visible' });
+    await page.locator('#companySettingsReadOnlyHint').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#settingCompanyName').isDisabled(), true, 'Preview Manager must see general settings without editing privileges');
     const motion = await page.evaluate(() => ({ mode: document.documentElement.dataset.motion, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }));
     const animated = await page.locator('#settingsDetailView').evaluate(el => el.classList.contains('settings-view-enter'));
     assert.ok(animated || motion.mode === 'none' || motion.reduced, 'Settings detail transition did not honor motion preferences');
