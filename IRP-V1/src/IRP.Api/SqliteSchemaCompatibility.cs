@@ -86,6 +86,21 @@ public static class SqliteSchemaCompatibility
             await EnsureColumnAsync(connection, "CompanySettings", "UpdatedAtUtc", "TEXT NOT NULL DEFAULT ''", cancellationToken);
 
             await ExecuteAsync(connection, """
+                CREATE TABLE IF NOT EXISTS "OperationAuditEntries" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT,
+                    "EntityType" TEXT NOT NULL,
+                    "EntityId" INTEGER NOT NULL,
+                    "Action" TEXT NOT NULL,
+                    "Username" TEXT NOT NULL DEFAULT 'system',
+                    "OccurredAtUtc" TEXT NOT NULL,
+                    "BeforeJson" TEXT NULL,
+                    "AfterJson" TEXT NULL
+                );
+                CREATE INDEX IF NOT EXISTS "IX_OperationAuditEntries_OccurredAtUtc_Id"
+                    ON "OperationAuditEntries" ("OccurredAtUtc", "Id");
+                """, cancellationToken);
+
+            await ExecuteAsync(connection, """
                 CREATE TABLE IF NOT EXISTS "ContractorStatusHistories" (
                     "Id" INTEGER PRIMARY KEY AUTOINCREMENT,
                     "ContractorId" INTEGER NOT NULL REFERENCES "Contractors"("Id") ON DELETE CASCADE,
