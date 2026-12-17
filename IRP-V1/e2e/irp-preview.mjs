@@ -384,19 +384,40 @@ try {
     await page.locator('#page-dashboard').waitFor({ state: 'visible' });
   });
 
-  await check('Appearance settings persist across reload and can be restored', async () => {
+  await check('Appearance, font and animation settings persist across reload and can be restored', async () => {
     await go('settings');
     await page.locator('.settings-card-main').filter({ hasText: 'ظاهر و تجربه کاربری' }).click();
     await page.locator('#settingsDetailAppearance').waitFor({ state: 'visible' });
-    const original = await page.evaluate(() => ({ mode: appearanceState.mode, skin: appearanceState.skin }));
+    const original = await page.evaluate(() => ({
+      appearance: { mode: appearanceState.mode, skin: appearanceState.skin },
+      ui: { ...uiPreferences }
+    }));
     await page.locator('[data-theme-mode="dark"]').click();
     await page.locator('[data-skin-choice="emerald"]').click();
-    assert.equal(await page.locator('html').getAttribute('data-skin'), 'emerald');
+    await page.locator('#uiFontFamily').selectOption('Arial,sans-serif');
+    await page.locator('#uiFontSize').selectOption('16');
+    await page.locator('#uiAnimationStyle').selectOption('fade');
+    await page.locator('#uiAnimationSpeed').selectOption('380');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
-    assert.equal(await page.locator('html').getAttribute('data-skin'), 'emerald', 'Selected skin did not persist');
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark', 'Selected theme did not persist');
-    await page.evaluate(value => restoreAppearanceState(value), original);
+    const saved = await page.evaluate(() => ({
+      skin: document.documentElement.dataset.skin,
+      theme: document.documentElement.dataset.theme,
+      font: document.documentElement.style.getPropertyValue('--ui-font'),
+      fontSize: document.documentElement.style.getPropertyValue('--ui-font-size'),
+      motion: document.documentElement.dataset.motion,
+      speed: document.documentElement.style.getPropertyValue('--ui-motion-duration')
+    }));
+    assert.equal(saved.skin, 'emerald', 'Selected skin did not persist');
+    assert.equal(saved.theme, 'dark', 'Selected theme did not persist');
+    assert.equal(saved.font, 'Arial,sans-serif', 'Selected font did not persist');
+    assert.equal(saved.fontSize, '16px', 'Selected font size did not persist');
+    assert.equal(saved.motion, 'fade', 'Selected animation style did not persist');
+    assert.equal(saved.speed, '380ms', 'Selected animation speed did not persist');
+    await page.evaluate(value => {
+      restoreAppearanceState(value.appearance);
+      restoreUiPreferences(value.ui);
+    }, original);
   });
 
   await check('Dashboard renders with seeded data and remains safe when its root is absent', async () => {
