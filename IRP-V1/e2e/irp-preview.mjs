@@ -520,6 +520,8 @@ try {
   await check('Mobile dashboard KPI cards use balanced two-plus-three rows', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => go('dashboard'));
+    const heroHeight = await page.locator('#page-dashboard .arya-hero').evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(heroHeight <= 110, 'Mobile dashboard hero is still too tall: ' + heroHeight + 'px');
     const rows = await page.locator('#page-dashboard .arya-kpi').evaluateAll(nodes => {
       const groups = [];
       for (const node of nodes) {
