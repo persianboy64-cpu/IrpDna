@@ -38,7 +38,7 @@ internal static class DiagnosticService
         }
         catch { }
 
-        var choice = MessageBox.Show(
+        var choice = FormMessageBox.Show(
             "برای بهبود پایداری آریا، گزارش فنی نشست شامل زمان ورود و خروج، صفحه‌های بازشده، نوع عملیات ثبت/ویرایش/حذف، مسیر درخواست‌های سرور، مدت پاسخ و خطاهای فنی می‌تواند از طریق HTTPS به سرور پشتیبانی ارسال شود.\n\nمقادیر فرم‌ها، فایل‌های Excel، نام اشخاص، رمزها، توکن‌ها و محتوای رکوردهای کاری ارسال نمی‌شوند. گزارش محلی در رایانه باقی می‌ماند.\n\nآیا با ارسال این اطلاعات فنی موافق هستید؟",
             "حریم خصوصی و گزارش خطایابی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
         var consent = choice == DialogResult.Yes;
