@@ -219,7 +219,7 @@ async function seedPersistentDemoData() {
   const isLegacyGeneralDemoRate = x => x.deviceCode === '' &&
     ['2026-10-01', date].includes(x.effectiveDate) && x.rateType === 'وزنی' &&
     Number(x.amount) === legacyGeneralAmount;
-  let taggedDemoRates = rates.filter(x => x.deviceCode.startsWith(prefix));
+  let taggedDemoRates = rates.filter(x => String(x.deviceCode || '').startsWith(prefix));
   let legacyGeneralRate = rates.find(isLegacyGeneralDemoRate);
   // Accept either seed layout from an interrupted earlier run: five tagged device rates,
   // or four tagged rates plus one marked general rate. Never add a second set.
@@ -275,7 +275,7 @@ async function seedPersistentDemoData() {
     }
   }
   hours = await get('/api/operations/hours');
-  const demoHours = hours.filter(x => x.deviceCode.startsWith(prefix));
+  const demoHours = hours.filter(x => String(x.deviceCode || '').startsWith(prefix));
   assert.equal(demoHours.length, 40, 'Expected exactly 40 persistent DEMO_ hours records');
 
   let fuel = await get('/api/operations/fuel');
@@ -293,7 +293,7 @@ async function seedPersistentDemoData() {
     }
   }
   fuel = await get('/api/operations/fuel');
-  const demoFuel = fuel.filter(x => x.deviceCode.startsWith(prefix));
+  const demoFuel = fuel.filter(x => String(x.deviceCode || '').startsWith(prefix));
   assert.equal(demoFuel.length, 45, 'Expected exactly 45 persistent DEMO_ fuel records');
 
   const counts = {
@@ -320,7 +320,7 @@ async function verifyPersistentDemoData() {
     return r.json();
   }));
   const [contractors,pellas,categories,mappings,devices,rates,weights,hours,fuel] = data;
-  const demoRates = rates.filter(x => x.deviceCode.startsWith('DEMO_') ||
+  const demoRates = rates.filter(x => String(x.deviceCode || '').startsWith('DEMO_') ||
     (x.deviceCode === '' && ['2026-10-01','2026-11-01'].includes(x.effectiveDate) &&
      x.rateType === 'وزنی' && [731234,7312340].includes(Number(x.amount))));
   const counts = {
@@ -331,8 +331,8 @@ async function verifyPersistentDemoData() {
     devices: devices.filter(x => x.code.startsWith('DEMO_')).length,
     rates: demoRates.length,
     weight: weights.filter(x => String(x.sourceReference || '').startsWith('DEMO_SEED_W_')).length,
-    hours: hours.filter(x => x.deviceCode.startsWith('DEMO_')).length,
-    fuel: fuel.filter(x => x.deviceCode.startsWith('DEMO_')).length
+    hours: hours.filter(x => String(x.deviceCode || '').startsWith('DEMO_')).length,
+    fuel: fuel.filter(x => String(x.deviceCode || '').startsWith('DEMO_')).length
   };
   const total = Object.values(counts).reduce((sum,value) => sum + value, 0);
   assert.equal(total, 300, 'The permanent DEMO_ dataset changed during E2E cleanup');
