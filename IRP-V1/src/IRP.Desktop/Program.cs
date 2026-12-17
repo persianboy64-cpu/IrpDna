@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Windows.Forms;
 
 namespace AryaContractorManagement;
@@ -7,6 +8,17 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        using var singleInstance = new Mutex(initiallyOwned: true, name: @"Local\AryaContractorManagement.SingleInstance", createdNew: out var isFirstInstance);
+        if (!isFirstInstance)
+        {
+            MessageBox.Show(
+                "یک نسخه از نرم‌افزار آریا در حال اجراست. برای جلوگیری از تداخل اطلاعات، فقط همان نسخه فعال قابل استفاده است.",
+                "آریا در حال اجراست",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
         ApplicationConfiguration.Initialize();
         Application.Run(new MainWindow());
     }
