@@ -219,6 +219,10 @@ jobs:
           $deltaAsset = "Arya-Delta-Windows-x64.zip"
           $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
           $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
+          $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
+          if ($env:IS_DELTA -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:DELTA_FROM_VERSION)) {
+            [void]$deltaFromVersions.Add($env:DELTA_FROM_VERSION)
+          }
           $manifest = @{
             version = "1.0.${{ github.run_number }}"
             downloadUrl = if ($env:IS_DELTA -eq "true") { $deltaUrl } else { $installerUrl }
@@ -226,7 +230,7 @@ jobs:
             sizeBytes = [long]$env:DELTA_SIZE
             isDelta = ($env:IS_DELTA -eq "true")
             deltaFromVersion = $env:DELTA_FROM_VERSION
-            deltaFromVersions = if ($env:IS_DELTA -eq "true") { @($env:DELTA_FROM_VERSION) } else { @() }
+            deltaFromVersions = $deltaFromVersions
             fullDownloadUrl = $installerUrl
             fullSha256 = $env:FULL_SHA256
             fullSizeBytes = [long]$env:FULL_SIZE

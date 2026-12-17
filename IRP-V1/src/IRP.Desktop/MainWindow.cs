@@ -222,7 +222,7 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            var deltaBaseMatches = (manifest.DeltaFromVersions ?? []).Any(version =>
+            var deltaBaseMatches = manifest.GetDeltaFromVersions().Any(version =>
                 Version.TryParse(NormalizeVersion(version), out var supportedBase) && supportedBase == current) ||
                 (Version.TryParse(NormalizeVersion(manifest.DeltaFromVersion), out var legacyBase) && legacyBase == current);
             var useDelta = manifest.IsDelta && deltaBaseMatches;
@@ -919,7 +919,23 @@ if ($LASTEXITCODE -le 7) {
         public long SizeBytes { get; set; }
         public bool IsDelta { get; set; }
         public string DeltaFromVersion { get; set; } = "";
-        public List<string> DeltaFromVersions { get; set; } = [];
+        public JsonElement DeltaFromVersions { get; set; }
+
+        public IReadOnlyList<string> GetDeltaFromVersions()
+        {
+            if (DeltaFromVersions.ValueKind == JsonValueKind.String)
+            {
+                var single = DeltaFromVersions.GetString();
+                return string.IsNullOrWhiteSpace(single) ? [] : [single];
+            }
+            if (DeltaFromVersions.ValueKind == JsonValueKind.Array)
+                return DeltaFromVersions.EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString()!)
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .ToArray();
+            return [];
+        }
         public string FullDownloadUrl { get; set; } = "";
         public string FullSha256 { get; set; } = "";
         public long FullSizeBytes { get; set; }
