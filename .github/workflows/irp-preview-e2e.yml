@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: irp-preview-stability
+  group: irp-preview-acceptance
   cancel-in-progress: false
 
 jobs:
