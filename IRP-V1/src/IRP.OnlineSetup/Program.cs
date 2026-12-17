@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows.Forms;
@@ -94,7 +95,7 @@ sealed class OnlineSetupForm : Form
                     if (total > 0)
                     {
                         var value = (int)Math.Clamp(received * 1000 / total, 0, 1000);
-                        if (!IsDisposed) BeginInvoke(() => _progress.Value = value);
+                        if (!IsDisposed) BeginInvoke(new Action(() => _progress.Value = value));
                         SetStatus("دریافت نسخه " + manifest.Version + " — " + FormatBytes(received) + " از " + FormatBytes(total));
                     }
                 }
@@ -139,7 +140,7 @@ sealed class OnlineSetupForm : Form
     private void SetStatus(string value)
     {
         if (IsDisposed) return;
-        if (InvokeRequired) { BeginInvoke(() => _status.Text = value); return; }
+        if (InvokeRequired) { BeginInvoke(new Action(() => _status.Text = value)); return; }
         _status.Text = value;
     }
 
