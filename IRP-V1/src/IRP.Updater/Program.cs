@@ -11,7 +11,7 @@ if (args.Length < 4)
     using var archivePicker = new OpenFileDialog
     {
         Title = "انتخاب فایل به‌روزرسانی آریا",
-        Filter = "بسته به‌روزرسانی آریا (*.zip)|*.zip|همه فایل‌ها (*.*)|*.*",
+        Filter = "نصب‌کننده آریا (*.exe)|*.exe|بسته به‌روزرسانی قدیمی (*.zip)|*.zip|همه فایل‌ها (*.*)|*.*",
         CheckFileExists = true,
         Multiselect = false
     };
@@ -35,6 +35,7 @@ if (args.Length < 4)
     }
 
     var selectedArchive = Path.GetFullPath(archivePicker.FileName);
+    var installerMode = string.Equals(Path.GetExtension(selectedArchive), ".exe", StringComparison.OrdinalIgnoreCase);
     string selectedHash;
     await using (var selectedStream = File.OpenRead(selectedArchive))
         selectedHash = Convert.ToHexString(await SHA256.HashDataAsync(selectedStream));
@@ -59,6 +60,7 @@ if (args.Length < 4)
     relaunch.ArgumentList.Add(selectedArchive);
     relaunch.ArgumentList.Add(selectedInstallDirectory);
     relaunch.ArgumentList.Add(selectedHash);
+    if (installerMode) relaunch.ArgumentList.Add("--installer");
     Process.Start(relaunch);
     return 0;
 }
@@ -72,6 +74,7 @@ if (!int.TryParse(args[0], out var parentPid))
 var archivePath = Path.GetFullPath(args[1]);
 var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
+var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
 var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
@@ -134,6 +137,24 @@ try
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
         if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("صحت فایل به‌روزرسانی تأیید نشد؛ نصب انجام نشد.");
+    }
+
+    if (installerMode)
+    {
+        if (!string.Equals(Path.GetExtension(archivePath), ".exe", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("فایل انتخاب‌شده نصب‌کننده معتبر ویندوز نیست.");
+
+        var setup = new ProcessStartInfo(archivePath)
+        {
+            WorkingDirectory = Path.GetDirectoryName(archivePath)!,
+            UseShellExecute = true
+        };
+        setup.ArgumentList.Add("/SILENT");
+        setup.ArgumentList.Add("/SUPPRESSMSGBOXES");
+        setup.ArgumentList.Add("/NORESTART");
+        setup.ArgumentList.Add("/CLOSEAPPLICATIONS");
+        _ = Process.Start(setup) ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
+        return 0;
     }
 
     Directory.CreateDirectory(stageDirectory);
