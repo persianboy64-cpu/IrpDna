@@ -1,12 +1,21 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
 
 const baseURL = (process.env.IRP_BASE_URL || 'https://irp-v1-preview.onrender.com').replace(/\/$/, '');
 const runTag = 'E2E_' + Date.now();
 const errors = [];
 const checks = [];
-const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ serviceWorkers: 'block' });
+const visualMode = process.env.IRP_E2E_VISUAL === 'true';
+const artifactDir = 'artifacts';
+mkdirSync(artifactDir + '/screenshots', { recursive: true });
+mkdirSync(artifactDir + '/video', { recursive: true });
+const browser = await chromium.launch({ headless: process.env.IRP_E2E_HEADLESS !== 'false' });
+const context = await browser.newContext({
+  serviceWorkers: 'block',
+  ...(visualMode ? { recordVideo: { dir: artifactDir + '/video', size: { width: 1600, height: 1100 } } } : {})
+});
+if (visualMode) await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -29,6 +38,11 @@ page.on('dialog', async d => {
 async function check(name, fn) {
   await fn();
   checks.push(name);
+  if (visualMode) {
+    const index = String(checks.length).padStart(2, '0');
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'check';
+    await page.screenshot({ path: `${artifactDir}/screenshots/${index}-${slug}.png`, fullPage: true });
+  }
   console.log('PASS ' + name);
 }
 async function go(pageName) {
@@ -107,6 +121,7 @@ try {
   await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#pageCrumb')?.textContent?.length > 0);
   checks.push('Preview app opens directly without login');
+  if (visualMode) await page.screenshot({ path: `${artifactDir}/screenshots/00-preview-app-open.png`, fullPage: true });
 
   const pellaName = runTag + '_Pella';
   const pellaEdited = pellaName + '_EDIT';
@@ -388,9 +403,12 @@ try {
   console.log(JSON.stringify({ status: 'passed', runTag, checks, errors }, null, 2));
 } catch (error) {
   await page.screenshot({ path: 'playwright-failure.png', fullPage: true }).catch(() => {});
+  if (visualMode) await page.screenshot({ path: `${artifactDir}/screenshots/failure.png`, fullPage: true }).catch(() => {});
   console.error(JSON.stringify({ status: 'failed', runTag, checks, errors, message: error.stack || String(error) }, null, 2));
   process.exitCode = 1;
 } finally {
   await cleanupTestData(runTag);
+  if (visualMode) await context.tracing.stop({ path: `${artifactDir}/trace.zip` }).catch(() => {});
+  await context.close().catch(() => {});
   await browser.close();
 }
