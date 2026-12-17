@@ -937,7 +937,24 @@ api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) 
     using var book = new XLWorkbook(stream);
     var ws = book.Worksheets.FirstOrDefault();
     if (ws is null) return Results.BadRequest("کاربرگ یافت نشد.");
-    var header = ws.Row(1).CellsUsed().ToDictionary(x => ScaleHeaderKey(x.GetString()), x => x.Address.ColumnNumber);
+    var headerCells = ws.Row(1).CellsUsed()
+        .Select(x => new { Key = ScaleHeaderKey(x.GetString()), Column = x.Address.ColumnNumber })
+        .Where(x => !string.IsNullOrWhiteSpace(x.Key))
+        .ToList();
+    var duplicateHeaders = headerCells
+        .GroupBy(x => x.Key, StringComparer.Ordinal)
+        .Where(group => group.Count() > 1)
+        .Select(group => group.Key)
+        .ToArray();
+    if (duplicateHeaders.Length > 0)
+        return Results.BadRequest(new
+        {
+            message = "در سطر عنوان فایل، نام بعضی ستون‌ها تکراری است. عنوان ستون‌ها را یکتا کنید.",
+            duplicateHeaders
+        });
+    if (headerCells.Count == 0)
+        return Results.BadRequest("عنوان ستون‌ها در سطر اول فایل پیدا نشد.");
+    var header = headerCells.ToDictionary(x => x.Key, x => x.Column, StringComparer.Ordinal);
     var aliases = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["نوع بار"] = ["نوع بار"], ["وزن"] = ["وزن"], ["ساعت"] = ["ساعت"],
