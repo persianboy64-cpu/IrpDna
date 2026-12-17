@@ -27,6 +27,7 @@ permissions:
 jobs:
   publish-windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -122,7 +123,7 @@ jobs:
           Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"
           Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon
           [Run]
-          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait
+          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait skipifsilent
           '@ | Set-Content -Encoding UTF8 AryaSetup.iss
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
@@ -148,10 +149,22 @@ jobs:
               $deltaFromVersion = $Matches[1]
               $previousRoot = Join-Path $PWD "previous-installed"
               New-Item -ItemType Directory -Force $previousRoot | Out-Null
-              Invoke-WebRequest -Uri $previousInstaller.browser_download_url -OutFile "previous-installer.exe"
-              $setup = Start-Process -FilePath (Join-Path $PWD "previous-installer.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$previousRoot") -Wait -PassThru
+              # The previous installer is large (~114 MB in v1.0.186). Bound network and
+              # installer execution so a stalled download/setup can never block a release.
+              $phase = [Diagnostics.Stopwatch]::StartNew()
+              Write-Host "Downloading previous installer ($([math]::Round($previousInstaller.size / 1MB, 1)) MB) with a 240-second limit."
+              Invoke-WebRequest -Uri $previousInstaller.browser_download_url -OutFile "previous-installer.exe" -TimeoutSec 240
+              Write-Host "Previous installer downloaded in $([math]::Round($phase.Elapsed.TotalSeconds, 1)) seconds."
+              $phase.Restart()
+              $setup = Start-Process -FilePath (Join-Path $PWD "previous-installer.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$previousRoot") -PassThru
+              if (-not $setup.WaitForExit(240000)) {
+                Write-Warning "Previous installer exceeded 240 seconds; terminating it and using the full installer."
+                & taskkill.exe /PID $setup.Id /T /F | Out-Null
+                throw "Previous installer timed out after 240 seconds."
+              }
               if ($setup.ExitCode -ne 0) { throw "Previous installer failed with exit code $($setup.ExitCode)." }
               Get-Process -Name "AryaContractorManagement" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+              Write-Host "Previous installer extraction completed in $([math]::Round($phase.Elapsed.TotalSeconds, 1)) seconds."
               $previousFiles = @{}
               Get-ChildItem $previousRoot -Recurse -File | ForEach-Object {
                 $rel = $_.FullName.Substring($previousRoot.Length + 1).Replace("\", "/")
