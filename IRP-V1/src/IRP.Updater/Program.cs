@@ -53,6 +53,7 @@ var expectedHash = args[3];
 var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
 var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
+var forceStopRetry = args.Contains("--force-stop-retry", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "AryaContractorManagement", "Updates");
@@ -90,10 +91,7 @@ try
 
     Directory.CreateDirectory(workRoot);
 
-    var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
-    if (!shutdownResult)
-        return 4;
-
+    // Validate the downloaded package before asking Arya to close.
     await using (var stream = File.OpenRead(archivePath))
     {
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
@@ -105,6 +103,9 @@ try
     {
         if (!string.Equals(Path.GetExtension(archivePath), ".exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("فایل انتخاب‌شده نصب‌کننده معتبر ویندوز نیست.");
+
+        var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
+        if (!shutdownResult) return 4;
 
         var setup = new ProcessStartInfo(archivePath)
         {
@@ -172,6 +173,9 @@ try
         !File.Exists(Path.Combine(installDirectory, "AryaContractorManagement.exe")))
         throw new InvalidDataException("فایل اجرایی اصلی در بسته یا نسخه نصب‌شده پیدا نشد.");
 
+    var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
+    if (!packageReady) return 4;
+
     foreach (var relative in filesToInstall)
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -229,21 +233,62 @@ catch (Exception ex)
     }
 
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
-    if (silent)
+
+    var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
+    try
     {
-        try
+        Directory.CreateDirectory(workRoot);
+        File.WriteAllText(logPath, ex.ToString());
+    }
+    catch { }
+
+    if (!forceStopRetry)
+    {
+        var choice = PersianFormMessageBox.Show(
+            "به‌روزرسانی با مانع روبه‌رو شد:\\n\\n" + ex.Message +
+            "\\n\\nگزارش فنی: " + logPath +
+            "\\n\\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای نصب\\nخیر: لغو به‌روزرسانی و حفظ نسخه فعلی",
+            "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+        if (choice == DialogResult.Yes)
         {
-            var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
-            Directory.CreateDirectory(workRoot);
-            File.WriteAllText(logPath, ex.ToString());
+            try
+            {
+                await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+                var executable = Environment.ProcessPath
+                    ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+                var retry = new ProcessStartInfo(executable)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(executable)!
+                };
+                retry.ArgumentList.Add("0");
+                retry.ArgumentList.Add(archivePath);
+                retry.ArgumentList.Add(installDirectory);
+                retry.ArgumentList.Add(expectedHash);
+                retry.ArgumentList.Add("--staged-updater");
+                retry.ArgumentList.Add("--force-stop-retry");
+                if (installerMode) retry.ArgumentList.Add("--installer");
+                if (restartWithLan) retry.ArgumentList.Add("--lan");
+                _ = Process.Start(retry)
+                    ?? throw new InvalidOperationException("اجرای تلاش مجدد نصب‌کننده ناموفق بود.");
+                return 0;
+            }
+            catch (Exception retryError)
+            {
+                PersianFormMessageBox.Show(
+                    "توقف اجباری یا اجرای تلاش مجدد ناموفق بود.\\n\\n" + retryError.Message +
+                    "\\n\\nنسخه فعلی تا حد امکان بازگردانی شده است.",
+                    "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
         }
-        catch { }
     }
-    else
-    {
-        PersianFormMessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
-            "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
-    }
+
+    PersianFormMessageBox.Show(
+        "به‌روزرسانی انجام نشد.\\n\\nعلت: " + ex.Message +
+        "\\n\\nنسخه فعلی تا حد امکان بازگردانی شده است. گزارش فنی: " + logPath,
+        "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 1;
 }
 
