@@ -44,7 +44,7 @@ public sealed class MainWindow : Form
         StartPosition = FormStartPosition.CenterScreen;
         RightToLeft = RightToLeft.No;
         BackColor = Color.FromArgb(16, 28, 51);
-        Icon = SystemIcons.Application;
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
 
         var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
         _status.ForeColor = Color.White;

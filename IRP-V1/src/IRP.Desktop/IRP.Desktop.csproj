@@ -5,6 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>AryaContractorManagement</AssemblyName>
+    <ApplicationIcon>..\..\assets\arya.ico</ApplicationIcon>
     <RootNamespace>AryaContractorManagement</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -104,6 +104,8 @@ jobs:
           ArchitecturesInstallIn64BitMode=x64
           PrivilegesRequired=admin
           WizardStyle=modern
+          SetupIconFile=IRP-V1\assets\arya.ico
+          UninstallDisplayIcon={app}\AryaContractorManagement.exe
           DisableProgramGroupPage=yes
           CloseApplications=yes
           RestartApplications=no
