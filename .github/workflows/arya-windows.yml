@@ -83,6 +83,48 @@ jobs:
           این نسخه مستقل و آفلاین است؛ همگام‌سازی خودکار با سرور آنلاین در این بسته فعال نیست.
           '@ | Set-Content -Encoding UTF8 package/راهنمای-نصب.txt
           Compress-Archive -Path package/* -DestinationPath Arya-Offline-Windows-x64.zip -Force
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows EXE installer
+        shell: pwsh
+        run: |
+          @'
+          #define MyAppVersion "1.0.${{ github.run_number }}"
+          [Setup]
+          AppId={{A4F5B6E1-5D8C-4D30-9A2C-ARYA2026}}
+          AppName=Arya Contractor Management
+          AppVersion={#MyAppVersion}
+          AppPublisher=Arya
+          DefaultDirName={autopf}\AryaContractorManagement
+          DefaultGroupName=Arya
+          OutputDir=.
+          OutputBaseFilename=Arya-Setup-Windows-x64
+          ArchitecturesAllowed=x64
+          ArchitecturesInstallIn64BitMode=x64
+          PrivilegesRequired=admin
+          WizardStyle=modern
+          DisableProgramGroupPage=yes
+          CloseApplications=yes
+          RestartApplications=no
+          Uninstallable=yes
+          Compression=lzma2
+          SolidCompression=yes
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
+          [Files]
+          Source: "package\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+          [Icons]
+          Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"
+          Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon
+          [Run]
+          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait postinstall skipifsilent
+          '@ | Set-Content -Encoding UTF8 AryaSetup.iss
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc AryaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
+          if (!(Test-Path "Arya-Setup-Windows-x64.exe")) { throw "Installer output missing." }
       - name: Build minimal file-level delta package
         shell: pwsh
         run: |
@@ -182,38 +224,36 @@ jobs:
           "FULL_SHA256=$fullHash" | Out-File -FilePath $env:GITHUB_ENV -Append
           "FULL_SIZE=$fullSize" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Create update manifest
+      - name: Create installer update manifest
         shell: pwsh
         run: |
           $tag = "arya-windows-v1.0.${{ github.run_number }}"
-          $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Offline-Windows-x64.zip"
-          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/Arya-Delta-Windows-x64.zip"
-          $deltaBases = @()
-          if ($env:DELTA_FROM_VERSION) { $deltaBases = @($env:DELTA_FROM_VERSION) }
+          $installer = "Arya-Setup-Windows-x64.exe"
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item $installer).Length
+          $url = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
           $manifest = @{
             version = "1.0.${{ github.run_number }}"
-            downloadUrl = $deltaUrl
-            sha256 = "$env:DELTA_SHA256"
-            sizeBytes = [long]$env:DELTA_SIZE
-            isDelta = [System.Convert]::ToBoolean($env:IS_DELTA)
-            deltaFromVersion = "$env:DELTA_FROM_VERSION"
-            deltaFromVersions = $deltaBases
-            fullDownloadUrl = $fullUrl
-            fullSha256 = "$env:FULL_SHA256"
-            fullSizeBytes = [long]$env:FULL_SIZE
-            releaseNotes = "دریافت تفاضلی فایل‌های تغییرکرده، بهبود عملکرد و اصلاح خطاها."
+            downloadUrl = $url
+            sha256 = $hash
+            sizeBytes = [long]$size
+            isDelta = $false
+            deltaFromVersion = ""
+            deltaFromVersions = @()
+            fullDownloadUrl = $url
+            fullSha256 = $hash
+            fullSizeBytes = [long]$size
+            releaseNotes = "Windows EXE installer for first-time installation and upgrades."
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
           } | ConvertTo-Json -Depth 4
           $manifest | Set-Content -Encoding UTF8 arya-update.json
-      - name: Upload offline Windows app
+      - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Arya-Offline-Windows-x64
+          name: Arya-Windows-Installer
           path: |
-            Arya-Offline-Windows-x64.zip
-            Arya-Delta-Windows-x64.zip
+            Arya-Setup-Windows-x64.exe
             arya-update.json
-            artifacts/updater/AryaUpdater.exe
           if-no-files-found: error
           retention-days: 30
   publish-versioned-release:
@@ -250,7 +290,6 @@ jobs:
           make_latest: true
           generate_release_notes: true
           files: |
-            release-assets/Arya-Offline-Windows-x64.zip
-            release-assets/Arya-Delta-Windows-x64.zip
+            release-assets/Arya-Setup-Windows-x64.exe
             release-assets/arya-update.json
             release-assets/AryaUpdater.exe

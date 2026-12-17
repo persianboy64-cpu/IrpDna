@@ -244,12 +244,12 @@ public sealed class MainWindow : Form
     {
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
-        var archivePath = Path.Combine(updateDirectory, "arya-update-" + Guid.NewGuid().ToString("N") + ".zip");
+        var installerPath = Path.Combine(updateDirectory, "Arya-Setup-" + Guid.NewGuid().ToString("N") + ".exe");
         _updateProgress.Visible = true;
         _updateProgress.Style = ProgressBarStyle.Continuous;
         _updateProgress.Value = 0;
         _updateDetails.Text = expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت";
-        _status.Text = silent ? "دریافت خودکار به‌روزرسانی در پس‌زمینه..." : "در حال دریافت به‌روزرسانی...";
+        _status.Text = silent ? "دریافت خودکار نصب‌کننده در پس‌زمینه..." : "در حال دریافت نصب‌کننده...";
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
@@ -257,7 +257,7 @@ public sealed class MainWindow : Form
             response.EnsureSuccessStatusCode();
             var total = response.Content.Headers.ContentLength ?? (expectedSize > 0 ? expectedSize : (long?)null);
             await using var input = await response.Content.ReadAsStreamAsync();
-            await using var output = new FileStream(archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
+            await using var output = new FileStream(installerPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true);
             var buffer = new byte[1024 * 128];
             var downloadClock = Stopwatch.StartNew();
             long received = 0;
@@ -278,11 +278,8 @@ public sealed class MainWindow : Form
                     var speed = FormatBytes((long)bytesPerSecond) + "/s";
                     _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
                 }
-                else
-                {
-                    _updateDetails.Text = FormatBytes(received);
-                }
-                _status.Text = "دریافت به‌روزرسانی در پس‌زمینه؛ برنامه قابل استفاده است.";
+                else _updateDetails.Text = FormatBytes(received);
+                _status.Text = "دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
             }
             await output.FlushAsync();
             _updateProgress.Value = 1000;
@@ -290,48 +287,30 @@ public sealed class MainWindow : Form
         }
         catch
         {
-            try { if (File.Exists(archivePath)) File.Delete(archivePath); } catch { }
+            try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
             throw;
         }
 
-        await using (var file = File.OpenRead(archivePath))
+        await using (var file = File.OpenRead(installerPath))
         {
             var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(file));
-            if (!CryptographicOperations.FixedTimeEquals(
-                    Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
-                throw new InvalidDataException("فایل دانلودشده با اطلاعات انتشار مطابقت ندارد؛ نصب متوقف شد.");
+            if (!CryptographicOperations.FixedTimeEquals(Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
+                throw new InvalidDataException("فایل نصب‌کننده با اطلاعات انتشار مطابقت ندارد؛ نصب متوقف شد.");
         }
 
-        var helperDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "AryaContractorManagement", "Updater");
-        Directory.CreateDirectory(helperDirectory);
-        var helperName = "AryaUpdater-" + Guid.NewGuid().ToString("N") + ".exe";
-        var helperPath = Path.Combine(helperDirectory, helperName);
-        using (var package = ZipFile.OpenRead(archivePath))
-        {
-            var updaterEntry = package.GetEntry("AryaUpdater.exe")
-                ?? throw new InvalidDataException("ابزار نصب در بسته به‌روزرسانی پیدا نشد.");
-            await using var updaterInput = updaterEntry.Open();
-            await using var updaterOutput = new FileStream(helperPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            await updaterInput.CopyToAsync(updaterOutput);
-        }
-
-        var start = new ProcessStartInfo(helperPath) { UseShellExecute = true, WorkingDirectory = helperDirectory };
-        start.ArgumentList.Add(Environment.ProcessId.ToString());
-        start.ArgumentList.Add(archivePath);
-        start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-        start.ArgumentList.Add(expectedHash);
-        if (_lanMode) start.ArgumentList.Add("--lan");
-        if (silent) start.ArgumentList.Add("--silent");
-        var updaterProcess = Process.Start(start) ?? throw new InvalidOperationException("ابزار نصب به‌روزرسانی اجرا نشد.");
-        updaterProcess.Dispose();
+        var start = new ProcessStartInfo(installerPath) { UseShellExecute = true, WorkingDirectory = updateDirectory };
+        start.ArgumentList.Add("/SILENT");
+        start.ArgumentList.Add("/SUPPRESSMSGBOXES");
+        start.ArgumentList.Add("/NORESTART");
+        start.ArgumentList.Add("/CLOSEAPPLICATIONS");
+        _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده آریا اجرا نشد.");
         _pendingUpdateReady = true;
         _updateProgress.Visible = false;
-        _updateDetails.Text = "آماده نصب";
-        _status.Text = "به‌روزرسانی دریافت شد؛ نصب بی‌صدا پس از خروج عادی از برنامه انجام می‌شود.";
+        _updateDetails.Text = "نصب‌کننده اجرا شد";
+        _status.Text = "نصب نسخه جدید آغاز شد؛ برنامه در حال بسته‌شدن است.";
+        BeginInvoke(new Action(Close));
     }
 
     private string UpdatePreferencesPath => Path.Combine(_dataDirectory, "update-preferences.json");
