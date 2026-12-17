@@ -54,6 +54,7 @@ public sealed class MainWindow : Form
         strip.Items.Add(_updateDetails);
         strip.Items.Add(_rollbackUpdate);
         strip.Items.Add(_diagnosticsButton);
+        _diagnosticsButton.Click += (_, _) => ShowDiagnostics();
         strip.Items.Add(_stopUpdate);
         strip.Items.Add(_cancelUpdate);
         _cancelUpdate.Click += (_, _) => CancelUpdateDownload();
