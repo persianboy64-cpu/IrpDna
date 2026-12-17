@@ -223,10 +223,12 @@ public sealed class MainWindow : Form
             ? "error"
             : line.StartsWith("warn:", StringComparison.OrdinalIgnoreCase) ? "warning" : "info";
         var category = System.Text.RegularExpressions.Regex.Match(line, @"^(?:fail|warn|info|dbug):\s+([^\[]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value.Trim();
-        var exceptionType = System.Text.RegularExpressions.Regex.Match(line, @"\b([A-Za-z_][A-Za-z0-9_.]*(?:Exception|Error))\b").Groups[1].Value;
+        var exceptionMatch = System.Text.RegularExpressions.Regex.Match(line, @"\b([A-Za-z_][A-Za-z0-9_.]*(?:Exception|Error))\s*:?\s*(.*)$");
+        var exceptionType = exceptionMatch.Groups[1].Value;
+        var exceptionMessage = DiagnosticCloudUploader.SanitizeText(exceptionMatch.Groups[2].Value, 800);
         if (severity == "error" || severity == "warning" || !string.IsNullOrWhiteSpace(exceptionType))
-            DiagnosticService.Record("local-server.log", new { stream, severity, category, exceptionType },
-                severity == "error" ? "error" : "warning");
+            DiagnosticService.Record("local-server.log", new { stream, severity, category, exceptionType, message = exceptionMessage },
+                severity == "error" || !string.IsNullOrWhiteSpace(exceptionType) ? "error" : "warning");
     }
 
     private async Task CheckForUpdatesAsync(bool showNoUpdate, bool automatic = false)
@@ -829,7 +831,15 @@ if ($LASTEXITCODE -le 7) {
             {
                 var name = root.TryGetProperty("name", out var eventName) ? eventName.GetString() : "unknown";
                 var details = root.TryGetProperty("details", out var eventDetails) ? eventDetails.Clone() : default;
-                DiagnosticService.Record("web." + (name ?? "unknown"), details.ValueKind == JsonValueKind.Undefined ? null : details);
+                var level = string.Equals(name, "javascript.error", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "javascript.unhandled-rejection", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "http.fetch.error", StringComparison.OrdinalIgnoreCase)
+                    ? "error" : "info";
+                if (details.ValueKind == JsonValueKind.Object
+                    && details.TryGetProperty("status", out var status)
+                    && status.TryGetInt32(out var statusCode))
+                    level = statusCode >= 500 ? "error" : statusCode >= 400 ? "warning" : level;
+                DiagnosticService.Record("web." + (name ?? "unknown"), details.ValueKind == JsonValueKind.Undefined ? null : details, level);
             }
             else if (type == "arya-update-settings")
             {
@@ -1068,13 +1078,20 @@ if ($LASTEXITCODE -le 7) {
       };
       send('document.ready', { path: location.pathname });
       window.addEventListener('error', e => send('javascript.error', {
-        message: String(e.message || 'unknown').slice(0, 400),
+        message: String(e.message || 'unknown').slice(0, 800),
         source: e.filename ? e.filename.split('/').pop() : '',
-        line: e.lineno || 0
+        line: e.lineno || 0,
+        column: e.colno || 0,
+        stack: String(e.error && e.error.stack || '').slice(0, 1600)
       }));
-      window.addEventListener('unhandledrejection', e => send('javascript.unhandled-rejection', {
-        reason: String(e.reason && (e.reason.message || e.reason) || 'unknown').slice(0, 400)
-      }));
+      window.addEventListener('unhandledrejection', e => {
+        const reason = e.reason;
+        send('javascript.unhandled-rejection', {
+          type: String(reason && reason.name || typeof reason).slice(0, 100),
+          reason: String(reason && (reason.message || reason) || 'unknown').slice(0, 800),
+          stack: String(reason && reason.stack || '').slice(0, 1600)
+        });
+      });
       document.addEventListener('click', e => {
         const el = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],input[type="submit"]') : null;
         if (!el) return;
