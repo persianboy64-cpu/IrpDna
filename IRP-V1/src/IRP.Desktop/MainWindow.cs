@@ -800,6 +800,51 @@ if ($LASTEXITCODE -le 7) {
         try { return process is { HasExited: true } ? process.ExitCode : null; } catch { return null; }
     }
 
+    private const string DiagnosticScript = """
+    (() => {
+      const send = (name, details = {}) => {
+        try { chrome.webview.postMessage({ type: 'arya-diagnostic', name, details }); } catch {}
+      };
+      send('document.ready', { path: location.pathname });
+      window.addEventListener('error', e => send('javascript.error', {
+        message: String(e.message || 'unknown').slice(0, 400),
+        source: e.filename ? e.filename.split('/').pop() : '',
+        line: e.lineno || 0
+      }));
+      window.addEventListener('unhandledrejection', e => send('javascript.unhandled-rejection', {
+        reason: String(e.reason && (e.reason.message || e.reason) || 'unknown').slice(0, 400)
+      }));
+      document.addEventListener('click', e => {
+        const el = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],input[type="submit"]') : null;
+        if (!el) return;
+        send('ui.action', {
+          tag: String(el.tagName || '').toLowerCase(),
+          id: String(el.id || '').slice(0, 80),
+          role: String(el.getAttribute('role') || '').slice(0, 40),
+          action: String(el.getAttribute('data-action') || el.getAttribute('aria-label') || '').slice(0, 100),
+          path: location.pathname
+        });
+      }, true);
+      const originalFetch = window.fetch;
+      window.fetch = async function(...args) {
+        const input = args[0];
+        const raw = typeof input === 'string' ? input : input && input.url || '';
+        let path = 'unknown';
+        try { path = new URL(raw, location.href).pathname; } catch {}
+        const method = String((args[1] && args[1].method) || (input && input.method) || 'GET').toUpperCase();
+        const started = performance.now();
+        try {
+          const response = await originalFetch.apply(this, args);
+          send('http.fetch', { method, path, status: response.status, elapsedMs: Math.round(performance.now() - started) });
+          return response;
+        } catch (error) {
+          send('http.fetch.error', { method, path, elapsedMs: Math.round(performance.now() - started), message: String(error && error.message || error).slice(0, 250) });
+          throw error;
+        }
+      };
+    })();
+    """;
+
     private sealed class UpdateManifest
     {
         public string Version { get; set; } = "";
