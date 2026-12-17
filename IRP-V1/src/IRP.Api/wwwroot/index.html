@@ -150,7 +150,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .nav button[data-page]{padding:9px 10px}
 .nav button[data-page]:hover .ico svg,.nav button[data-page].active .ico svg{filter:drop-shadow(0 3px 3px #0007) saturate(1.12)}
 .page-title .btn{white-space:nowrap}
-.settings-group-title{font-size:15px;font-weight:800;color:var(--text);margin:24px 0 12px;padding-right:10px;border-right:3px solid var(--primary)}
+.settings-hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin:18px 0 24px}.settings-hub-card{border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:15px;display:flex;align-items:center;gap:12px;text-align:right;color:var(--text);cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;min-height:82px}.settings-hub-card:hover{transform:translateY(-2px);border-color:var(--primary);box-shadow:0 8px 22px #00000012}.settings-hub-icon{width:44px;height:44px;flex:0 0 44px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 13%,var(--panel));color:var(--primary)}.settings-hub-icon svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.settings-hub-card b{display:block;font-size:13px}.settings-hub-card small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.settings-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 26px}.settings-quick-card{border:1px solid var(--line);border-radius:15px;background:var(--panel);padding:15px;min-width:0}.settings-quick-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}.settings-quick-head .settings-hub-icon{width:36px;height:36px;flex-basis:36px}.settings-quick-head .settings-hub-icon svg{width:20px;height:20px}.settings-quick-head b{font-size:12px}.settings-quick-actions{display:flex;gap:7px;flex-wrap:wrap}.settings-quick-actions button{border:1px solid var(--line);background:var(--surface,var(--panel));color:var(--text);border-radius:9px;padding:7px 10px;font-size:11px;cursor:pointer}.settings-quick-actions button:hover,.settings-quick-actions button[aria-pressed=true]{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--panel));color:var(--primary)}.settings-group-title{scroll-margin-top:24px}font-size:15px;font-weight:800;color:var(--text);margin:24px 0 12px;padding-right:10px;border-right:3px solid var(--primary)}
 #desktopUpdateSettings .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #desktopUpdateSettings[hidden],#webUpdateInfo[hidden]{display:none!important}
 .arya-category-mark{border:0;background:transparent;padding:0}
@@ -443,8 +443,18 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="panel-head"><h2>درخواست‌های ثبت‌شده در سرور</h2><span class="muted">نمونه‌های اخیر؛ حداکثر ۱۰۰۰ درخواست در حافظه سرویس</span></div><div class="table-wrap"><table><thead><tr><th>زمان UTC</th><th>شناسه درخواست</th><th>روش</th><th>مسیر</th><th>وضعیت</th><th>مدت</th></tr></thead><tbody id="diagServerRows"><tr><td colspan="6" class="empty">برای دریافت گزارش، آزمون را اجرا کنید.</td></tr></tbody></table></div></div>
   </section>
   <section class="page" id="page-settings">
-   <div class="page-title"><div><h1>تنظیمات نرم‌افزار</h1><p>تمام تنظیمات سامانه در گروه‌های مستقل و یکپارچه</p></div></div>
-   <h2 class="settings-group-title">عمومی و محاسبات</h2>
+   <div class="page-title"><div><h1>تنظیمات</h1><p>تنظیمات برنامه را در گروه‌های مستقل مدیریت کنید</p></div></div>
+   <div class="settings-hub" aria-label="گروه‌های تنظیمات">
+    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-general')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="19" r="2"/></svg></span><span><b>عمومی و محاسبات</b><small>شرکت، زبان، تقویم و واحدها</small></span></button>
+    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-security')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>حساب و امنیت</b><small>رمز عبور و وضعیت دسترسی</small></span></button>
+    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-appearance')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z"/></svg></span><span><b>ظاهر و تجربه کاربری</b><small>پوسته، فونت و انیمیشن</small></span></button>
+    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-updates')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg></span><span><b>به‌روزرسانی</b><small>دریافت خودکار و بررسی نسخه</small></span></button>
+   </div>
+   <div class="settings-quick-grid">
+    <div class="settings-quick-card"><div class="settings-quick-head"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><b>حالت نمایش سریع</b></div><div class="settings-quick-actions"><button type="button" data-quick-theme="light" onclick="setAppearanceMode('light')">روشن</button><button type="button" data-quick-theme="dark" onclick="setAppearanceMode('dark')">تاریک</button><button type="button" data-quick-theme="system" onclick="setAppearanceMode('system')">مطابق سیستم</button></div></div>
+    <div class="settings-quick-card"><div class="settings-quick-head"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><b>دسترسی سریع</b></div><div class="settings-quick-actions"><button type="button" onclick="scrollToSettingsGroup('settings-general')">تنظیمات عمومی</button><button type="button" onclick="scrollToSettingsGroup('settings-security')">امنیت حساب</button><button type="button" onclick="scrollToSettingsGroup('settings-updates')">به‌روزرسانی</button></div></div>
+   </div>
+   <h2 class="settings-group-title" id="settings-general">عمومی و محاسبات</h2>
    <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
      <div class="form-grid">
@@ -459,7 +469,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
      <p class="muted" style="font-size:11px;margin:12px 0 0">تغییرات پس از انتخاب یا ویرایش، به‌صورت خودکار ذخیره می‌شوند.</p>
     </form>
    </div>
-   <h2 class="settings-group-title">حساب و امنیت</h2>
+   <h2 class="settings-group-title" id="settings-security">حساب و امنیت</h2>
    <div class="panel" style="margin-top:16px">
     <h3 style="font-size:14px;margin:0 0 12px">تغییر رمز عبور حساب خود</h3>
     <form id="selfPasswordForm">
@@ -473,7 +483,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
 
-   <h2 class="settings-group-title">ظاهر و تجربه کاربری</h2>
+   <h2 class="settings-group-title" id="settings-appearance">ظاهر و تجربه کاربری</h2>
 
    </div>
    <div class="panel" style="margin-bottom:16px">
@@ -519,7 +529,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="form-actions"><button type="button" class="btn ghost" onclick="resetAppearance()">بازگشت به پوسته پیش‌فرض</button></div>
    </div>
 
-   <h2 class="settings-group-title">به‌روزرسانی نرم‌افزار</h2>
+   <h2 class="settings-group-title" id="settings-updates">به‌روزرسانی</h2>
    <div class="panel" id="desktopUpdateSettings" hidden>
     <div class="panel-head"><div><h3>به‌روزرسانی خودکار و بی‌صدا</h3><p class="muted">در بازه زمانی انتخاب‌شده، نسخه جدید بررسی و فقط فایل‌های تغییرکرده در پس‌زمینه دریافت می‌شود. هنگام دانلود برنامه فعال می‌ماند و نصب پس از خروج عادی انجام خواهد شد.</p></div><span class="badge">ویندوز</span></div>
     <div class="form-grid">
@@ -790,7 +800,11 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات نرم‌افزار',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function scrollToSettingsGroup(id){const target=$(id);if(!target)return;target.scrollIntoView({behavior:uiPreferences.animation==='none'?'auto':'smooth',block:'start'});target.classList.remove('settings-group-focus');void target.offsetWidth;target.classList.add('settings-group-focus');setTimeout(()=>target.classList.remove('settings-group-focus'),900)}
+function syncQuickThemeButtons(){document.querySelectorAll('[data-quick-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickTheme===appearanceState.mode)))}
+document.querySelectorAll('[data-quick-theme]').forEach(b=>b.addEventListener('click',()=>{setAppearanceMode(b.dataset.quickTheme);syncQuickThemeButtons()}));
+syncQuickThemeButtons();
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 function quickAdd(page){
  if(page==='reports'){go(page);requestAnimationFrame(()=>{$('baseMappingPanel')?.scrollIntoView({behavior:'smooth',block:'center'});$('mapCargo')?.focus({preventScroll:true})});return}
