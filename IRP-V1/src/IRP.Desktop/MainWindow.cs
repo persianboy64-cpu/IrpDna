@@ -323,7 +323,24 @@ public sealed class MainWindow : Form
                     File.Delete(partialPath);
                     offset = 0;
                 }
+                if (expectedSize > 0 && offset == expectedSize && File.Exists(partialPath))
+                {
+                    await using var completedPart = File.OpenRead(partialPath);
+                    var completedHash = Convert.ToHexString(await SHA256.HashDataAsync(completedPart, cancellationToken));
+                    if (string.Equals(completedHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Move(partialPath, installerPath, overwrite: true);
+                        try { File.Delete(metadataPath); } catch { }
+                    }
+                    else
+                    {
+                        File.Delete(partialPath);
+                        offset = 0;
+                    }
+                }
 
+                if (!File.Exists(installerPath))
+                {
                 using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
                 if (offset > 0)
                     request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
@@ -398,6 +415,7 @@ public sealed class MainWindow : Form
 
                 File.Move(partialPath, installerPath, overwrite: true);
                 try { File.Delete(metadataPath); } catch { }
+                }
             }
 
             CreateRollbackSnapshot();
