@@ -132,101 +132,70 @@ jobs:
       - name: Build minimal file-level delta package
         shell: pwsh
         run: |
-          $fullArchive = (Get-Item Arya-Offline-Windows-x64.zip).FullName
-          $fullHash = (Get-FileHash $fullArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-          $fullSize = (Get-Item $fullArchive).Length
+          $installer = "Arya-Setup-Windows-x64.exe"
+          $installerHash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          $installerSize = (Get-Item $installer).Length
+          $fullArchive = "Arya-Offline-Windows-x64.zip"
           $deltaArchive = "Arya-Delta-Windows-x64.zip"
-          $deltaRoot = "delta-package"
           $deltaFromVersion = ""
           $isDelta = $false
-          $deltaHash = $fullHash
-          $deltaSize = $fullSize
-
+          $deltaHash = $installerHash
+          $deltaSize = $installerSize
           try {
             $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
-            $previousAsset = $previous.assets | Where-Object { $_.name -eq "Arya-Offline-Windows-x64.zip" } | Select-Object -First 1
-            if ($null -ne $previousAsset -and $previous.tag_name -match "^arya-windows-v(.+)$") {
+            $previousInstaller = $previous.assets | Where-Object { $_.name -eq "Arya-Setup-Windows-x64.exe" } | Select-Object -First 1
+            if ($null -ne $previousInstaller -and $previous.tag_name -match "^arya-windows-v(.+)$") {
               $deltaFromVersion = $Matches[1]
-              Invoke-WebRequest -Uri $previousAsset.browser_download_url -OutFile "previous-full.zip"
-              Expand-Archive -Path "previous-full.zip" -DestinationPath "previous-package" -Force
-              Expand-Archive -Path $fullArchive -DestinationPath "current-package" -Force
-              $deltaRoot = "delta-package"
-              New-Item -ItemType Directory -Force $deltaRoot | Out-Null
-              $previousRoot = (Resolve-Path "previous-package").Path
-              $currentRoot = (Resolve-Path "current-package").Path
+              $previousRoot = Join-Path $PWD "previous-installed"
+              New-Item -ItemType Directory -Force $previousRoot | Out-Null
+              Invoke-WebRequest -Uri $previousInstaller.browser_download_url -OutFile "previous-installer.exe"
+              $setup = Start-Process -FilePath (Join-Path $PWD "previous-installer.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=$previousRoot") -Wait -PassThru
+              if ($setup.ExitCode -ne 0) { throw "Previous installer failed with exit code $($setup.ExitCode)." }
+              Get-Process -Name "AryaContractorManagement" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
               $previousFiles = @{}
-              Get-ChildItem "previous-package" -Recurse -File | ForEach-Object {
-                $relative = $_.FullName.Substring($previousRoot.Length + 1).Replace("\", "/")
-                $previousFiles[$relative] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              Get-ChildItem $previousRoot -Recurse -File | ForEach-Object {
+                $rel = $_.FullName.Substring($previousRoot.Length + 1).Replace("\", "/")
+                $previousFiles[$rel] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
               }
-              $currentNames = @{}
-              $changedFiles = @()
-              Get-ChildItem "current-package" -Recurse -File | ForEach-Object {
-                $relative = $_.FullName.Substring($currentRoot.Length + 1).Replace("\", "/")
-                $currentNames[$relative] = $true
+              $currentRoot = (Resolve-Path "package").Path
+              $currentFiles = @{}
+              $changed = @()
+              New-Item -ItemType Directory -Force "delta-package" | Out-Null
+              Get-ChildItem "package" -Recurse -File | ForEach-Object {
+                $rel = $_.FullName.Substring($currentRoot.Length + 1).Replace("\", "/")
+                $currentFiles[$rel] = $true
                 $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                if (-not $previousFiles.ContainsKey($relative) -or $previousFiles[$relative] -ne $hash) {
-                  $destination = Join-Path $deltaRoot ($relative.Replace("/", [IO.Path]::DirectorySeparatorChar))
-                  New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
-                  Copy-Item $_.FullName $destination -Force
-                  $changedFiles += @{ Path = $relative; Sha256 = $hash }
+                if (-not $previousFiles.ContainsKey($rel) -or $previousFiles[$rel] -ne $hash) {
+                  $dest = Join-Path "delta-package" ($rel.Replace("/", [IO.Path]::DirectorySeparatorChar))
+                  New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
+                  Copy-Item $_.FullName $dest -Force
+                  $changed += @{ Path = $rel; Sha256 = $hash }
                 }
               }
-
-              # Always include the updater helper and WebView2 bootstrapper in every delta.
-              foreach ($requiredRelative in @("AryaUpdater.exe", "Prerequisites/MicrosoftEdgeWebView2RuntimeInstallerX64.exe")) {
-                if ($currentNames.ContainsKey($requiredRelative) -and -not ($changedFiles | Where-Object { $_.Path -eq $requiredRelative })) {
-                  $requiredSource = Join-Path $currentRoot ($requiredRelative.Replace("/", [IO.Path]::DirectorySeparatorChar))
-                  $requiredHash = (Get-FileHash $requiredSource -Algorithm SHA256).Hash.ToLowerInvariant()
-                  $requiredDestination = Join-Path $deltaRoot ($requiredRelative.Replace("/", [IO.Path]::DirectorySeparatorChar))
-                  New-Item -ItemType Directory -Force (Split-Path $requiredDestination) | Out-Null
-                  Copy-Item $requiredSource $requiredDestination -Force
-                  $changedFiles += @{ Path = $requiredRelative; Sha256 = $requiredHash }
-                }
-              }
-
-              $deletedFiles = @()
-              foreach ($oldPath in $previousFiles.Keys) {
-                if (-not $currentNames.ContainsKey($oldPath)) { $deletedFiles += $oldPath }
-              }
-
-              if ($changedFiles.Count -gt 0) {
-                $deltaMetadata = @{
-                  Version = "1.0.${{ github.run_number }}"
-                  BaseVersion = $deltaFromVersion
-                  Files = $changedFiles
-                  Deleted = $deletedFiles
-                } | ConvertTo-Json -Depth 8
-                $deltaMetadata | Set-Content -Encoding UTF8 (Join-Path $deltaRoot "arya-delta.json")
-                Compress-Archive -Path "$deltaRoot/*" -DestinationPath $deltaArchive -Force
-                $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-                $deltaSize = (Get-Item $deltaArchive).Length
-                $isDelta = $true
-              }
+              $deleted = @()
+              foreach ($rel in $previousFiles.Keys) { if (-not $currentFiles.ContainsKey($rel)) { $deleted += $rel } }
+              $meta = @{ Version = "1.0.${{ github.run_number }}"; BaseVersion = $deltaFromVersion; Files = $changed; Deleted = $deleted } | ConvertTo-Json -Depth 8
+              $meta | Set-Content -Encoding UTF8 "delta-package/arya-delta.json"
+              Compress-Archive -Path "delta-package/*" -DestinationPath $deltaArchive -CompressionLevel Optimal -Force
+              $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $deltaSize = (Get-Item $deltaArchive).Length
+              $isDelta = $true
+              Write-Host "Delta: $($changed.Count) changed files, $($deleted.Count) deleted files, $deltaSize bytes."
             }
           } catch {
-            Write-Host "Delta generation unavailable; publishing full-package update instead: $($_.Exception.Message)"
+            Write-Host "Delta build failed; falling back to full installer: $($_.Exception.Message)"
           }
-
-          if ($isDelta -and $deltaSize -ge [long]($fullSize * 0.8)) {
-            Write-Host "Package comparison did not save enough bandwidth; use the complete package."
+          if ($isDelta -and $deltaSize -ge [long]($installerSize * 0.8)) {
+            Write-Host "Delta is too large; using full installer."
             $isDelta = $false
             $deltaFromVersion = ""
           }
-
-          if (-not $isDelta) {
-            Copy-Item $fullArchive $deltaArchive -Force
-            $deltaHash = $installerHash
-            $deltaSize = $installerSize
-            $deltaFromVersion = ""
-          }
-
           "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
           "FULL_SHA256=$installerHash" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "FULL_SIZE=$fullSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SIZE=$installerSize" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Create installer update manifest
         shell: pwsh
