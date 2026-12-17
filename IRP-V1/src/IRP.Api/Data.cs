@@ -17,10 +17,15 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
     public DbSet<FuelOperation> FuelOperations => Set<FuelOperation>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
+    public DbSet<OperationAuditEntry> OperationAuditEntries => Set<OperationAuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<CompanySettings>().HasKey(x => x.Id);
+        b.Entity<OperationAuditEntry>().HasIndex(x => new { x.OccurredAtUtc, x.Id });
+        b.Entity<OperationAuditEntry>().Property(x => x.EntityType).HasMaxLength(30);
+        b.Entity<OperationAuditEntry>().Property(x => x.Action).HasMaxLength(20);
+        b.Entity<OperationAuditEntry>().Property(x => x.Username).HasMaxLength(80);
         b.Entity<CompanySettings>().Property(x => x.CompanyName).HasMaxLength(200);
         b.Entity<Contractor>().HasIndex(x => x.Name).IsUnique();
         b.Entity<AppUser>().HasIndex(x => x.Username).IsUnique();
@@ -138,3 +143,31 @@ public sealed record ContractorReportRow(
     decimal Weight, int Services, decimal RegularHours, decimal OvertimeHours,
     decimal WeightAmount, decimal HoursAmount, decimal GrossAmount,
     decimal RetentionAmount, decimal NetAmount, decimal FuelPurchase, decimal FuelConsumption);
+
+
+public sealed class OperationAuditEntry
+{
+    public long Id { get; set; }
+    public string EntityType { get; set; } = "";
+    public long EntityId { get; set; }
+    public string Action { get; set; } = "";
+    public string Username { get; set; } = "";
+    public DateTime OccurredAtUtc { get; set; } = DateTime.UtcNow;
+    public string? BeforeJson { get; set; }
+    public string? AfterJson { get; set; }
+}
+
+public static class OperationAudit
+{
+    public static OperationAuditEntry Create(string entityType, long entityId, string action, string? username, object? before, object? after, DateTime? occurredAtUtc = null)
+        => new()
+        {
+            EntityType = entityType,
+            EntityId = entityId,
+            Action = action,
+            Username = string.IsNullOrWhiteSpace(username) ? "system" : username.Trim(),
+            OccurredAtUtc = occurredAtUtc ?? DateTime.UtcNow,
+            BeforeJson = before is null ? null : System.Text.Json.JsonSerializer.Serialize(before),
+            AfterJson = after is null ? null : System.Text.Json.JsonSerializer.Serialize(after)
+        };
+}
