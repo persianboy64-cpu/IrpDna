@@ -1,6 +1,11 @@
 name: IRP preview visual browser E2E
 
 on:
+  push:
+    branches: ["irp-v1-visual-e2e"]
+    paths:
+      - "IRP-V1/e2e/**"
+      - ".github/workflows/irp-preview-visual-e2e.yml"
   workflow_dispatch:
 
 permissions:
