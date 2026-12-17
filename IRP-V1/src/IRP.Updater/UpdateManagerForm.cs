@@ -258,9 +258,7 @@ internal sealed class UpdateManagerForm : Form
         catch (Exception ex)
         {
             _status.Text = "بررسی نسخه ناموفق بود.";
-            PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.
-
-" + ex.Message, Text,
+            PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.\\n\\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { SetBusy(false); }
@@ -315,9 +313,7 @@ internal sealed class UpdateManagerForm : Form
         catch (Exception ex)
         {
             _status.Text = "دریافت کامل نشد؛ اجرای فایل ناقص مجاز نیست.";
-            PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.
-
-" + ex.Message, Text,
+            PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.\\n\\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { SetBusy(false); }
