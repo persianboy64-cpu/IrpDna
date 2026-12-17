@@ -233,21 +233,21 @@ jobs:
         run: |
           $tag = "arya-windows-v1.0.${{ github.run_number }}"
           $installer = "Arya-Setup-Windows-x64.exe"
-          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          $size = (Get-Item $installer).Length
-          $url = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+          $deltaAsset = "Arya-Delta-Windows-x64.zip"
+          $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
           $manifest = @{
             version = "1.0.${{ github.run_number }}"
-            downloadUrl = $url
-            sha256 = $hash
-            sizeBytes = [long]$size
-            isDelta = $false
-            deltaFromVersion = ""
-            deltaFromVersions = @()
-            fullDownloadUrl = $url
-            fullSha256 = $hash
-            fullSizeBytes = [long]$size
-            releaseNotes = "Windows EXE installer for first-time installation and upgrades."
+            downloadUrl = if ($env:IS_DELTA -eq "true") { $deltaUrl } else { $installerUrl }
+            sha256 = $env:DELTA_SHA256
+            sizeBytes = [long]$env:DELTA_SIZE
+            isDelta = ($env:IS_DELTA -eq "true")
+            deltaFromVersion = $env:DELTA_FROM_VERSION
+            deltaFromVersions = if ($env:IS_DELTA -eq "true") { @($env:DELTA_FROM_VERSION) } else { @() }
+            fullDownloadUrl = $installerUrl
+            fullSha256 = $env:FULL_SHA256
+            fullSizeBytes = [long]$env:FULL_SIZE
+            releaseNotes = if ($env:IS_DELTA -eq "true") { "فقط فایل‌های تغییرکرده دریافت می‌شوند؛ فایل‌های ثابت و پیش‌نیازها دانلود نمی‌شوند." } else { "نصاب کامل ویندوز برای نصب اولیه یا بازیابی نسخه." }
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
           } | ConvertTo-Json -Depth 4
           $manifest | Set-Content -Encoding UTF8 arya-update.json
@@ -257,6 +257,7 @@ jobs:
           name: Arya-Windows-Installer
           path: |
             Arya-Setup-Windows-x64.exe
+            Arya-Delta-Windows-x64.zip
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -295,4 +296,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/Arya-Setup-Windows-x64.exe
+            release-assets/Arya-Delta-Windows-x64.zip
             release-assets/arya-update.json
