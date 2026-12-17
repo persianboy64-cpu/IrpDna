@@ -32,6 +32,7 @@ public sealed class MainWindow : Form
         "AryaContractorManagement", "Data");
     private Process? _server;
     private bool _updateCheckRunning;
+    private int _webRecoveryAttempts;
     private const string LocalUrl = "http://127.0.0.1:5187";
     private const string UpdateManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
     private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromMinutes(30) };
@@ -139,6 +140,13 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.NavigationCompleted += (_, e) =>
             {
                 DiagnosticService.Record("webview.navigation.completed", new { success = e.IsSuccess, webError = e.WebErrorStatus.ToString() }, e.IsSuccess ? "info" : "error");
+                if (!e.IsSuccess && _webRecoveryAttempts < 1)
+                {
+                    _webRecoveryAttempts++;
+                    DiagnosticService.Record("recovery.webview.reload", new { attempt = _webRecoveryAttempts }, "warning");
+                    BeginInvoke(new Action(() => _web.CoreWebView2?.Reload()));
+                }
+                else if (e.IsSuccess) _webRecoveryAttempts = 0;
                 _status.Text = e.IsSuccess
                     ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
                     : "بارگذاری رابط آریا ناموفق بود.";
