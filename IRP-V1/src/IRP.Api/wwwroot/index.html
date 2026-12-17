@@ -185,6 +185,25 @@ button,input,select,textarea{font-family:var(--ui-font)}
 @media(max-width:620px){.content:has(#page-dashboard.active){padding:8px}.arya-hero{min-height:112px;padding:12px}.arya-hero-copy h1{font-size:17px}.arya-hero-copy p{font-size:8px}.arya-hero-copy span{font-size:8px}.arya-date{min-width:95px;padding:6px;grid-template-columns:1fr 25px}.arya-date b{font-size:10px}.arya-date>span{font-size:7px}.arya-refresh{width:25px;height:25px;font-size:20px}.arya-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.arya-kpi{min-height:75px;padding:8px;gap:6px}.arya-kpi i{width:30px;height:30px;flex-basis:30px;font-size:17px}.arya-kpi strong{font-size:17px}.arya-kpi span,.arya-kpi small{font-size:8px}.arya-panel.s3,.arya-panel.s4,.arya-panel.s5,.arya-panel.s6{grid-column:span 12}.arya-grid{gap:7px}.arya-filter-stack{grid-template-columns:repeat(2,minmax(0,1fr))}.arya-shortcuts{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){#page-dashboard *{animation:none!important;transition:none!important}}
 
+
+/* Settings hub: icon-first cards with isolated detail views */
+.settings-home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:22px 0 28px}
+.settings-home-card{position:relative;min-height:190px;display:flex;align-items:stretch;border:1px solid var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s}
+.settings-home-card:hover{transform:translateY(-3px);border-color:var(--blue);box-shadow:0 16px 34px rgba(20,40,75,.12)}
+.settings-card-main{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:24px 24px 24px 78px;border:0;background:transparent;color:var(--ink);text-align:right}
+.settings-card-icon{width:72px;height:72px;display:grid;place-items:center;border-radius:20px;background:color-mix(in srgb,var(--blue) 12%,var(--surface));color:var(--blue)}
+.settings-card-icon svg{width:43px;height:43px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 2px #0002)}
+.settings-card-main b{font-size:16px}.settings-card-main small{font-size:12px;color:var(--muted)}
+.settings-card-action{position:absolute;left:15px;top:15px;width:48px;height:48px;border:1px solid var(--line);border-radius:15px;background:var(--surface-soft);color:var(--blue);display:grid;place-items:center;transition:.18s}
+.settings-card-action:hover{background:var(--blue);color:#fff;transform:scale(1.06);box-shadow:0 7px 16px color-mix(in srgb,var(--blue) 28%,transparent)}
+.settings-card-action svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.settings-detail-header{display:flex;align-items:center;gap:18px;margin:4px 0 22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.settings-detail-header h1{font-size:20px;margin:0 0 5px}.settings-detail-header p{margin:0;color:var(--muted);font-size:11px}
+.settings-back{display:inline-flex;align-items:center;gap:7px}.settings-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.settings-detail-panel[hidden],#settingsDetailView[hidden],#settingsHomeView[hidden]{display:none!important}
+.settings-detail-panel .settings-group-title{scroll-margin-top:90px}
+@media(max-width:760px){.settings-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.settings-home-card{min-height:160px;border-radius:15px}.settings-card-main{padding:18px 15px 18px 55px;gap:8px}.settings-card-icon{width:58px;height:58px;border-radius:16px}.settings-card-icon svg{width:35px;height:35px}.settings-card-main b{font-size:13px}.settings-card-main small{font-size:10px}.settings-card-action{left:9px;top:9px;width:38px;height:38px;border-radius:12px}.settings-card-action svg{width:20px;height:20px}.settings-detail-header{align-items:flex-start;flex-direction:column;gap:10px}}
+@media(max-width:390px){.settings-home-grid{grid-template-columns:1fr}.settings-home-card{min-height:145px}}
 </style>
 </head>
 <body>
@@ -443,18 +462,30 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="panel-head"><h2>درخواست‌های ثبت‌شده در سرور</h2><span class="muted">نمونه‌های اخیر؛ حداکثر ۱۰۰۰ درخواست در حافظه سرویس</span></div><div class="table-wrap"><table><thead><tr><th>زمان UTC</th><th>شناسه درخواست</th><th>روش</th><th>مسیر</th><th>وضعیت</th><th>مدت</th></tr></thead><tbody id="diagServerRows"><tr><td colspan="6" class="empty">برای دریافت گزارش، آزمون را اجرا کنید.</td></tr></tbody></table></div></div>
   </section>
   <section class="page" id="page-settings">
-   <div class="page-title"><div><h1>تنظیمات</h1><p>تنظیمات برنامه را در گروه‌های مستقل مدیریت کنید</p></div></div>
-   <div class="settings-hub" aria-label="گروه‌های تنظیمات">
-    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-general')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="19" r="2"/></svg></span><span><b>عمومی و محاسبات</b><small>شرکت، زبان، تقویم و واحدها</small></span></button>
-    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-security')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>حساب و امنیت</b><small>رمز عبور و وضعیت دسترسی</small></span></button>
-    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-appearance')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z"/></svg></span><span><b>ظاهر و تجربه کاربری</b><small>پوسته، فونت و انیمیشن</small></span></button>
-    <button class="settings-hub-card" type="button" onclick="scrollToSettingsGroup('settings-updates')"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg></span><span><b>به‌روزرسانی</b><small>دریافت خودکار و بررسی نسخه</small></span></button>
+   <div id="settingsHomeView">
+    <div class="page-title"><div><h1>تنظیمات</h1><p>برای اجرای سریع، آیکون هر کارت را انتخاب کنید؛ برای مشاهده همه گزینه‌ها روی خود کارت بزنید.</p></div></div>
+    <div class="settings-home-grid" aria-label="تنظیمات">
+     <article class="settings-home-card">
+      <button class="settings-card-main" type="button" onclick="openSettingsDetail('general')"><span class="settings-card-icon"><svg viewBox="0 0 48 48"><path d="M8 12h32M8 24h32M8 36h32"/><circle cx="18" cy="12" r="4"/><circle cx="31" cy="24" r="4"/><circle cx="15" cy="36" r="4"/></svg></span><b>عمومی و محاسبات</b><small>شرکت، زبان، تقویم و واحدها</small></button>
+      <button class="settings-card-action" type="button" aria-label="رفتن مستقیم به تنظیمات عمومی" title="رفتن مستقیم به تنظیمات عمومی" onclick="settingsQuickAction(event,'general')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+     </article>
+     <article class="settings-home-card">
+      <button class="settings-card-main" type="button" onclick="openSettingsDetail('security')"><span class="settings-card-icon"><svg viewBox="0 0 48 48"><path d="M24 5 40 11v10c0 11-7 17-16 22C15 38 8 32 8 21V11z"/><path d="m17 24 5 5 10-11"/></svg></span><b>حساب و امنیت</b><small>رمز عبور و دسترسی</small></button>
+      <button class="settings-card-action" type="button" aria-label="تغییر سریع رمز عبور" title="رفتن مستقیم به فرم تغییر رمز" onclick="settingsQuickAction(event,'security')"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg></button>
+     </article>
+     <article class="settings-home-card">
+      <button class="settings-card-main" type="button" onclick="openSettingsDetail('appearance')"><span class="settings-card-icon"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18"/><path d="M24 6v36a18 18 0 0 0 0-36z"/></svg></span><b>ظاهر و تجربه کاربری</b><small>پوسته، فونت و انیمیشن</small></button>
+      <button class="settings-card-action" type="button" aria-label="تغییر سریع حالت نمایش" title="تغییر سریع حالت روشن و تاریک" onclick="settingsQuickAction(event,'appearance')"><svg viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/><circle cx="12" cy="12" r="4"/></svg></button>
+     </article>
+     <article class="settings-home-card">
+      <button class="settings-card-main" type="button" onclick="openSettingsDetail('updates')"><span class="settings-card-icon"><svg viewBox="0 0 48 48"><path d="M39 15V6l-7 7M9 33v9l7-7"/><path d="M11 19a15 15 0 0 1 25-6l3 2M37 29a15 15 0 0 1-25 6l-3-2"/></svg></span><b>به‌روزرسانی</b><small id="settingsUpdateSummary">بررسی نسخه و دریافت به‌روزرسانی</small></button>
+      <button class="settings-card-action" type="button" aria-label="بررسی به‌روزرسانی" title="بررسی و شروع دریافت نسخه جدید" onclick="settingsQuickAction(event,'updates')"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg></button>
+     </article>
+    </div>
    </div>
-   <div class="settings-quick-grid">
-    <div class="settings-quick-card"><div class="settings-quick-head"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><b>حالت نمایش سریع</b></div><div class="settings-quick-actions"><button type="button" data-quick-theme="light" onclick="setAppearanceMode('light')">روشن</button><button type="button" data-quick-theme="dark" onclick="setAppearanceMode('dark')">تاریک</button><button type="button" data-quick-theme="system" onclick="setAppearanceMode('system')">مطابق سیستم</button></div></div>
-    <div class="settings-quick-card"><div class="settings-quick-head"><span class="settings-hub-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><b>دسترسی سریع</b></div><div class="settings-quick-actions"><button type="button" onclick="scrollToSettingsGroup('settings-general')">تنظیمات عمومی</button><button type="button" onclick="scrollToSettingsGroup('settings-security')">امنیت حساب</button><button type="button" onclick="scrollToSettingsGroup('settings-updates')">به‌روزرسانی</button></div></div>
-   </div>
-   <h2 class="settings-group-title" id="settings-general">عمومی و محاسبات</h2>
+   <div id="settingsDetailView" hidden>
+    <div class="settings-detail-header"><button type="button" class="btn ghost settings-back" onclick="backToSettingsMenu()"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> بازگشت</button><div><h1 id="settingsDetailTitle">تنظیمات</h1><p id="settingsDetailDescription">مدیریت تنظیمات انتخاب‌شده</p></div></div>
+    <div id="settingsDetailGeneral" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-general">عمومی و محاسبات</h2>
    <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
      <div class="form-grid">
@@ -469,7 +500,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
      <p class="muted" style="font-size:11px;margin:12px 0 0">تغییرات پس از انتخاب یا ویرایش، به‌صورت خودکار ذخیره می‌شوند.</p>
     </form>
    </div>
-   <h2 class="settings-group-title" id="settings-security">حساب و امنیت</h2>
+   </div>
+    <div id="settingsDetailSecurity" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-security">حساب و امنیت</h2>
    <div class="panel" style="margin-top:16px">
     <h3 style="font-size:14px;margin:0 0 12px">تغییر رمز عبور حساب خود</h3>
     <form id="selfPasswordForm">
@@ -483,9 +515,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>وضعیت تنظیمات</h3><small id="settingsUpdated">تنظیمات شرکت</small></div><p class="muted" style="font-size:11px;margin:0">این تنظیمات در پایگاه داده ذخیره می‌شوند و برای کاربران این فضای کاری مشترک هستند.</p></div>
 
-   <h2 class="settings-group-title" id="settings-appearance">ظاهر و تجربه کاربری</h2>
-
    </div>
+    <div id="settingsDetailAppearance" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-appearance">ظاهر و تجربه کاربری</h2>
    <div class="panel" style="margin-bottom:16px">
     <div class="panel-head"><h3>حالت نمایش</h3><small>انتخاب کنید روشنایی برنامه چگونه تنظیم شود</small></div>
     <div class="theme-mode-grid">
@@ -529,7 +560,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="form-actions"><button type="button" class="btn ghost" onclick="resetAppearance()">بازگشت به پوسته پیش‌فرض</button></div>
    </div>
 
-   <h2 class="settings-group-title" id="settings-updates">به‌روزرسانی</h2>
+   </div>
+    <div id="settingsDetailUpdates" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-updates">به‌روزرسانی</h2>
    <div class="panel" id="desktopUpdateSettings" hidden>
     <div class="panel-head"><div><h3>به‌روزرسانی خودکار و بی‌صدا</h3><p class="muted">در بازه زمانی انتخاب‌شده، نسخه جدید بررسی و فقط فایل‌های تغییرکرده در پس‌زمینه دریافت می‌شود. هنگام دانلود برنامه فعال می‌ماند و نصب پس از خروج عادی انجام خواهد شد.</p></div><span class="badge">ویندوز</span></div>
     <div class="form-grid">
@@ -541,7 +573,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="notice" style="margin-top:14px">بازه‌هایی که از نیمه‌شب عبور می‌کنند نیز پشتیبانی می‌شوند. درصد دانلود، حجم دریافت‌شده و وضعیت نصب در نوار وضعیت پایین پنجره نمایش داده می‌شود.</div>
     <div class="form-actions"><button type="button" class="btn" onclick="requestDesktopUpdateCheck()">بررسی و دریافت نسخه جدید</button><small class="muted" id="desktopUpdateState">در انتظار دریافت تنظیمات از برنامه ویندوزی</small></div>
    </div>
-   <div class="panel" id="webUpdateInfo" hidden><p class="muted">نسخه وب به‌صورت مرکزی به‌روزرسانی می‌شود و نیازی به دریافت فایل از این بخش ندارد.</p></div>
+   <div class="panel" id="webUpdateInfo" hidden><p class="muted">نسخه وب به‌صورت مرکزی به‌روزرسانی می‌شود و نیازی به دریافت فایل از این بخش ندارد.</p></div></div>
+   </div>
   </section>
   <section class="page" id="page-users">
    <div class="page-title"><div><h1>کاربران و سطح دسترسی</h1><p>ایجاد حساب، تعیین نقش، غیرفعال‌سازی و پشتیبان‌گیری اطلاعات</p></div><button class="btn" onclick="quickAdd('users')">＋ ایجاد کاربر</button></div>
@@ -802,6 +835,32 @@ function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open')
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 function go(page){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='records'){loadRecords();loadHours();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+
+const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
+function openSettingsDetail(key){
+ const meta=settingsDetailMeta[key];if(!meta)return;
+ $('settingsHomeView').hidden=true;$('settingsDetailView').hidden=false;
+ document.querySelectorAll('.settings-detail-panel').forEach(x=>x.hidden=true);
+ const panel=$('settingsDetail'+key.charAt(0).toUpperCase()+key.slice(1));if(panel)panel.hidden=false;
+ $('settingsDetailTitle').textContent=meta[0];$('settingsDetailDescription').textContent=meta[1];
+ $('settingsDetailView').scrollIntoView({behavior:'smooth',block:'start'});
+ if(key==='general')loadSettings();
+}
+function backToSettingsMenu(){
+ $('settingsDetailView').hidden=true;$('settingsHomeView').hidden=false;
+ document.querySelectorAll('.settings-detail-panel').forEach(x=>x.hidden=true);
+ $('settingsHomeView').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function settingsQuickAction(event,key){
+ event?.stopPropagation?.();
+ if(key==='updates'){requestDesktopUpdateCheck();return;}
+ if(key==='appearance'){
+  const next=appearanceState.mode==='dark'?'light':'dark';setAppearanceMode(next);toast('حالت نمایش: '+(next==='dark'?'تاریک':'روشن'));return;
+ }
+ openSettingsDetail(key);
+ if(key==='general')setTimeout(()=>$('settingCompanyName')?.focus(),120);
+ if(key==='security')setTimeout(()=>$('selfCurrentPassword')?.focus(),120);
+}
 function scrollToSettingsGroup(id){const target=$(id);if(!target)return;target.scrollIntoView({behavior:uiPreferences.animation==='none'?'auto':'smooth',block:'start'});target.classList.remove('settings-group-focus');void target.offsetWidth;target.classList.add('settings-group-focus');setTimeout(()=>target.classList.remove('settings-group-focus'),900)}
 function syncQuickThemeButtons(){document.querySelectorAll('[data-quick-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickTheme===appearanceState.mode)))}
 document.querySelectorAll('[data-quick-theme]').forEach(b=>b.addEventListener('click',()=>{setAppearanceMode(b.dataset.quickTheme);syncQuickThemeButtons()}));
