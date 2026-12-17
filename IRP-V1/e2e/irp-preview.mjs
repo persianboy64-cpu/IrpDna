@@ -110,7 +110,7 @@ async function seedPersistentDemoData() {
     if (!r.ok()) throw new Error('GET ' + path + ' ' + r.status());
     return r.json();
   };
-  const post = async (path, body, expected = [200, 201]) => {
+  const post = async (path, body, expected = [200, 201, 409]) => {
     const r = await context.request.post(baseURL + path, { data: body });
     if (!expected.includes(r.status()))
       throw new Error('POST ' + path + ' returned ' + r.status() + ': ' + (await r.text()).slice(0, 500));
@@ -197,17 +197,30 @@ async function seedPersistentDemoData() {
   assert.equal(demoMappings.length, 5, 'Expected exactly five DEMO_ base mappings');
 
   let rates = await get('/api/rates');
-  const rateSpecs = demoDevices.slice(0, 5).map((d, i) => ({
-    effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
-  }));
-  for (const spec of rateSpecs) {
-    if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType)) {
-      await post('/api/rates', spec);
-      rates = await get('/api/rates');
+  const settingsForRates = await get('/api/settings');
+  const legacyGeneralAmount = 731234 * (settingsForRates.currencyUnit === 'toman' ? 10 : 1);
+  const isLegacyGeneralDemoRate = x => x.deviceCode === '' &&
+    ['2026-10-01', date].includes(x.effectiveDate) && x.rateType === 'وزنی' &&
+    Number(x.amount) === legacyGeneralAmount;
+  let taggedDemoRates = rates.filter(x => x.deviceCode.startsWith(prefix));
+  let legacyGeneralRate = rates.find(isLegacyGeneralDemoRate);
+  // Accept either seed layout from an interrupted earlier run: five tagged device rates,
+  // or four tagged rates plus one marked general rate. Never add a second set.
+  if (taggedDemoRates.length + (legacyGeneralRate ? 1 : 0) === 0) {
+    const rateSpecs = demoDevices.slice(0, 5).map((d, i) => ({
+      effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
+    }));
+    for (const spec of rateSpecs) {
+      if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType)) {
+        await post('/api/rates', spec);
+        rates = await get('/api/rates');
+      }
     }
+    taggedDemoRates = rates.filter(x => x.deviceCode.startsWith(prefix));
+    legacyGeneralRate = rates.find(isLegacyGeneralDemoRate);
   }
-  const demoRates = rates.filter(x => x.deviceCode.startsWith(prefix));
-  assert.equal(demoRates.length, 5, 'Expected exactly five DEMO_ rates including the marked general rate');
+  const demoRates = [...taggedDemoRates, ...(legacyGeneralRate ? [legacyGeneralRate] : [])];
+  assert.equal(demoRates.length, 5, 'Expected exactly five persistent demo rates');
 
   let weights = await get('/api/operations/weight');
   for (let i = 0; i < 180; i++) {
@@ -321,6 +334,19 @@ try {
     assert.equal(Number(await page.locator('#settingRetention').inputValue()), Number(settings.retentionPercent));
     await page.locator('.settings-back').click();
     await page.locator('#settingsHomeView').waitFor({ state: 'visible' });
+  });
+
+  await check('Security and update settings open with the correct preview options', async () => {
+    await go('settings');
+    await page.locator('.settings-card-main').filter({ hasText: 'حساب و امنیت' }).click();
+    await page.locator('#settingsDetailSecurity').waitFor({ state: 'visible' });
+    await page.locator('#selfPasswordForm').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#settingsUsersPanel').evaluate(el => el.hidden), true,
+      'User administration must remain hidden in the preview Manager role');
+    await page.locator('.settings-back').click();
+    await page.locator('.settings-card-main').filter({ hasText: 'به‌روزرسانی' }).click();
+    await page.locator('#settingsDetailUpdates').waitFor({ state: 'visible' });
+    await page.locator('#webUpdateInfo').waitFor({ state: 'visible' });
   });
 
   await check('Appearance settings persist across reload and can be restored', async () => {
