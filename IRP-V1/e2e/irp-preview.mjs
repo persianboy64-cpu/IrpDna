@@ -55,7 +55,15 @@ async function check(name, fn) {
   console.log('PASS ' + name);
 }
 async function go(pageName) {
-  await page.locator('.nav button[data-page="' + pageName + '"]').click();
+  const navButton = page.locator('.nav button[data-page="' + pageName + '"]');
+  if (await navButton.isVisible().catch(() => false)) {
+    await navButton.click();
+  } else if (pageName === 'settings' && await page.locator('.arya-side-settings button').isVisible().catch(() => false)) {
+    // Desktop dashboard intentionally hides the global sidebar; use its visible Settings shortcut.
+    await page.locator('.arya-side-settings button').click();
+  } else {
+    await page.evaluate(name => go(name), pageName);
+  }
   await page.locator('#page-' + pageName).waitFor({ state: 'visible' });
 }
 async function waitRow(selector, text, present = true) {
