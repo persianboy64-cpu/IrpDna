@@ -8,6 +8,8 @@ using System.Reflection;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text;
+using System.IO.Pipes;
 
 namespace AryaContractorManagement;
 
@@ -27,6 +29,9 @@ public sealed class MainWindow : Form
     private UpdatePreferences _updatePreferences = new();
     private DateTime _nextAutomaticCheckAt = DateTime.MinValue;
     private bool _pendingUpdateReady;
+    private TaskCompletionSource<bool>? _updatePreparationCompletion;
+    private int _updatePreparationRunning;
+    private const string UpdatePreparationPipeName = "Arya.Update.Prepare";
     private readonly string _dataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AryaContractorManagement", "Data");
@@ -68,6 +73,7 @@ public sealed class MainWindow : Form
         _updateTimer.Tick += async (_, _) => await RunScheduledUpdateCheckAsync();
         Load += async (_, _) => { DiagnosticService.Record("window.load"); await InitializeOfflineAsync(); };
         FormClosed += (_, _) => { _updateTimer.Stop(); StopLocalServer(); };
+        _ = ListenForUpdatePreparationAsync();
     }
 
     private async Task InitializeOfflineAsync()
@@ -693,6 +699,76 @@ if ($LASTEXITCODE -le 7) {
         _nextAutomaticCheckAt = DateTime.Now.AddSeconds(5);
     }
 
+    private async Task ListenForUpdatePreparationAsync()
+    {
+        while (!IsDisposed)
+        {
+            try
+            {
+                await using var pipe = new NamedPipeServerStream(
+                    UpdatePreparationPipeName, PipeDirection.InOut, 1,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await pipe.WaitForConnectionAsync();
+                using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+                var command = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                if (!string.Equals(command, "PREPARE", StringComparison.Ordinal))
+                {
+                    await writer.WriteLineAsync("REJECT: فرمان نامعتبر");
+                    continue;
+                }
+
+                var ready = await RequestWebViewPreparationAsync();
+                await writer.WriteLineAsync(ready ? "READY" : "REJECT: ذخیره‌سازی یا آماده‌سازی کامل نشد");
+                if (ready && !IsDisposed && IsHandleCreated)
+                    BeginInvoke(new Action(Close));
+            }
+            catch (ObjectDisposedException) { return; }
+            catch (InvalidOperationException) when (IsDisposed) { return; }
+            catch (Exception ex)
+            {
+                DiagnosticService.Record("update.prepare-pipe.error", new { error = ex.Message });
+                await Task.Delay(500);
+            }
+        }
+    }
+
+    private async Task<bool> RequestWebViewPreparationAsync()
+    {
+        if (Interlocked.Exchange(ref _updatePreparationRunning, 1) != 0)
+            return false;
+        try
+        {
+            if (_web.CoreWebView2 is null || _web.IsDisposed) return false;
+            _updateTimer.Stop();
+            _status.Text = "در حال ذخیره و تکمیل عملیات جاری برای به‌روزرسانی...";
+            _updatePreparationCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _web.CoreWebView2.PostWebMessageAsJson("{\\"type\\":\\"arya-prepare-update\\"}");
+            var completed = await _updatePreparationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(65));
+            if (!completed)
+            {
+                _updateTimer.Start();
+                _status.Text = "آماده‌سازی کامل نشد؛ برنامه باز می‌ماند و نصب آغاز نمی‌شود.";
+                return false;
+            }
+            _pendingUpdateReady = true;
+            _status.Text = "همه عملیات ذخیره‌سازی تکمیل شد؛ آریا آماده بسته‌شدن است.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _updateTimer.Start();
+            _status.Text = "آماده‌سازی برای به‌روزرسانی ناموفق بود؛ برنامه باز می‌ماند.";
+            DiagnosticService.Record("update.prepare.failed", new { error = ex.Message });
+            return false;
+        }
+        finally
+        {
+            _updatePreparationCompletion = null;
+            Interlocked.Exchange(ref _updatePreparationRunning, 0);
+        }
+    }
+
     private void HandleWebMessage(string json)
     {
         try
@@ -719,6 +795,13 @@ if ($LASTEXITCODE -le 7) {
             else if (type == "arya-check-updates")
             {
                 _ = CheckForUpdatesAsync(showNoUpdate: true, automatic: false);
+            }
+            else if (type == "arya-update-ready")
+            {
+                var ok = root.TryGetProperty("ok", out var ready) && ready.GetBoolean();
+                _updatePreparationCompletion?.TrySetResult(ok);
+                if (!ok && root.TryGetProperty("error", out var error))
+                    _status.Text = "آماده‌سازی برای به‌روزرسانی ناموفق بود: " + error.GetString();
             }
         }
         catch (Exception ex)
