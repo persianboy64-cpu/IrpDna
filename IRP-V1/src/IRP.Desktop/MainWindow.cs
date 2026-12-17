@@ -810,10 +810,25 @@ if ($LASTEXITCODE -le 7) {
     {
         try
         {
+            var consentChoice = MessageBox.Show(this,
+                "وضعیت ارسال گزارش فنی به سرور: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
+                "\n\nYes: فعال‌کردن ارسال ابری\nNo: غیرفعال‌کردن ارسال ابری\nCancel: ادامه به مرکز گزارش‌ها",
+                "تنظیم حریم خصوصی خطایابی", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+            if (consentChoice == DialogResult.Yes || consentChoice == DialogResult.No)
+            {
+                DiagnosticService.SaveCloudConsent(consentChoice == DialogResult.Yes);
+                MessageBox.Show(this, consentChoice == DialogResult.Yes
+                    ? "ارسال گزارش‌های فنی فعال شد."
+                    : "ارسال ابری غیرفعال شد؛ گزارش محلی همچنان ثبت می‌شود.",
+                    "مرکز خطایابی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             var summary = JsonSerializer.Serialize(DiagnosticService.GetSummary(), new JsonSerializerOptions { WriteIndented = true });
             var choice = MessageBox.Show(this,
-                "مرکز خطایابی آنلاین فعال است. رخدادها و خطاهای فنی به‌صورت خودکار از طریق HTTPS به سرور پشتیبانی ارسال می‌شوند. مقادیر فرم‌ها، رمزها و اطلاعات حساس از گزارش ارسالی حذف می‌شوند.\n\n" + summary
-                + "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها",
+                "گزارش محلی در این مسیر ذخیره می‌شود:\n" + DiagnosticService.DirectoryPath +
+                "\n\nارسال ابری: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
+                "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها\nCancel: بستن",
                 "مرکز خطایابی آریا", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.Yes)
             {
@@ -822,7 +837,7 @@ if ($LASTEXITCODE -le 7) {
             }
             else if (choice == DialogResult.No)
                 Process.Start(new ProcessStartInfo(DiagnosticService.DirectoryPath) { UseShellExecute = true });
-            DiagnosticService.Record("diagnostics.center.opened", new { action = choice.ToString() });
+            DiagnosticService.Record("diagnostics.center.opened", new { action = choice.ToString(), cloudEnabled = DiagnosticService.CloudEnabled });
         }
         catch (Exception ex) { DiagnosticService.Exception("diagnostics.center", ex); }
     }
@@ -857,6 +872,24 @@ if ($LASTEXITCODE -le 7) {
           path: location.pathname
         });
       }, true);
+      document.addEventListener('submit', e => {
+        const form = e.target;
+        send('ui.form.submit', {
+          formId: String(form && form.id || '').slice(0, 80),
+          submitterId: String(e.submitter && e.submitter.id || '').slice(0, 80),
+          path: location.pathname
+        });
+      }, true);
+      document.addEventListener('change', e => {
+        const el = e.target;
+        if (!el || !el.matches || !el.matches('input,select,textarea')) return;
+        send('ui.field.change', {
+          fieldId: String(el.id || '').slice(0, 80),
+          fieldType: String(el.type || el.tagName || '').toLowerCase().slice(0, 30),
+          path: location.pathname
+        });
+      }, true);
+      document.addEventListener('visibilitychange', () => send('window.visibility', { state: document.visibilityState, path: location.pathname }));
       const originalFetch = window.fetch;
       window.fetch = async function(...args) {
         const input = args[0];
