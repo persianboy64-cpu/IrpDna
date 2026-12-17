@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>AryaUpdater</AssemblyName>
+    <ApplicationIcon>..\..\assets\arya.ico</ApplicationIcon>
     <RootNamespace>AryaUpdater</RootNamespace>
   </PropertyGroup>
 </Project>
