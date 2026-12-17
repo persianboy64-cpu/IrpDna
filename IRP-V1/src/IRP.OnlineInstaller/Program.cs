@@ -28,6 +28,7 @@ internal sealed class InstallerForm : Form
     private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100 };
     private readonly Button _install = new() { Text = "دریافت و نصب", Enabled = false };
     private readonly Button _cancel = new() { Text = "انصراف" };
+    private readonly Button _browse = new() { Text = "انتخاب پوشه نسخه قبلی" };
     private ReleaseInfo? _release;
     private string? _installDir;
     private string? _currentVersion;
@@ -51,9 +52,11 @@ internal sealed class InstallerForm : Form
         _progress.SetBounds(24, 204, 520, 20);
         _install.SetBounds(344, 240, 200, 36);
         _cancel.SetBounds(224, 240, 108, 36);
+        _browse.SetBounds(24, 240, 190, 36);
+        _browse.Click += (_, _) => SelectExistingInstall();
         _install.Click += async (_, _) => await DownloadAndInstallAsync();
         _cancel.Click += (_, _) => { if (_busy) _cts?.Cancel(); else Close(); };
-        Controls.AddRange([title, _status, _version, _info, _progress, _install, _cancel]);
+        Controls.AddRange([title, _status, _version, _info, _progress, _install, _cancel, _browse]);
         Shown += async (_, _) => await CheckLatestAsync();
         FormClosed += (_, _) => { _cts?.Cancel(); _http.Dispose(); };
     }
@@ -190,6 +193,29 @@ internal sealed class InstallerForm : Form
             Busy(false, _status.Text);
         }
         finally { _cts?.Dispose(); _cts = null; }
+    }
+
+    private void SelectExistingInstall()
+    {
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = "پوشه‌ای را انتخاب کنید که فایل AryaContractorManagement.exe داخل آن قرار دارد.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var executable = Path.Combine(dialog.SelectedPath, AppExe);
+        if (!File.Exists(executable))
+        {
+            MessageBox.Show("فایل اجرایی آریا در پوشه انتخاب‌شده پیدا نشد.", "مسیر نامعتبر",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _installDir = dialog.SelectedPath;
+        _currentVersion = FileVersionInfo.GetVersionInfo(executable).ProductVersion;
+        _version.Text = "مسیر نسخه قبلی: " + _installDir +
+            (string.IsNullOrWhiteSpace(_currentVersion) ? "" : "    |    نسخه: " + Fa(_currentVersion));
+        _status.Text = "نسخه جدید در همین مسیر نصب خواهد شد.";
     }
 
     private static (string? Path, string? Version) DetectInstall()
