@@ -230,6 +230,13 @@ button,input,select,textarea{font-family:var(--ui-font)}
 /* Preserve native sizing and interaction for checkbox/radio controls; normalize all action buttons. */
 .irp-form-base button:not(.date-open-btn){box-sizing:border-box;min-height:36px;padding:0 12px;border-radius:8px;font-size:11px}
 .irp-form-base .field textarea{height:auto;min-height:72px;padding:8px 10px;resize:vertical}
+
+/* Compact icon-only actions in the global top bar */
+.top-icon-btn{width:36px;height:36px;min-width:36px;display:inline-grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.top-icon-btn:hover{background:var(--surface-soft);border-color:var(--blue);transform:translateY(-1px)}
+.top-icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.top-icon-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:760px){.top-actions .top-icon-btn{width:34px;height:34px;min-width:34px}.top-actions .top-icon-btn svg{width:18px;height:18px}.top-actions{gap:6px}}
 </style>
 </head>
 <body>
@@ -301,7 +308,10 @@ button,input,select,textarea{font-family:var(--ui-font)}
 </aside>
 <div class="menu-backdrop" id="menuBackdrop" onclick="closeMenu()" aria-hidden="true"></div>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" id="mobileMenuButton" onclick="toggleMenu()" aria-label="باز کردن منو" aria-expanded="false">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div><button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" id="mobileMenuButton" onclick="toggleMenu()" aria-label="باز کردن منو" aria-expanded="false">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div>
+<button type="button" class="top-icon-btn" id="topbarUpdateButton" onclick="requestDesktopUpdateCheck()" aria-label="بررسی به‌روزرسانی" title="بررسی به‌روزرسانی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg></button>
+<button type="button" class="top-icon-btn" id="topbarThemeButton" onclick="cycleAppearanceMode()" aria-label="تغییر حالت نمایش" title="تغییر حالت نمایش"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
+<button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
   <section class="page active" id="page-dashboard">
 <div class="arya-hero">
@@ -680,11 +690,32 @@ function applyAppearance(){
  const root=document.documentElement,mode=resolveAppearanceMode();
  root.dataset.theme=mode;root.dataset.skin=appearanceState.skin;
  root.style.colorScheme=mode;
+ updateTopbarThemeButton();
  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=mode==='dark'?'#111a28':getComputedStyle(root).getPropertyValue('--navy').trim()||'#101c33';
  document.querySelectorAll('[data-theme-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.themeMode===appearanceState.mode)));
  document.querySelectorAll('[data-quick-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quickTheme===appearanceState.mode)));
  document.querySelectorAll('[data-skin-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skinChoice===appearanceState.skin)));
  const help=document.getElementById('themeModeHelp');if(help){const labels={light:'رابط کاربری همیشه با زمینه روشن نمایش داده می‌شود.',dark:'رابط کاربری همیشه با زمینه تاریک نمایش داده می‌شود.',system:'ظاهر برنامه با تنظیم روشن یا تاریک سیستم‌عامل شما هماهنگ می‌شود.',auto:'برنامه بر اساس ساعت محلی دستگاه، از ۷ صبح تا ۷ شب روشن و در ساعات دیگر تاریک می‌شود.'};help.textContent=labels[appearanceState.mode]}
+}
+function updateTopbarThemeButton(){
+ const button=document.getElementById('topbarThemeButton');if(!button)return;
+ const modes={
+  light:{label:'روشن',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'},
+  dark:{label:'تاریک',icon:'<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/>'},
+  system:{label:'پیروی از سیستم',icon:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>'},
+  auto:{label:'خودکار',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>'}
+ };
+ const current=modes[appearanceState.mode]||modes.system;
+ button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+current.icon+'</svg>';
+ button.setAttribute('aria-label','حالت نمایش: '+current.label+'؛ برای تغییر کلیک کنید');
+ button.title='حالت نمایش: '+current.label+'؛ برای تغییر کلیک کنید';
+}
+function cycleAppearanceMode(){
+ const modes=['light','dark','system','auto'];
+ const labels={light:'روشن',dark:'تاریک',system:'پیروی از سیستم',auto:'خودکار'};
+ const current=modes.indexOf(appearanceState.mode),next=modes[(current+1)%modes.length];
+ setAppearanceMode(next);
+ toast('حالت نمایش: '+labels[next]);
 }
 function loadUiPreferences(){try{const saved=JSON.parse(localStorage.getItem('irp_ui_preferences')||'{}');uiPreferences={...uiDefaults,...saved}}catch{uiPreferences={...uiDefaults}}applyUiPreferences(true)}
 function applyUiPreferences(syncControls=true){const root=document.documentElement;root.style.setProperty('--ui-font',uiPreferences.font);root.style.setProperty('--ui-font-size',uiPreferences.fontSize+'px');root.style.setProperty('--ui-motion-duration',uiPreferences.speed+'ms');root.dataset.motion=uiPreferences.animation;if(syncControls){if($('uiFontFamily'))$('uiFontFamily').value=uiPreferences.font;if($('uiFontSize'))$('uiFontSize').value=String(uiPreferences.fontSize);if($('uiAnimationStyle'))$('uiAnimationStyle').value=uiPreferences.animation;if($('uiAnimationSpeed'))$('uiAnimationSpeed').value=String(uiPreferences.speed)}}
@@ -732,7 +763,8 @@ function postDesktopUpdateSettings(){
  const state=$('desktopUpdateState');if(state)state.textContent='تنظیمات ذخیره شد.';
 }
 function requestDesktopUpdateCheck(){
- if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ جزئیات دریافت در نوار وضعیت پایین برنامه نمایش داده می‌شود.'}
+ if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ جزئیات دریافت در نوار وضعیت پایین برنامه نمایش داده می‌شود.';toast('درخواست بررسی به‌روزرسانی ارسال شد.')}
+ else{openSettingsDetail('updates');toast('بررسی به‌روزرسانی در نسخه دسکتاپ در دسترس است.')}
 }
 if(window.chrome?.webview){
  const updatePanel=$('desktopUpdateSettings');if(updatePanel)updatePanel.hidden=false;
