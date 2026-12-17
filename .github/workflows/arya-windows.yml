@@ -305,7 +305,9 @@ jobs:
           try {
             $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
             $previousInstaller = $previous.assets | Where-Object { $_.name -eq "Arya-Setup-Windows-x64.exe" } | Select-Object -First 1
-            if ($null -ne $previousInstaller -and $previous.tag_name -match "^arya-windows-v(.+)$") {
+            $previousDeltaInstaller = $previous.assets | Where-Object { $_.name -eq "Arya-Delta-Windows-x64.exe" } | Select-Object -First 1
+            # One-time migration: legacy clients expect ZIP deltas, so this transition release must use the full EXE.
+            if ($null -ne $previousInstaller -and $null -ne $previousDeltaInstaller -and $previous.tag_name -match "^arya-windows-v(.+)$") {
               $deltaFromVersion = $Matches[1]
               $previousRoot = Join-Path $PWD "previous-installed"
               New-Item -ItemType Directory -Force $previousRoot | Out-Null
