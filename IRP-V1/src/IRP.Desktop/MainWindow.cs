@@ -553,7 +553,8 @@ if ($LASTEXITCODE -le 7) {
         start.ArgumentList.Add(scriptPath);
         start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         start.ArgumentList.Add(RollbackDirectory);
-        Process.Start(start) ?? throw new InvalidOperationException("ابزار بازگردانی نسخه قبلی اجرا نشد.");
+        var rollbackProcess = Process.Start(start);
+        if (rollbackProcess is null) throw new InvalidOperationException("ابزار بازگردانی نسخه قبلی اجرا نشد.");
         Close();
     }
 
