@@ -890,7 +890,11 @@ const formBaseObserver=new MutationObserver(changes=>changes.forEach(change=>cha
 formBaseObserver.observe(document.body,{childList:true,subtree:true});
 document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();e.stopImmediatePropagation();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
+let apiInFlight=0;
+let aryaPreparingForUpdate=false;
 async function fetchWithTimeout(url,opts={},timeoutMs=30000){
+ if(aryaPreparingForUpdate)throw new Error('آریا در حال آماده‌سازی برای به‌روزرسانی است؛ درخواست جدید پذیرفته نمی‌شود.');
+ apiInFlight++;
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{return await fetch(url,{...opts,signal:controller.signal,cache:opts.cache||'no-store'})}
@@ -898,7 +902,10 @@ async function fetchWithTimeout(url,opts={},timeoutMs=30000){
   if(err?.name==='AbortError')throw new Error('پاسخ سرور پس از انتظار طولانی دریافت نشد. لطفاً اتصال را بررسی و دوباره تلاش کنید.');
   throw new Error('ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.');
  }
- finally{clearTimeout(timer)}
+ finally{
+  clearTimeout(timer);
+  apiInFlight=Math.max(0,apiInFlight-1);
+ }
 }
 const wait=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
 let serverReadyPromise=null;
@@ -945,12 +952,9 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
  if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
 },10000);
-let apiInFlight=0;
-let aryaPreparingForUpdate=false;
 const api=async(path,opts={})=>{
  if(aryaPreparingForUpdate)throw new Error('آریا در حال آماده‌سازی برای به‌روزرسانی است؛ عملیات جدید پذیرفته نمی‌شود.');
- apiInFlight++;
- const method=(opts.method||'GET').toUpperCase();
+  const method=(opts.method||'GET').toUpperCase();
  const submitForm=method==='GET'?null:(document.activeElement?.form||[...document.querySelectorAll('form[data-irp-busy="1"]')].at(-1)||null);
  const headers={...(opts.headers||{}),Authorization:'Bearer '+token};
  const attempts=method==='GET'?3:1;
@@ -974,7 +978,6 @@ const api=async(path,opts={})=>{
   }
   throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
  }finally{
-  apiInFlight=Math.max(0,apiInFlight-1);
   if(submitForm?.dataset.irpBusy==='1'){
    delete submitForm.dataset.irpBusy;
    submitForm.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(b=>b.disabled=false);
