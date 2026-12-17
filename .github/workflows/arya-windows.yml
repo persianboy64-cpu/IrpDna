@@ -234,7 +234,7 @@ jobs:
           begin
             if (CurStep = ssInstall) and not IsExtractOnly() then
               CreatePreUpdateBackup();
-            if CurStep = ssDone then
+            if CurStep = ssPostInstall then
               InstallCompleted := True;
           end;
 
@@ -243,22 +243,23 @@ jobs:
             ResultCode: Integer;
             RestoreSucceeded: Boolean;
           begin
+            ResultCode := -1;
             if InstallBackupReady and not InstallCompleted then
             begin
               RestoreSucceeded := Exec(
-                ExpandConstant('{sys}\\robocopy.exe'),
+                ExpandConstant('{sys}\robocopy.exe'),
                 '"' + BackupDirectory + '" "' + ExpandConstant('{app}') + '" /MIR /R:2 /W:1',
                 '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode <= 7);
 
               if RestoreSucceeded then
               begin
-                if FileExists(ExpandConstant('{app}\\AryaContractorManagement.exe')) then
-                  Exec(ExpandConstant('{app}\\AryaContractorManagement.exe'), '',
+                if FileExists(ExpandConstant('{app}\AryaContractorManagement.exe')) then
+                  Exec(ExpandConstant('{app}\AryaContractorManagement.exe'), '',
                     ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
               end
               else
                 SaveStringToFile(
-                  ExpandConstant('{localappdata}\\AryaContractorManagement\\Updates\\installer-recovery-error.log'),
+                  ExpandConstant('{localappdata}\AryaContractorManagement\Updates\installer-recovery-error.log'),
                   'Automatic file rollback failed. Robocopy exit code: ' + IntToStr(ResultCode), False);
             end;
           end;
