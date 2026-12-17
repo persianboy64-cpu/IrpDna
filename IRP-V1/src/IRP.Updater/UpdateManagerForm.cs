@@ -218,6 +218,28 @@ internal sealed class UpdateManagerForm : Form
             var safeVersion = string.Concat(_manifest.Version.Where(char.IsLetterOrDigit));
             var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + ".exe";
             _selectedFile = Path.Combine(_cacheDirectory, fileName);
+            if (!await IsCachedFileValidAsync(_selectedFile))
+            {
+                // A crash may happen after the last byte is written but before the
+                // temporary download is renamed. Verify and promote that complete file.
+                var completedPartial = _selectedFile + ".download";
+                if (File.Exists(completedPartial))
+                {
+                    var partialInfo = new FileInfo(completedPartial);
+                    var partialMatchesSize = _selectedSize <= 0 || partialInfo.Length == _selectedSize;
+                    if (partialMatchesSize)
+                    {
+                        await using var partialStream = File.OpenRead(completedPartial);
+                        var partialHash = Convert.ToHexString(await SHA256.HashDataAsync(partialStream));
+                        if (string.Equals(partialHash, _selectedHash, StringComparison.OrdinalIgnoreCase))
+                            File.Move(completedPartial, _selectedFile, true);
+                        else
+                            try { File.Delete(completedPartial); } catch { }
+                    }
+                    else
+                        try { File.Delete(completedPartial); } catch { }
+                }
+            }
             if (await IsCachedFileValidAsync(_selectedFile))
             {
                 _status.Text = "فایل کامل این نسخه از قبل دریافت شده و صحت آن تأیید شد؛ آماده نصب است.";
