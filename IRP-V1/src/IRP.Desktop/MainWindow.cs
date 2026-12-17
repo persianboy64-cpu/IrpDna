@@ -472,12 +472,43 @@ public sealed class MainWindow : Form
             Directory.Move(temporary, RollbackDirectory);
             File.WriteAllText(RollbackVersionPath, current);
             if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+            PrepareRollbackLauncher();
             UpdateRollbackButton();
         }
         catch
         {
             try { if (Directory.Exists(temporary)) Directory.Delete(temporary, recursive: true); } catch { }
             throw;
+        }
+    }
+
+    private void PrepareRollbackLauncher()
+    {
+        var updatesDirectory = Path.GetDirectoryName(RollbackDirectory)!;
+        Directory.CreateDirectory(updatesDirectory);
+        var scriptPath = Path.Combine(updatesDirectory, "rollback-previous.ps1");
+        var script = """
+param([string]$InstallDirectory, [string]$BackupDirectory)
+while (Get-Process -Name 'AryaContractorManagement' -ErrorAction SilentlyContinue) {
+    Start-Sleep -Seconds 2
+}
+& "$env:SystemRoot\System32\robocopy.exe" $BackupDirectory $InstallDirectory /MIR /R:3 /W:2
+if ($LASTEXITCODE -le 7) {
+    Start-Process (Join-Path $InstallDirectory 'AryaContractorManagement.exe')
+} else {
+    Set-Content -Path (Join-Path $BackupDirectory 'rollback-error.txt') -Value "Robocopy exit code: $LASTEXITCODE"
+}
+""";
+        File.WriteAllText(scriptPath, script);
+
+        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop))
+        {
+            var commandPath = Path.Combine(desktop, "بازگشت به نسخه پایدار آریا.cmd");
+            var install = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+            var command = "@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" +
+                scriptPath + "\" \"" + install + "\" \"" + RollbackDirectory + "\"\r\n";
+            File.WriteAllText(commandPath, command);
         }
     }
 
@@ -491,17 +522,6 @@ public sealed class MainWindow : Form
         if (answer != DialogResult.Yes) return;
 
         var scriptPath = Path.Combine(Path.GetDirectoryName(RollbackDirectory)!, "rollback-previous.ps1");
-        var script = """
-param([string]$InstallDirectory, [string]$BackupDirectory)
-Start-Sleep -Seconds 3
-& "$env:SystemRoot\System32\robocopy.exe" $BackupDirectory $InstallDirectory /MIR /R:3 /W:2
-if ($LASTEXITCODE -le 7) {
-    Start-Process (Join-Path $InstallDirectory 'AryaContractorManagement.exe')
-} else {
-    Set-Content -Path (Join-Path $BackupDirectory 'rollback-error.txt') -Value "Robocopy exit code: $LASTEXITCODE"
-}
-""";
-        File.WriteAllText(scriptPath, script);
         var start = new ProcessStartInfo("powershell.exe")
         {
             UseShellExecute = false,
