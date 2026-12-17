@@ -29,8 +29,9 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
     {
         var choice = PersianFormMessageBox.Show(
             "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\n\n" + ex.Message +
-            "\n\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای آماده‌سازی نصب‌کننده\nخیر: لغو به‌روزرسانی",
-            "آماده‌سازی نصب‌کننده آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            "\n\nمی‌توانید با توقف اجباری فرایندهای آریا، آماده‌سازی نصب‌کننده را دوباره امتحان کنید.",
+            "آماده‌سازی نصب‌کننده آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و تلاش مجدد", "لغو");
         if (choice != DialogResult.Yes) return 4;
 
         try
@@ -268,8 +269,9 @@ catch (Exception ex)
                 ? "\n\nبازگردانی کامل نسخه قبلی هم با مانع روبه‌رو شد:\n" + string.Join("\n", rollbackErrors)
                 : "\n\nفایل‌های تغییرکرده با موفقیت به وضعیت قبلی بازگردانی شدند.") +
             "\n\nگزارش فنی: " + logPath +
-            "\n\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای نصب\nخیر: لغو به‌روزرسانی و حفظ نسخه فعلی",
-            "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            "\n\nاگر مانع ناشی از فرایند یا قفل فایل باشد، توقف اجباری و تلاش مجدد ممکن است مشکل را حل کند.",
+            "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و تلاش مجدد", "لغو");
 
         if (choice == DialogResult.Yes)
         {
@@ -436,8 +438,9 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
     {
         var force = PersianFormMessageBox.Show(
             (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
-            "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا لغو را انتخاب کنید. اگر از وضعیت اطلاعات مطمئن هستید، می‌توانید توقف اجباری تمام فرایندهای آریا و ادامه نصب را انتخاب کنید.\n\nبله: توقف اجباری و ادامه نصب\nخیر: لغو به‌روزرسانی",
-            "آماده‌سازی آریا برای به‌روزرسانی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، اگر از وضعیت ذخیره اطلاعات مطمئن نیستید، لغو را انتخاب کنید.",
+            "آماده‌سازی آریا برای به‌روزرسانی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و ادامه نصب", "لغو");
         if (force != DialogResult.Yes) return false;
         await ForceStopAryaProcessesAsync(installDirectory, parentPid);
         return true;
@@ -447,8 +450,9 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
         return true;
 
     var forceAfterReady = PersianFormMessageBox.Show(
-        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد.\n\nبله: توقف اجباری فرایندهای آریا و ادامه نصب\nخیر: لغو به‌روزرسانی",
-        "بسته‌شدن آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد. اگر نصب را ادامه دهید، فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته می‌شوند.",
+        "بسته‌شدن آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+        "فورس استاپ و ادامه نصب", "لغو");
     if (forceAfterReady != DialogResult.Yes) return false;
 
     await ForceStopAryaProcessesAsync(installDirectory, parentPid);
