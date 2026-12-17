@@ -201,8 +201,6 @@ public sealed class MainWindow : Form
 
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            if (!automatic)
-            {
             var answer = MessageBox.Show(this,
                 "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
                 + "\nنسخه جدید: " + latest.ToString(3)
@@ -216,9 +214,8 @@ public sealed class MainWindow : Form
                 _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
                 return;
             }
-            }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic);
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, latest.ToString(3));
         }
         catch (HttpRequestException)
         {
@@ -256,7 +253,7 @@ public sealed class MainWindow : Form
         }
     }
 
-    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash, long expectedSize, bool silent)
+    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash, long expectedSize, bool silent, string version)
     {
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
