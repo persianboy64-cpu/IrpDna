@@ -106,6 +106,29 @@ try
         }
     }
 
+    // The desktop process owns the local API. Do not touch installed files until both
+    // the desktop and its SQLite-backed API process have fully exited.
+    using (var shutdownTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
+    {
+        try
+        {
+            while (true)
+            {
+                var apiProcesses = Process.GetProcessesByName("IRP.Api");
+                if (apiProcesses.Length == 0) break;
+                foreach (var apiProcess in apiProcesses)
+                {
+                    using (apiProcess)
+                        await apiProcess.WaitForExitAsync(shutdownTimeout.Token);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw new TimeoutException("سرویس محلی آریا در مهلت مقرر بسته نشد؛ برای جلوگیری از خرابی اطلاعات، نصب متوقف شد.");
+        }
+    }
+
     await using (var stream = File.OpenRead(archivePath))
     {
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
