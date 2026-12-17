@@ -119,6 +119,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            await _web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DiagnosticScript);
             DiagnosticService.Record("webview.initialized", new { runtime = _web.CoreWebView2.Environment.BrowserVersionString });
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
             _web.CoreWebView2.NavigationStarting += (_, e) =>
