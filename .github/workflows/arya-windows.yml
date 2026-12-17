@@ -266,7 +266,7 @@ jobs:
       - name: Download verified Windows package and manifest
         uses: actions/download-artifact@v4
         with:
-          name: Arya-Offline-Windows-x64
+          name: Arya-Windows-Installer
           path: release-assets
       - name: Verify release is for current branch head
         uses: actions/github-script@v7
