@@ -252,7 +252,7 @@ internal sealed class InstallerForm : Form
     private void Busy(bool busy, string message)
     {
         _busy = busy; _status.Text = message; _install.Enabled = !busy && _release is not null;
-        _cancel.Text = busy ? "لغو دریافت" : "انصراف"; UseWaitCursor = busy;
+        _browse.Enabled = !busy; _cancel.Text = busy ? "لغو دریافت" : "انصراف"; UseWaitCursor = busy;
     }
 
     private static string Bytes(long value)
