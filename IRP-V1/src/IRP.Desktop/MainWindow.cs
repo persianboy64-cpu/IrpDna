@@ -92,6 +92,8 @@ public sealed class MainWindow : Form
             _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
             await WaitForServerAsync();
 
+            await EnsureWebView2RuntimeAsync();
+
             var userData = Path.Combine(_dataDirectory, "WebView2");
             Directory.CreateDirectory(userData);
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: userData);
@@ -445,6 +447,49 @@ public sealed class MainWindow : Form
             .SelectMany(n => n.GetIPProperties().UnicastAddresses)
             .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
             .Select(a => a.Address.ToString()).Distinct().ToList();
+    }
+
+    private async Task EnsureWebView2RuntimeAsync()
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(CoreWebView2Environment.GetAvailableBrowserVersionString()))
+                return;
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+        }
+
+        var installerPath = Path.Combine(
+            AppContext.BaseDirectory, "Prerequisites", "MicrosoftEdgeWebView2RuntimeInstallerX64.exe");
+        if (!File.Exists(installerPath))
+            throw new FileNotFoundException(
+                "WebView2 Runtime روی ویندوز نصب نیست و فایل نصب آن نیز در بسته آریا وجود ندارد.",
+                installerPath);
+
+        _status.Text = "در حال نصب پیش‌نیاز نمایش رابط آریا (WebView2)...";
+        using var installer = Process.Start(new ProcessStartInfo
+        {
+            FileName = installerPath,
+            Arguments = "/silent /install",
+            UseShellExecute = true,
+            WorkingDirectory = Path.GetDirectoryName(installerPath)!
+        }) ?? throw new InvalidOperationException("نصب‌کننده WebView2 اجرا نشد.");
+
+        await installer.WaitForExitAsync();
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(CoreWebView2Environment.GetAvailableBrowserVersionString()))
+                return;
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+        }
+
+        throw new InvalidOperationException(
+            "نصب WebView2 Runtime کامل نشد. اتصال اینترنت را بررسی کنید و برنامه را دوباره اجرا کنید. کد خروج نصب‌کننده: "
+            + installer.ExitCode);
     }
 
     private async Task WaitForServerAsync()
