@@ -169,7 +169,7 @@ public sealed class MainWindow : Form
                 var message = addresses.Count == 0
                     ? "نشانی IPv4 شبکه پیدا نشد."
                     : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));
-                BeginInvoke(new Action(() => MessageBox.Show(this,
+                BeginInvoke(new Action(() => FormMessageBox.Show(this,
                     "میزبان شبکه آریا فعال شد. دستگاه‌های متصل به همین شبکه می‌توانند از نشانی زیر وارد شوند.\n\n"
                     + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.",
                     "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
@@ -181,7 +181,7 @@ public sealed class MainWindow : Form
         {
             DiagnosticService.Exception("startup", ex);
             _status.Text = "راه‌اندازی نسخه آفلاین ناموفق بود.";
-            MessageBox.Show(
+            FormMessageBox.Show(
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -218,7 +218,7 @@ public sealed class MainWindow : Form
             {
                 _status.Text = "نسخه آریا به‌روز است.";
                 if (showNoUpdate)
-                    MessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + current.ToString(3),
+                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + current.ToString(3),
                         "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -245,7 +245,7 @@ public sealed class MainWindow : Form
 
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            var answer = MessageBox.Show(this,
+            var answer = FormMessageBox.Show(this,
                 "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
                 + "\nنسخه جدید: " + latest.ToString(3)
                 + "\nروش دریافت: " + updateKind
@@ -266,7 +266,7 @@ public sealed class MainWindow : Form
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) MessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
+            if (showNoUpdate) FormMessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (TaskCanceledException)
@@ -288,7 +288,7 @@ public sealed class MainWindow : Form
             _updateDownloadCts?.Dispose();
             _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
-            if (showNoUpdate) MessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
+            if (showNoUpdate) FormMessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
@@ -584,7 +584,7 @@ if ($LASTEXITCODE -le 7) {
     {
         if (!Directory.Exists(RollbackDirectory)) return;
         var version = File.Exists(RollbackVersionPath) ? File.ReadAllText(RollbackVersionPath).Trim() : "قبلی";
-        var answer = MessageBox.Show(this,
+        var answer = FormMessageBox.Show(this,
             "نسخه فعلی آریا بسته می‌شود و نسخه پایدار " + version + " از نسخه پشتیبان محلی بازگردانی خواهد شد.\\n\\nاطلاعات پایگاه‌داده و داده‌های کاربر حفظ می‌شوند. ادامه می‌دهید؟",
             "بازگشت به نسخه پایدار", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (answer != DialogResult.Yes) return;
@@ -806,14 +806,14 @@ if ($LASTEXITCODE -le 7) {
     {
         try
         {
-            var consentChoice = MessageBox.Show(this,
+            var consentChoice = FormMessageBox.Show(this,
                 "وضعیت ارسال گزارش فنی به سرور: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
                 "\n\nYes: فعال‌کردن ارسال ابری\nNo: غیرفعال‌کردن ارسال ابری\nCancel: ادامه به مرکز گزارش‌ها",
                 "تنظیم حریم خصوصی خطایابی", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
             if (consentChoice == DialogResult.Yes || consentChoice == DialogResult.No)
             {
                 DiagnosticService.SaveCloudConsent(consentChoice == DialogResult.Yes);
-                MessageBox.Show(this, consentChoice == DialogResult.Yes
+                FormMessageBox.Show(this, consentChoice == DialogResult.Yes
                     ? "ارسال گزارش‌های فنی فعال شد."
                     : "ارسال ابری غیرفعال شد؛ گزارش محلی همچنان ثبت می‌شود.",
                     "مرکز خطایابی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -821,7 +821,7 @@ if ($LASTEXITCODE -le 7) {
             }
 
             var summary = JsonSerializer.Serialize(DiagnosticService.GetSummary(), new JsonSerializerOptions { WriteIndented = true });
-            var choice = MessageBox.Show(this,
+            var choice = FormMessageBox.Show(this,
                 "گزارش محلی در این مسیر ذخیره می‌شود:\n" + DiagnosticService.DirectoryPath +
                 "\n\nارسال ابری: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
                 "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها\nCancel: بستن",
