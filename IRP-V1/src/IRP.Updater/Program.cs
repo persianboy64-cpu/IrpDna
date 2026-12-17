@@ -29,7 +29,7 @@ if (args.Length < 4)
     if (!File.Exists(Path.Combine(selectedInstallDirectory, "AryaContractorManagement.exe")) ||
         !File.Exists(Path.Combine(selectedInstallDirectory, "LocalServer", "IRP.Api.exe")))
     {
-        MessageBox.Show("پوشه انتخاب‌شده، پوشه نصب معتبر آریا نیست.", "به‌روزرسانی آریا",
+        PersianFormMessageBox.Show("پوشه انتخاب‌شده، پوشه نصب معتبر آریا نیست.", "به‌روزرسانی آریا",
             MessageBoxButtons.OK, MessageBoxIcon.Error);
         return 2;
     }
@@ -43,7 +43,7 @@ if (args.Length < 4)
     var running = Process.GetProcessesByName("AryaContractorManagement");
     if (running.Length > 0)
     {
-        var choice = MessageBox.Show(
+        var choice = PersianFormMessageBox.Show(
             "برای نصب مستقل به‌روزرسانی، آریا باید بسته شود. پس از تأیید، ابزار منتظر بسته‌شدن برنامه می‌ماند. ادامه می‌دهید؟",
             "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
         if (choice != DialogResult.Yes) return 0;
@@ -93,7 +93,7 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
 
 if (!int.TryParse(args[0], out var parentPid))
 {
-    MessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    PersianFormMessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 2;
 }
 
@@ -132,7 +132,7 @@ try
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            MessageBox.Show("برای نصب به‌روزرسانی در پوشه محافظت‌شده ویندوز، تأیید دسترسی مدیر لازم است. به‌روزرسانی نصب نشد.",
+            PersianFormMessageBox.Show("برای نصب به‌روزرسانی در پوشه محافظت‌شده ویندوز، تأیید دسترسی مدیر لازم است. به‌روزرسانی نصب نشد.",
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 3;
         }
@@ -299,7 +299,7 @@ catch (Exception ex)
     }
     else
     {
-        MessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
+        PersianFormMessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
             "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
     return 1;
