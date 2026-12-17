@@ -880,7 +880,17 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
 
 api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? deviceCode, string? baseCategoryName, string? pella, IrpDb db) => {
  var w=db.WeightOperations.AsNoTracking();if(from is not null)w=w.Where(x=>x.OperationDate>=from);if(to is not null)w=w.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))w=w.Where(x=>x.DeviceCode==deviceCode);if(!string.IsNullOrWhiteSpace(baseCategoryName))w=w.Where(x=>x.BaseCategoryName==baseCategoryName);
- if(!string.IsNullOrWhiteSpace(pella)){var mapped=await db.RawScaleRecords.AsNoTracking().Where(x=>x.Pella==pella&&(from==null||x.OperationDate>=from)&&(to==null||x.OperationDate<=to)).Select(x=>x.BaseCategoryName).Distinct().ToListAsync();w=mapped.Count==0?w.Where(_=>false):w.Where(x=>mapped.Contains(x.BaseCategoryName));}
+ if(!string.IsNullOrWhiteSpace(pella))
+ {
+     // Apply optional date filters only when values exist. Embedding nullable
+     // parameter checks inside the EF predicate leaves PostgreSQL unable to infer
+     // the type of a NULL parameter (SQLSTATE 42P18).
+     var rawScaleQuery = db.RawScaleRecords.AsNoTracking().Where(x => x.Pella == pella);
+     if (from is not null) rawScaleQuery = rawScaleQuery.Where(x => x.OperationDate >= from.Value);
+     if (to is not null) rawScaleQuery = rawScaleQuery.Where(x => x.OperationDate <= to.Value);
+     var mapped = await rawScaleQuery.Select(x => x.BaseCategoryName).Distinct().ToListAsync();
+     w = mapped.Count == 0 ? w.Where(_ => false) : w.Where(x => mapped.Contains(x.BaseCategoryName));
+ }
  var totals=await w.GroupBy(_=>1).Select(g=>new{Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services),Amount=g.Sum(x=>x.Amount),Rows=g.Count()}).SingleOrDefaultAsync();
  var daily=await w.GroupBy(x=>x.OperationDate).Select(g=>new{Date=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderBy(x=>x.Date).ToListAsync();
  var bases=await w.GroupBy(x=>x.BaseCategoryName).Select(g=>new{Category=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderByDescending(x=>x.Weight).ToListAsync();
