@@ -505,7 +505,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="grid-main">
     <div class="panel"><h3 style="font-size:14px;margin:0 0 8px">خروجی عملیات وزنی</h3><p class="muted" style="font-size:11px">دریافت فایل صفحه‌گسترده از اطلاعات ثبت‌شده در بازه انتخابی</p><button class="btn" onclick="exportXlsx()">دریافت فایل صفحه‌گسترده</button></div>
     <div class="panel" id="baseMappingPanel" style="grid-column:1/-1"><h3 style="font-size:14px;margin:0 0 8px">تعیین مبنا بر اساس نوع بار و پله</h3><p class="muted" style="font-size:11px">ترکیب نوع بار و پله به یک نام مبنا نگاشت می‌شود.</p><div class="form-grid"><div class="field"><label>نوع بار</label><input id="mapCargo" placeholder="مثلاً کلینکر"></div><div class="field"><label>پله</label><select id="mapPella"><option value="">انتخاب پله</option></select></div><div class="field"><label>نام مبنا</label><input id="mapBase" placeholder="نام مبنا"></div><div class="field"><label>دسته‌بندی مبنا</label><select id="mapBaseCategory"><option value="">انتخاب دسته‌بندی</option></select></div></div><div class="form-actions"><button class="btn" onclick="saveBaseMapping()">ثبت / به‌روزرسانی نگاشت</button></div><div class="table-wrap"><table><thead><tr><th>نوع بار</th><th>پله</th><th>نام مبنا</th><th>دسته‌بندی</th><th>عملیات</th></tr></thead><tbody id="baseMappingRows"></tbody></table></div></div>
-     <div class="panel" id="scaleImportPanel" style="grid-column:1/-1"><div class="panel-head"><div><h3 style="font-size:14px;margin:0 0 6px">ورود و بازسازی اطلاعات باسکول</h3><small class="muted">۵ ستون اول اجباری هستند؛ پله و بارگیری برای هر ردیف قابل انتخاب و ویرایش‌اند.</small></div><button class="btn secondary" onclick="downloadTemplate()">دریافت قالب Excel</button></div><div class="toolbar"><input id="xlsxFile" type="file" accept=".xlsx"><button class="btn" onclick="previewScaleXlsx()">بارگذاری و نمایش اطلاعات</button></div><div id="scalePreviewArea" style="margin-top:16px"></div></div>
+     <div class="panel" id="scaleImportPanel" style="grid-column:1/-1"><div class="panel-head"><div><h3 style="font-size:14px;margin:0 0 6px">ورود و بازسازی اطلاعات باسکول</h3><small class="muted">۵ ستون اول اجباری هستند؛ پله و بارگیری برای هر ردیف قابل انتخاب و ویرایش‌اند.</small></div><button class="btn secondary" onclick="downloadTemplate()">دریافت قالب صفحه‌گسترده</button></div><div class="toolbar"><input id="xlsxFile" type="file" accept=".xlsx"><button class="btn" onclick="previewScaleXlsx()">بارگذاری و نمایش اطلاعات</button></div><div id="scalePreviewArea" style="margin-top:16px"></div></div>
    </div>
   </section>
 
@@ -1049,7 +1049,7 @@ async function runDiagnostics(){
 }
 function exportDiagnostics(){
  const payload={generatedAt:new Date().toISOString(),client:window.irpClientDiagnostics||[],serverRows:$('diagServerRows')?.innerText||'',databaseBenchmark:$('diagDbDetail')?.innerText||''};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='IRP-Diagnostics.json';a.click();URL.revokeObjectURL(url);
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='گزارش-عیب‌یابی-آریا.json';a.click();URL.revokeObjectURL(url);
 }
 async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
@@ -1098,7 +1098,7 @@ async function resetUserPassword(id){
  try{await post('/api/users/'+id+'/password',{newPassword:value});toast('رمز عبور تغییر کرد.')}catch(e){toast(e.message)}
 }
 async function downloadAdminBackup(){
- try{const blob=await api('/api/admin/backup');downloadBlob(blob,'Arya-Backup-'+new Date().toISOString().slice(0,10)+'.json');toast('نسخه پشتیبان دریافت شد.')}catch(e){toast(e.message)}
+ try{const blob=await api('/api/admin/backup');downloadBlob(blob,'پشتیبان-آریا-'+new Date().toISOString().slice(0,10)+'.json');toast('نسخه پشتیبان دریافت شد.')}catch(e){toast(e.message)}
 }
 
 async function loadSettings(){
@@ -1360,7 +1360,7 @@ async function editHourOperation(id){
  f.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase();renderRecords(sortGridRows(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup).toLowerCase().includes(term)),'weight'))}
-async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'Arya-Weight-Operations.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
+async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
 async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);setDataOptions('dashPella','همه پله‌ها',activePellas,x=>x.name,x=>x.name);$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
