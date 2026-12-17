@@ -8,6 +8,18 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        DiagnosticService.Start();
+        Application.ThreadException += (_, e) => DiagnosticService.Exception("ui-thread", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex) DiagnosticService.Exception("unhandled", ex);
+            else DiagnosticService.Record("unhandled.non-exception", new { value = e.ExceptionObject?.ToString() }, "critical");
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            DiagnosticService.Exception("unobserved-task", e.Exception);
+            e.SetObserved();
+        };
         using var singleInstance = new Mutex(initiallyOwned: true, name: @"Local\AryaContractorManagement.SingleInstance", createdNew: out var isFirstInstance);
         if (!isFirstInstance)
         {
