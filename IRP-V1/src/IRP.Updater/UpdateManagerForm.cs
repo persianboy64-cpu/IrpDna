@@ -93,8 +93,11 @@ internal sealed class UpdateManagerForm : Form
         get
         {
             var executable = Path.Combine(_installPath.Text, "AryaContractorManagement.exe");
-            var value = File.Exists(executable) ? FileVersionInfo.GetVersionInfo(executable).ProductVersion : null;
-            if (Version.TryParse(NormalizeVersion(value ?? ""), out var parsed)) return parsed;
+            if (File.Exists(executable))
+            {
+                var version = System.Reflection.AssemblyName.GetAssemblyName(executable).Version;
+                if (version is not null) return version;
+            }
             return new Version(0, 0, 0, 0);
         }
     }
