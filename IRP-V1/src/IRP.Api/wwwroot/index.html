@@ -958,6 +958,8 @@ function quickAdd(page){
  const forms={weight:'weightForm',hours:'hoursForm',fuel:'fuelForm',devices:'deviceForm',contractors:'contractorForm',rates:'rateForm',pellas:'pellaForm',basecategories:'baseCategoryForm',users:'userForm'};
  go(page);const id=forms[page],form=id?$(id):null;if(!form)return;
  if(page==='fuel')resetFuelForm();
+ else if(page==='weight')resetWeightForm();
+ else if(page==='hours')resetHourForm();
  else if(page==='contractors')resetContractorForm();
  else if(page==='pellas')resetPellaForm();
  else if(page==='basecategories')resetBaseCategoryForm();
