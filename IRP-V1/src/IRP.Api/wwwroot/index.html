@@ -1279,7 +1279,7 @@ async function loadFuel(){
  try{
   const q=new URLSearchParams();if($('fuelFrom').value)q.set('from',$('fuelFrom').value);if($('fuelTo').value)q.set('to',$('fuelTo').value);
   fuelRows=await api('/api/operations/fuel'+(q.size?'?'+q:''));
-  renderFuelRows(fuelRows);
+  filterFuelRows();
   const purchase=fuelRows.reduce((s,x)=>s+Number(x.purchase||0),0),consumption=fuelRows.reduce((s,x)=>s+Number(x.consumption||0),0);
   $('fuelTotalPurchase').textContent=fmt(purchase);$('fuelTotalConsumption').textContent=fmt(consumption);
   const latestByDevice=new Map();fuelRows.forEach(x=>{if(!latestByDevice.has(x.deviceCode))latestByDevice.set(x.deviceCode,Number(x.balance||0))});
