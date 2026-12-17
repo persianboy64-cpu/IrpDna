@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
+using System.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -172,6 +174,12 @@ internal sealed class InstallerForm : Form
                 throw new InvalidDataException("حجم یا SHA-256 فایل دریافتی با اطلاعات انتشار مطابقت ندارد؛ فایل اجرا نشد.");
 
             target.Close();
+            if (!await PrepareRunningAppAsync())
+            {
+                _status.Text = "نصب لغو شد؛ برنامه فعلی بسته نشد.";
+                Busy(false, _status.Text);
+                return;
+            }
             if (File.Exists(final)) File.Delete(final);
             File.Move(temp, final); temp = final;
             var start = new ProcessStartInfo(final) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(final)! };
@@ -216,6 +224,98 @@ internal sealed class InstallerForm : Form
         _version.Text = "مسیر نسخه قبلی: " + _installDir +
             (string.IsNullOrWhiteSpace(_currentVersion) ? "" : "    |    نسخه: " + Fa(_currentVersion));
         _status.Text = "نسخه جدید در همین مسیر نصب خواهد شد.";
+    }
+
+    private async Task<bool> PrepareRunningAppAsync()
+    {
+        var processes = GetAryaProcesses();
+        if (processes.Count == 0) return true;
+
+        var ready = false;
+        var reason = "آریا آمادگی خود را برای نصب اعلام نکرد.";
+        using (var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            try
+            {
+                using var connect = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await pipe.ConnectAsync(connect.Token);
+                using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+                await writer.WriteLineAsync("PREPARE");
+                using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+                var response = await reader.ReadLineAsync(timeout.Token);
+                if (response == "READY")
+                {
+                    ready = true;
+                    await writer.WriteLineAsync("CLOSE");
+                }
+                else
+                    reason = response?.StartsWith("REJECT:", StringComparison.Ordinal) == true
+                        ? response["REJECT:".Length..] : reason;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or OperationCanceledException)
+            {
+                reason = "ارتباط امن برای آماده‌سازی و بستن آریا برقرار نشد.";
+            }
+        }
+
+        if (ready && await WaitForAryaExitAsync(TimeSpan.FromSeconds(30))) return true;
+        var choice = MessageBox.Show(
+            reason + Environment.NewLine + Environment.NewLine +
+            "برای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا ذخیره‌سازی را بررسی کنید. آیا می‌خواهید فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته شوند و نصب ادامه یابد؟",
+            "آماده‌سازی آریا برای نصب", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2);
+        if (choice != DialogResult.Yes) return false;
+
+        foreach (var process in GetAryaProcesses())
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                if (!process.WaitForExit(10000))
+                    throw new IOException("فرایند آریا پس از درخواست توقف اجباری بسته نشد.");
+            }
+            catch (InvalidOperationException) { }
+            finally { process.Dispose(); }
+        }
+        return await WaitForAryaExitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private List<Process> GetAryaProcesses()
+    {
+        var result = new List<Process>();
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppExe)))
+        {
+            try
+            {
+                var executable = process.MainModule?.FileName;
+                if (string.IsNullOrWhiteSpace(_installDir) || string.IsNullOrWhiteSpace(executable) ||
+                    string.Equals(Path.GetFullPath(Path.GetDirectoryName(executable)!), Path.GetFullPath(_installDir),
+                        StringComparison.OrdinalIgnoreCase))
+                    result.Add(process);
+                else
+                    process.Dispose();
+            }
+            catch
+            {
+                result.Add(process);
+            }
+        }
+        return result;
+    }
+
+    private async Task<bool> WaitForAryaExitAsync(TimeSpan timeout)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < timeout)
+        {
+            var processes = GetAryaProcesses();
+            var active = processes.Count;
+            foreach (var process in processes) process.Dispose();
+            if (active == 0) return true;
+            await Task.Delay(500);
+        }
+        return GetAryaProcesses().Count == 0;
     }
 
     private static (string? Path, string? Version) DetectInstall()
