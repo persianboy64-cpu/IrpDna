@@ -222,6 +222,10 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .date-control .date-open-btn{position:absolute;inset-inline-start:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:27px;height:27px;min-height:27px;flex:0 0 27px;margin:0;padding:0;border:0;border-radius:6px;background:var(--surface-2,#eef2fa);color:var(--primary,var(--blue,#4778f5));font-size:15px;line-height:1;box-shadow:none;z-index:1}
 .date-control .date-open-btn:hover{background:var(--line,#e8edf4)}
 @media(max-width:560px){.irp-form-base .form-grid{gap:10px}.irp-form-base .field input:not([type="hidden"]),.irp-form-base .field select,.irp-form-control{height:38px;min-height:38px}.date-control,.date-control.irp-date-control{width:100%;max-width:100%;min-width:0}.date-control .date-display{width:100%!important;font-size:12px!important}}
+
+/* Keep compact filter controls aligned in toolbars while form fields fill their grid cells. */
+.toolbar .date-control{width:205px;max-width:205px;min-width:145px;flex:0 1 205px}
+@media(max-width:560px){.toolbar .date-control{width:100%;max-width:100%;min-width:0;flex:1 1 100%}}
 </style>
 </head>
 <body>
