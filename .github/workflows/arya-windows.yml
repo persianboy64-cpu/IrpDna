@@ -6,6 +6,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/src/IRP.OnlineSetup/**"
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/assets/arya.ico"
       - "scripts/**"
@@ -60,6 +61,9 @@ jobs:
         run: dotnet restore IRP-V1/src/IRP.OnlineSetup/IRP.OnlineSetup.csproj
       - name: Publish online installer
         run: dotnet publish IRP-V1/src/IRP.OnlineSetup/IRP.OnlineSetup.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.${{ github.run_number }} --output artifacts/online-setup
+      - name: Stage online installer release asset
+        shell: pwsh
+        run: Copy-Item artifacts/online-setup/AryaOnlineSetup.exe Arya-Online-Setup-Windows-x64.exe
       - name: Download WebView2 runtime bootstrapper
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
@@ -425,7 +429,7 @@ jobs:
           path: |
             Arya-Setup-Windows-x64.exe
             Arya-Delta-Windows-x64.exe
-            artifacts/online-setup/AryaOnlineSetup.exe
+            Arya-Online-Setup-Windows-x64.exe
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -454,8 +458,6 @@ jobs:
             if (latest.data.commit.sha !== context.sha) {
               core.setFailed("This build was superseded by a newer commit; skipping release publication.");
             }
-      - name: Rename online setup asset
-        run: mv release-assets/AryaOnlineSetup.exe release-assets/Arya-Online-Setup-Windows-x64.exe
       - name: Publish versioned update release
         uses: softprops/action-gh-release@v2
         with:
