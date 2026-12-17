@@ -258,10 +258,16 @@ public sealed class MainWindow : Form
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
         var installerPath = Path.Combine(updateDirectory, "Arya-Setup-" + Guid.NewGuid().ToString("N") + ".exe");
+        _updateDownloadCts?.Dispose();
+        _updateDownloadCts = new CancellationTokenSource();
+        var cancellationToken = _updateDownloadCts.Token;
+        _downloadingVersion = version;
+        _cancelUpdate.Visible = true;
+        _stopUpdate.Visible = true;
         _updateProgress.Visible = true;
         _updateProgress.Style = ProgressBarStyle.Continuous;
         _updateProgress.Value = 0;
-        _updateDetails.Text = expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت";
+        _updateDetails.Text = "نسخه " + version + " · " + (expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت");
         _status.Text = "در حال دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
         try
         {
