@@ -204,6 +204,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .settings-detail-panel .settings-group-title{scroll-margin-top:90px}
 @media(max-width:760px){.settings-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.settings-home-card{min-height:160px;border-radius:15px}.settings-card-main{padding:18px 15px 18px 55px;gap:8px}.settings-card-icon{width:58px;height:58px;border-radius:16px}.settings-card-icon svg{width:35px;height:35px}.settings-card-main b{font-size:13px}.settings-card-main small{font-size:10px}.settings-card-action{left:9px;top:9px;width:38px;height:38px;border-radius:12px}.settings-card-action svg{width:20px;height:20px}.settings-detail-header{align-items:flex-start;flex-direction:column;gap:10px}}
 @media(max-width:390px){.settings-home-grid{grid-template-columns:1fr}.settings-home-card{min-height:145px}}
+.irp-form-base{position:relative}.irp-form-base .form-grid{align-items:end}.irp-form-base .form-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.irp-form-base .irp-form-submit{min-width:150px}.data-grid{width:100%;border-collapse:separate;border-spacing:0}.data-grid th{white-space:nowrap;position:sticky;top:0;z-index:1}.grid-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:4px 2px}.grid-sort:hover{color:var(--primary)}.data-grid tbody tr:hover{background:var(--surface-2,rgba(100,120,150,.07))}.data-grid td{vertical-align:middle}
 </style>
 </head>
 <body>
@@ -652,6 +653,14 @@ document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('c
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
 applyAppearance();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
+class FormBase{
+ constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(b=>b.classList.add('irp-form-submit'));}
+ static enhance(form){if(!form||form.dataset.formBase==='true')return form;return new this(form)}
+ static enhanceAll(root=document){root.querySelectorAll('form').forEach(form=>{const C=['weightForm','hoursForm','fuelForm'].includes(form.id)?OperationForm:FormBase;C.enhance(form)})}
+}
+class OperationForm extends FormBase{
+ constructor(form){super(form);if(form)form.dataset.formFamily='operation'}
+}
 const $=id=>document.getElementById(id);
 function postDesktopUpdateSettings(){
  if(!window.chrome?.webview)return;
@@ -714,6 +723,7 @@ document.querySelectorAll('.date-display').forEach(input=>{input.removeAttribute
 document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e.target.closest('.date-display'))datePopup.classList.add('hidden')});
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
 document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
+FormBase.enhanceAll();
 document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();e.stopImmediatePropagation();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
 async function fetchWithTimeout(url,opts={},timeoutMs=30000){
@@ -868,7 +878,7 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و خروجی Excel',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1081,7 +1091,7 @@ $('fuelForm').addEventListener('submit',async e=>{
   toast(editingFuelId?'گردش سوخت ویرایش شد.':'گردش سوخت ثبت شد.');resetFuelForm();await loadFuel();
  }catch(err){toast(err.message)}
 });
-$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{await post('/api/operations/hours',{operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))});toast('ساعات کارکرد با موفقیت ثبت شد.');e.target.reset();await loadSummary()}catch(err){toast(err.message)}});
+$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);try{await post('/api/operations/hours',{operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))});toast('ساعات کارکرد با موفقیت ثبت شد.');e.target.reset();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
 $('deviceIdentityMode').addEventListener('change',e=>{
  const byPlate=e.target.value==='plate';
  $('deviceNameField').style.display=byPlate?'none':'';
@@ -1159,6 +1169,28 @@ function editHistoryRecord(id){
  if(row.entityType==='hours')return editHourOperation(Number(row.entityId));
  if(row.entityType==='fuel')return editFuel(Number(row.entityId));
 }
+const operationGridSort={weight:{key:'operationDate',desc:true},hours:{key:'operationDate',desc:true},fuel:{key:'operationDate',desc:true}};
+let hourRowsData=[];
+function sortOperationRows(type,key){
+ const state=operationGridSort[type];if(!state)return;
+ if(state.key===key)state.desc=!state.desc;else{state.key=key;state.desc=true}
+ if(type==='weight')filterRecords();else if(type==='hours')filterHourRows();else if(type==='fuel')filterFuelRows();
+}
+function sortGridRows(rows,type){
+ const state=operationGridSort[type];if(!state)return rows;
+ return [...rows].sort((a,b)=>{
+  const av=a[state.key],bv=b[state.key];
+  const cmp=typeof av==='number'&&typeof bv==='number'?av-bv:String(av??'').localeCompare(String(bv??''),'fa');
+  return state.desc?-cmp:cmp;
+ });
+}
+function filterHourRows(){
+ const term=($('hourSearch')?.value||'').trim().toLowerCase();
+ renderHourRows(sortGridRows(hourRowsData.filter(x=>!term||String(x.deviceCode||'').toLowerCase().includes(term)),'hours'));
+}
+function renderHourRows(rows){
+ $('hourRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.regularHours)+'</td><td>'+fmt(x.overtimeHours)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editHourOperation('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/hours/'+x.id+'&quot;,&quot;ساعات کارکرد&quot;,loadHours)">حذف</button></td></tr>').join('')||emptyRow(6);
+}
 async function loadRecords(){try{const q=new URLSearchParams();if($('recordFrom').value)q.set('from',$('recordFrom').value);if($('recordTo').value)q.set('to',$('recordTo').value);q.set('_refresh',String(Date.now()));records=await api('/api/operations/weight?'+q);renderRecords(records);return true}catch(e){toast('دریافت دوباره سوابق عملیات ناموفق بود: '+e.message);return false}}
 function renderRecords(rows){
  const body=$('recordRows');
@@ -1172,7 +1204,7 @@ async function refreshRecords(button){const old=button?.textContent;if(button){b
 async function editWeightOperation(id){const x=records.find(r=>r.id===id);if(!x)return;const date=prompt('تاریخ میلادی (YYYY-MM-DD)',x.operationDate);if(date===null)return;const device=prompt('کد دستگاه',x.deviceCode);if(device===null)return;const category=prompt('دسته‌بندی',x.baseCategoryName||'');if(category===null)return;const categoryName=category.trim();if(!baseCategories.some(c=>c.isActive&&c.name===categoryName))return toast('دسته‌بندی انتخاب‌شده در فهرست دسته‌بندی‌های فعال وجود ندارد.');const weight=Number(prompt('وزن',String(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight)));if(!Number.isFinite(weight)||weight<0)return toast('وزن معتبر نیست.');const services=Number(prompt('تعداد خدمات',String(x.services)));if(!Number.isInteger(services)||services<0)return toast('تعداد خدمات معتبر نیست.');try{await api('/api/operations/weight/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationDate:date,deviceCode:device,baseName:'',baseCategoryName:categoryName,weight,services})});toast('عملیات وزنی ویرایش شد.');await Promise.all([loadRecords(),loadSummary()])}catch(e){toast(e.message)}}
 let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
-function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(fuelRows.filter(x=>(x.deviceCode||'').toLowerCase().includes(term)))}
+function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(sortGridRows(fuelRows.filter(x=>(x.deviceCode||'').toLowerCase().includes(term)),'fuel'))}
 function renderFuelRows(rows){
  $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.purchase)+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;گردش سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(7);
 }
@@ -1194,10 +1226,10 @@ async function editFuel(id){
  refreshDateControls();$('saveFuelBtn').textContent='ذخیره تغییرات';$('cancelFuelEdit').style.display='';
  f.scrollIntoView({behavior:'smooth',block:'center'});
 }
-async function loadHours(){try{const rows=await api('/api/operations/hours?_refresh='+Date.now());$('hourRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.regularHours)+'</td><td>'+fmt(x.overtimeHours)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editHourOperation('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/hours/'+x.id+'&quot;,&quot;ساعات کارکرد&quot;,loadHours)">حذف</button></td></tr>').join('')||emptyRow(6);return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
+async function loadHours(){try{hourRowsData=await api('/api/operations/hours?_refresh='+Date.now());filterHourRows();return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
 async function refreshHours(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{if(await loadHours())toast('سوابق ساعات از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editHourOperation(id){const rows=await api('/api/operations/hours');const x=rows.find(r=>r.id===id);if(!x)return;const date=prompt('تاریخ میلادی (YYYY-MM-DD)',x.operationDate);if(date===null)return;const device=prompt('کد دستگاه',x.deviceCode);if(device===null)return;const regular=Number(prompt('ساعات موظفی',String(x.regularHours)));const overtime=Number(prompt('ساعات اضافه‌کاری',String(x.overtimeHours)));if(!Number.isFinite(regular)||!Number.isFinite(overtime)||regular<0||overtime<0)return toast('ساعات واردشده معتبر نیست.');try{await api('/api/operations/hours/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({operationDate:date,deviceCode:device,regularHours:regular,overtimeHours:overtime})});toast('ساعات کارکرد ویرایش شد.');await Promise.all([loadHours(),loadSummary()])}catch(e){toast(e.message)}}
-function filterRecords(){const term=$('recordSearch').value.toLowerCase();renderRecords(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup).toLowerCase().includes(term)))}
+function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase();renderRecords(sortGridRows(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup).toLowerCase().includes(term)),'weight'))}
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'Arya-Weight-Operations.xlsx');toast('فایل Excel آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
