@@ -315,7 +315,7 @@ public sealed class MainWindow : Form
         _updateProgress.Style = ProgressBarStyle.Continuous;
         _updateProgress.Value = 0;
         _updateDetails.Text = "نسخه " + version + " · " + (expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت");
-        _status.Text = "در حال دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
+        _status.Text = "در حال دریافت بسته به‌روزرسانی در پس‌زمینه؛ برنامه قابل استفاده است.";
 
         async Task<bool> IsValidInstallerAsync(string path)
         {
@@ -434,7 +434,7 @@ public sealed class MainWindow : Form
                         _updateDetails.Text = $"{value / 10.0:0.0}% · {FormatBytes(received)} / {FormatBytes(total.Value)} · {speed} · باقی‌مانده {eta}";
                     }
                     else _updateDetails.Text = "نسخه " + version + " · " + FormatBytes(received);
-                    _status.Text = "دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
+                    _status.Text = "دریافت بسته به‌روزرسانی در پس‌زمینه؛ برنامه قابل استفاده است.";
                 }
                 await output.FlushAsync(cancellationToken);
                 await output.DisposeAsync();
@@ -478,7 +478,7 @@ public sealed class MainWindow : Form
             _ = Process.Start(start) ?? throw new InvalidOperationException("موتور به‌روزرسانی آریا اجرا نشد.");
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
-            _updateDetails.Text = "نصب‌کننده نسخه " + version + " آماده و اجرا شد";
+            _updateDetails.Text = "بسته به‌روزرسانی نسخه " + version + " آماده و اجرا شد";
             _status.Text = "نصب نسخه جدید آغاز شد؛ برنامه در حال بسته‌شدن است.";
             BeginInvoke(new Action(Close));
         }
