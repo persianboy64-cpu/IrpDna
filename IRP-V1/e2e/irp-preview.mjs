@@ -399,6 +399,14 @@ try {
     await go('settings');
     await page.locator('#settingsCloseHome').click();
     await page.locator('#page-dashboard').waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await go('settings');
+    const mobileColumns = await page.locator('.settings-home-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+    assert.equal(mobileColumns, 1, 'Settings cards must stack cleanly on narrow mobile screens');
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/settings-mobile-390.png', false);
+    await page.locator('#settingsCloseHome').click();
+    await page.locator('#page-dashboard').waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 1280, height: 720 });
   });
 
   await check('Security and update settings open with the correct preview options', async () => {
