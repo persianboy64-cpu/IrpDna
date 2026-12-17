@@ -956,16 +956,35 @@ if ($LASTEXITCODE -le 7) {
 
     private void StopLocalServer()
     {
+        var server = _server;
+        if (server is null) return;
+
         try
         {
-            if (_server is { HasExited: false })
+            if (!server.HasExited)
             {
-                _server.Kill(entireProcessTree: true);
-                _server.WaitForExit(15000);
+                server.Kill(entireProcessTree: true);
+                if (!server.WaitForExit(15000))
+                {
+                    DiagnosticService.Record("local-server.shutdown.timeout",
+                        new { pid = server.Id, timeoutMs = 15000 }, "error");
+                    return;
+                }
             }
-            _server?.Dispose();
+
+            DiagnosticService.Record("local-server.shutdown.completed",
+                new { pid = server.Id, exitCode = server.ExitCode });
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticService.Record("local-server.shutdown.error",
+                new { error = ex.ToString() }, "error");
+        }
+        finally
+        {
+            server.Dispose();
+            _server = null;
+        }
     }
 
     private void ShowDiagnostics()
