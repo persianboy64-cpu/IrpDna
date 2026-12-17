@@ -1775,5 +1775,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <style id="settings-remove-duplicate-detail-title">
 /* The detail header already displays the section title and description. */
 .settings-detail-panel>h2.settings-group-title:first-child{display:none!important}
+
+/* Compact mine hero on phones: keep the dashboard data visible above the fold. */
+@media(max-width:620px){
+ .arya-hero{min-height:88px;padding:10px 12px;gap:8px;margin-bottom:8px;border-radius:12px}
+ .arya-hero h1{font-size:16px;margin:4px 0}
+ .arya-hero p{font-size:8px;line-height:1.5;max-width:145px}
+ .arya-hero small{font-size:8px}
+ .arya-date{min-width:0;padding:5px 7px;gap:2px;border-radius:8px}
+ .arya-date b{font-size:9px}
+ .arya-date small{font-size:7px}
+ .arya-art{width:60%;opacity:.32}
+}
 </style>
 </body></html>
