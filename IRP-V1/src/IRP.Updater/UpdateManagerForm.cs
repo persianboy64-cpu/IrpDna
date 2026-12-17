@@ -344,30 +344,9 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
             start.ArgumentList.Add("--installer");
-            using var running = Process.GetProcessesByName("AryaContractorManagement").FirstOrDefault();
-            if (running is not null)
-            {
-                var answer = PersianFormMessageBox.Show(
-                    "برای نصب نسخه جدید، آریا باید ابتدا همه اطلاعات و عملیات جاری را ذخیره کند. پس از تأیید، پیام آماده‌سازی به برنامه ارسال می‌شود. ادامه می‌دهید؟",
-                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-                if (answer != DialogResult.Yes) return;
-
-                _status.Text = "در انتظار ذخیره اطلاعات و اعلام آمادگی آریا...";
-                _install.Enabled = false;
-                using var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous);
-                await pipe.ConnectAsync(5000);
-                using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
-                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-                await writer.WriteLineAsync("PREPARE");
-                var response = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(70));
-                if (!string.Equals(response, "READY", StringComparison.Ordinal))
-                    throw new InvalidOperationException(response?.StartsWith("REJECT:", StringComparison.Ordinal) == true
-                        ? response.Substring("REJECT:".Length).Trim()
-                        : "آریا آمادگی خود برای به‌روزرسانی را تأیید نکرد.");
-                _status.Text = "آریا ذخیره‌سازی را تأیید کرد؛ در انتظار بسته‌شدن کامل برنامه...";
-            }
+            _install.Enabled = false;
+            _status.Text = "نصب‌کننده مستقل در حال اجراست؛ بررسی آمادگی، مهلت پاسخ و در صورت نیاز توقف اجباری را خود نصب‌کننده مدیریت می‌کند.";
             _ = Process.Start(start) ?? throw new InvalidOperationException("فرایند نصب به‌روزرسانی اجرا نشد.");
-            _status.Text = "فرایند نصب اجرا شد؛ پنجره مدیریت بسته می‌شود.";
             Close();
         }
         catch (Exception ex)
