@@ -71,9 +71,10 @@ internal sealed class InstallerForm : Form
             using var req = new HttpRequestMessage(HttpMethod.Get, Api);
             req.Headers.UserAgent.ParseAdd("Arya-Online-Installer/1.0");
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
-            using var response = await _http.SendAsync(req);
+            using var checkTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var response = await _http.SendAsync(req, checkTimeout.Token);
             response.EnsureSuccessStatusCode();
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(checkTimeout.Token));
             var root = doc.RootElement;
             if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean())
                 throw new InvalidDataException("انتشار دریافت‌شده نسخه پایدار عمومی نیست.");
@@ -260,6 +261,7 @@ internal sealed class InstallerForm : Form
         }
 
         if (ready && await WaitForAryaExitAsync(TimeSpan.FromSeconds(30))) return true;
+        if (ready) reason = "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد.";
         var choice = MessageBox.Show(
             reason + Environment.NewLine + Environment.NewLine +
             "برای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا ذخیره‌سازی را بررسی کنید. آیا می‌خواهید فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته شوند و نصب ادامه یابد؟",
@@ -315,7 +317,9 @@ internal sealed class InstallerForm : Form
             if (active == 0) return true;
             await Task.Delay(500);
         }
-        return GetAryaProcesses().Count == 0;
+        var remaining = GetAryaProcesses();
+        foreach (var process in remaining) process.Dispose();
+        return remaining.Count == 0;
     }
 
     private static (string? Path, string? Version) DetectInstall()
