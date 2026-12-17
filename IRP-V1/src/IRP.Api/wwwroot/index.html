@@ -753,6 +753,23 @@ if(window.chrome?.webview){
   $('updateAutoEnabled').checked=!!data.enabled;$('updateStartTime').value=data.startTime||'02:00';$('updateEndTime').value=data.endTime||'05:00';$('updateIntervalMinutes').value=String(data.intervalMinutes||60);
   const state=$('desktopUpdateState');if(state)state.textContent=data.enabled?'به‌روزرسانی خودکار فعال است.':'به‌روزرسانی خودکار غیرفعال است.';
  });
+ window.chrome.webview.addEventListener('message',async event=>{
+  if(event.data?.type!=='arya-prepare-update')return;
+  aryaPreparingForUpdate=true;
+  document.documentElement.dataset.updatePreparing='true';
+  try{
+   const deadline=Date.now()+60000;
+   while(apiInFlight>0&&Date.now()<deadline)await wait(100);
+   if(apiInFlight>0)throw new Error('عملیات ذخیره‌سازی هنوز کامل نشده است.');
+   // Browser storage writes are synchronous; pending API writes have now received their server responses.
+   try{localStorage.setItem('arya_update_last_prepare',new Date().toISOString())}catch{}
+   window.chrome.webview.postMessage({type:'arya-update-ready',ok:true});
+  }catch(error){
+   aryaPreparingForUpdate=false;
+   delete document.documentElement.dataset.updatePreparing;
+   window.chrome.webview.postMessage({type:'arya-update-ready',ok:false,error:String(error?.message||error)});
+  }
+ });
  ['updateAutoEnabled','updateStartTime','updateEndTime','updateIntervalMinutes'].forEach(id=>$(id)?.addEventListener('change',postDesktopUpdateSettings));
 }else{const info=$('webUpdateInfo');if(info)info.hidden=false;}
 
@@ -863,7 +880,10 @@ document.addEventListener('visibilitychange',()=>{
 setInterval(()=>{
  if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
 },10000);
+let apiInFlight=0;
+let aryaPreparingForUpdate=false;
 const api=async(path,opts={})=>{
+ apiInFlight++;
  const method=(opts.method||'GET').toUpperCase();
  const submitForm=method==='GET'?null:(document.activeElement?.form||[...document.querySelectorAll('form[data-irp-busy="1"]')].at(-1)||null);
  const headers={...(opts.headers||{}),Authorization:'Bearer '+token};
@@ -888,6 +908,7 @@ const api=async(path,opts={})=>{
   }
   throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
  }finally{
+  apiInFlight=Math.max(0,apiInFlight-1);
   if(submitForm?.dataset.irpBusy==='1'){
    delete submitForm.dataset.irpBusy;
    submitForm.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(b=>b.disabled=false);
