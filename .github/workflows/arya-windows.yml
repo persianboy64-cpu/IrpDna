@@ -275,11 +275,14 @@ jobs:
               InstallCompleted := True;
               if FileExists(ExpandConstant('{srcexe}')) then
               begin
-                if FileExists(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe')) then
-                  DeleteFile(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'));
-                if not FileCopy(ExpandConstant('{srcexe}'), ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'), False) then
-                  SaveStringToFile(ExpandConstant('{localappdata}\\AryaContractorManagement\\installer-cache-warning.log'),
-                    'The full installer could not be cached beside the application executable.', False);
+                if CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe')) <> 0 then
+                begin
+                  if FileExists(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe')) then
+                    DeleteFile(ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'));
+                  if not FileCopy(ExpandConstant('{srcexe}'), ExpandConstant('{app}\\Arya-Setup-Windows-x64.exe'), False) then
+                    SaveStringToFile(ExpandConstant('{localappdata}\\AryaContractorManagement\\installer-cache-warning.log'),
+                      'The full installer could not be cached beside the application executable.', False);
+                end;
               end;
             end;
           end;
