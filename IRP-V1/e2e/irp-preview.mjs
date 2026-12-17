@@ -307,6 +307,38 @@ async function seedPersistentDemoData() {
   return { prefix, counts, total };
 }
 
+
+/* Read-only post-cleanup assertion: the permanent DEMO_ dataset must survive every E2E cleanup. */
+async function verifyPersistentDemoData() {
+  const paths = [
+    '/api/contractors','/api/pellas','/api/base-categories','/api/base-mappings',
+    '/api/devices','/api/rates','/api/operations/weight','/api/operations/hours','/api/operations/fuel'
+  ];
+  const data = await Promise.all(paths.map(async path => {
+    const r = await context.request.get(baseURL + path);
+    if (!r.ok()) throw new Error('GET ' + path + ' after cleanup returned ' + r.status());
+    return r.json();
+  }));
+  const [contractors,pellas,categories,mappings,devices,rates,weights,hours,fuel] = data;
+  const demoRates = rates.filter(x => x.deviceCode.startsWith('DEMO_') ||
+    (x.deviceCode === '' && ['2026-10-01','2026-11-01'].includes(x.effectiveDate) &&
+     x.rateType === 'وزنی' && [731234,7312340].includes(Number(x.amount))));
+  const counts = {
+    contractors: contractors.filter(x => x.name.startsWith('DEMO_')).length,
+    pellas: pellas.filter(x => x.name.startsWith('DEMO_')).length,
+    baseCategories: categories.filter(x => x.name.startsWith('DEMO_')).length,
+    baseMappings: mappings.filter(x => x.cargoType.startsWith('DEMO_')).length,
+    devices: devices.filter(x => x.code.startsWith('DEMO_')).length,
+    rates: demoRates.length,
+    weight: weights.filter(x => String(x.sourceReference || '').startsWith('DEMO_SEED_W_')).length,
+    hours: hours.filter(x => x.deviceCode.startsWith('DEMO_')).length,
+    fuel: fuel.filter(x => x.deviceCode.startsWith('DEMO_')).length
+  };
+  const total = Object.values(counts).reduce((sum,value) => sum + value, 0);
+  assert.equal(total, 300, 'The permanent DEMO_ dataset changed during E2E cleanup');
+  return { counts, total };
+}
+
 async function setDate(selector, value) {
   await page.locator(selector).evaluate((el, iso) => {
     const key = el.dataset.dateValue;
@@ -759,6 +791,13 @@ try {
   process.exitCode = 1;
 } finally {
   await cleanupTestData(runTag);
+  try {
+    const persistent = await verifyPersistentDemoData();
+    console.log(JSON.stringify({ persistentDemoAfterCleanup: persistent }));
+  } catch (error) {
+    console.error('Persistent demo data verification failed: ' + error.message);
+    process.exitCode = 1;
+  }
   if (visualMode) await context.tracing.stop({ path: `${artifactDir}/trace.zip` }).catch(() => {});
   await context.close().catch(() => {});
   await browser.close();
