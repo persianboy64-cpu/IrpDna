@@ -128,6 +128,16 @@ async function seedPersistentDemoData() {
   }
   const demoContractors = contractors.filter(x => x.name.startsWith(prefix)).slice(0, 3);
   assert.equal(demoContractors.length, 3, 'Expected exactly three DEMO_ contractors');
+  // Normalize only the persistent demo contractors' active history so historical test operations validate.
+  const put = async (path, body) => {
+    const r = await context.request.put(baseURL + path, { data: body });
+    if (!r.ok()) throw new Error('PUT ' + path + ' returned ' + r.status() + ': ' + (await r.text()).slice(0, 400));
+  };
+  for (const contractor of demoContractors) {
+    await put('/api/contractors/' + contractor.id + '/status', {
+      isActive: true, effectiveFrom: '2026-01-01'
+    });
+  }
 
   let pellas = await get('/api/pellas');
   for (let i = 1; i <= 5; i++) {
