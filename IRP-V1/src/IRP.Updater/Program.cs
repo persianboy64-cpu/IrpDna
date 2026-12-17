@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -21,19 +23,42 @@ var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
 var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
-var parentDirectory = Directory.GetParent(installDirectory)?.FullName
-    ?? throw new InvalidOperationException("مسیر نصب معتبر نیست.");
 var workRoot = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "AryaContractorManagement", "Updates");
-var stageDirectory = Path.Combine(parentDirectory, ".arya-update-" + Guid.NewGuid().ToString("N"));
+var stageDirectory = Path.Combine(workRoot, "stage-" + Guid.NewGuid().ToString("N"));
 var backupDirectory = Path.Combine(workRoot, "backup-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"));
 var touchedFiles = new List<string>();
 
 try
 {
+    // Program Files and other protected install locations require an explicit UAC elevation.
+    // Keep staging, downloads and backups in the current user's LocalAppData.
+    if (!IsAdministrator() && !CanWriteToDirectory(installDirectory))
+    {
+        try
+        {
+            var executable = Environment.ProcessPath
+                ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+            var elevated = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = workRoot
+            };
+            foreach (var argument in args) elevated.ArgumentList.Add(argument);
+            Process.Start(elevated);
+            return 0;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            MessageBox.Show("برای نصب به‌روزرسانی در پوشه محافظت‌شده ویندوز، تأیید دسترسی مدیر لازم است. به‌روزرسانی نصب نشد.",
+                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 3;
+        }
+    }
+
     Directory.CreateDirectory(workRoot);
-    Directory.CreateDirectory(parentDirectory);
 
     try
     {
@@ -179,6 +204,26 @@ void BackupBeforeChange(string relative, string destination)
     var backup = SafeCombine(backupDirectory, relative);
     Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
     File.Copy(destination, backup, overwrite: true);
+}
+
+static bool IsAdministrator()
+{
+    using var identity = WindowsIdentity.GetCurrent();
+    return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+}
+
+static bool CanWriteToDirectory(string directory)
+{
+    try
+    {
+        if (!Directory.Exists(directory)) return false;
+        var probe = Path.Combine(directory, ".arya-write-test-" + Guid.NewGuid().ToString("N") + ".tmp");
+        using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+        File.Delete(probe);
+        return true;
+    }
+    catch (UnauthorizedAccessException) { return false; }
+    catch (IOException) { return false; }
 }
 
 static string SafeRelativePath(string value)
