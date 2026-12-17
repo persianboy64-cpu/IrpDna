@@ -103,6 +103,8 @@ jobs:
       - name: Build Windows EXE installer
         shell: pwsh
         run: |
+          $version = "1.0.${{ github.run_number }}"
+          $installer = "Arya-Setup-Windows-x64-v$version.exe"
           @'
           #define MyAppVersion "1.0.${{ github.run_number }}"
           #define SourceDir "package"
