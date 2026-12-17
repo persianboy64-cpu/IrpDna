@@ -1597,4 +1597,74 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  });
 }
 </script>
+
+<style>
+.search-select-wrap{position:relative;width:100%;min-width:0}
+.search-select-input{display:block;width:100%;min-width:0;padding:10px 11px;border:1px solid var(--line,#dfe5ee);border-radius:9px;background:var(--input-bg,#fff);color:var(--ink,#17243a);font:inherit;font-size:inherit;outline:none;text-align:right;direction:rtl}
+.search-select-input:focus{border-color:#7897f5;box-shadow:0 0 0 3px #4778f51a}
+.search-select-list{position:absolute;inset:calc(100% + 4px) 0 auto;z-index:1500;display:none;max-height:250px;overflow:auto;padding:5px;border:1px solid var(--line,#dfe5ee);border-radius:9px;background:var(--surface,#fff);box-shadow:0 12px 30px #10213b24}
+.search-select-wrap.open .search-select-list{display:block}
+.search-select-option{display:block;width:100%;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:var(--ink,#17243a);font:inherit;font-size:12px;text-align:right;white-space:normal;cursor:pointer}
+.search-select-option:hover,.search-select-option.active{background:color-mix(in srgb,var(--blue,#4778f5) 12%,var(--surface,#fff))}
+.search-select-option[aria-selected=true]{font-weight:700;color:var(--blue,#4778f5)}
+.search-select-empty{padding:12px 10px;color:var(--muted,#758198);font-size:11px;text-align:center}
+.search-select-wrap>.search-select-native{display:none!important}
+.search-select-wrap .search-select-input:disabled{opacity:.65;cursor:not-allowed}
+</style>
+<script>
+(()=>{
+ const normalize=value=>String(value??'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200c\u200f\u200e]/g,' ').replace(/\s+/g,' ').trim();
+ const score=(label,query)=>{
+  const a=normalize(label),q=normalize(query);
+  if(!q)return 0;
+  if(a===q)return 0;
+  if(a.startsWith(q))return 1;
+  const words=a.split(' ');
+  if(words.some(w=>w.startsWith(q)))return 2;
+  const at=a.indexOf(q);
+  if(at>=0)return 3+at/1000;
+  return -1;
+ };
+ const enhance=select=>{
+  if(!(select instanceof HTMLSelectElement)||select.multiple||select.dataset.searchEnhanced==='1'||select.closest('#datePickerPopup'))return;
+  select.dataset.searchEnhanced='1';
+  const wrap=document.createElement('div');wrap.className='search-select-wrap';
+  select.parentNode.insertBefore(wrap,select);wrap.appendChild(select);select.classList.add('search-select-native');
+  const input=document.createElement('input');input.type='text';input.className='search-select-input';input.autocomplete='off';input.spellcheck=false;
+  input.placeholder='برای جستجو حروف یا عدد تایپ کنید…';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+  const list=document.createElement('div');list.className='search-select-list';list.setAttribute('role','listbox');
+  wrap.append(input,list);
+  let active=-1,shown=[];
+  const selectedText=()=>{const o=select.options[select.selectedIndex];return o?o.textContent.trim():''};
+  const sync=()=>{if(document.activeElement!==input)input.value=selectedText();input.disabled=select.disabled;input.required=select.required;};
+  const close=()=>{wrap.classList.remove('open');input.setAttribute('aria-expanded','false');active=-1;};
+  const render=()=>{
+   const q=normalize(input.value);
+   const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value})).filter(x=>!x.o.disabled&&x.label);
+   shown=(q?options.map(x=>({...x,rank:score(x.label,q)})).filter(x=>x.rank>=0).sort((a,b)=>a.rank-b.rank||a.i-b.i):options).slice(0,100);
+   list.replaceChildren();active=-1;
+   if(!shown.length){const empty=document.createElement('div');empty.className='search-select-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return}
+   shown.forEach((x,index)=>{const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));list.append(b)});
+  };
+  const choose=index=>{const x=shown[index];if(!x)return;select.selectedIndex=x.i;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));input.value=selectedText();close();input.focus()};
+  const open=()=>{if(select.disabled)return;wrap.classList.add('open');input.setAttribute('aria-expanded','true');input.value='';render()};
+  input.addEventListener('focus',open);
+  input.addEventListener('click',()=>{if(!wrap.classList.contains('open'))open()});
+  input.addEventListener('input',()=>{if(!wrap.classList.contains('open'))open();render()});
+  input.addEventListener('keydown',e=>{
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!wrap.classList.contains('open'))open();if(!shown.length)return;active=(active+(e.key==='ArrowDown'?1:-1)+shown.length)%shown.length;list.querySelectorAll('.search-select-option').forEach((b,i)=>{b.classList.toggle('active',i===active);if(i===active)b.scrollIntoView({block:'nearest'})});}
+   else if(e.key==='Enter'&&wrap.classList.contains('open')){e.preventDefault();if(active<0&&shown.length===1)active=0;if(active>=0)choose(active)}
+   else if(e.key==='Escape'){close();input.value=selectedText()}
+   else if(e.key==='Tab')close();
+  });
+  select.addEventListener('change',sync);select.addEventListener('input',sync);
+  new MutationObserver(()=>{sync();if(wrap.classList.contains('open'))render()}).observe(select,{childList:true,subtree:true,characterData:true});
+  document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target)){close();sync()}});
+  sync();
+ };
+ const scan=root=>{if(root.matches?.('select'))enhance(root);root.querySelectorAll?.('select').forEach(enhance)};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{scan(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.body,{childList:true,subtree:true})},{once:true});
+ else{scan(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.body,{childList:true,subtree:true})}
+})();
+</script>
 </body></html>
