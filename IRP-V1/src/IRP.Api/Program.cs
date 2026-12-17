@@ -76,7 +76,7 @@ app.Use(async (context, next) =>
         {
             new Claim(ClaimTypes.NameIdentifier, "0"),
             new Claim(ClaimTypes.Name, "preview-user"),
-            new Claim(ClaimTypes.Role, "Admin")
+            new Claim(ClaimTypes.Role, "Manager")
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "IRP-Preview"));
     }
@@ -304,6 +304,7 @@ app.MapGet("/health/ready", async (IrpDb db, CancellationToken cancellationToken
     }
 });
 app.MapPost("/api/auth/login", async (LoginInput input, IrpDb db, IPasswordHasher<AppUser> hasher, IConfiguration cfg) => {
+    if (cfg.GetValue<bool>("IRP_PREVIEW_AUTH_BYPASS")) return Results.StatusCode(StatusCodes.Status403Forbidden);
     if (input is null || string.IsNullOrWhiteSpace(input.Username) || string.IsNullOrEmpty(input.Password))
         return Results.Unauthorized();
     var username = input.Username.Trim();
