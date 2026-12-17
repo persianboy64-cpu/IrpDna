@@ -189,7 +189,7 @@ jobs:
 
             RollbackDir := AddBackslash(Root) + 'PreviousStable';
             BackupDirectory := RollbackDir;
-            TempDir := RollbackDir + '.new-' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '-' + IntToStr(GetTickCount);
+            TempDir := RollbackDir + '.new-' + GetDateTimeString('yyyymmddhhnnss', '-', ':');
             OldDir := RollbackDir + '.old';
             if DirExists(TempDir) then
               DelTree(TempDir, True, True, True);
