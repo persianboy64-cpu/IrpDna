@@ -208,8 +208,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
 
 /* Unified form controls: one compact design shared by every current and future form. */
 .btn{min-height:36px;padding:0 13px;font-size:11px;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.irp-form-base .field input:not([type="hidden"]),.irp-form-base .field select,.irp-form-base .field textarea,.irp-form-control{box-sizing:border-box;width:100%;max-width:100%;height:38px;min-height:38px;padding:0 10px;border:1px solid var(--line,#dfe5ee);border-radius:8px;background:var(--input-bg,#fff);color:var(--ink,#17243a);font:inherit;font-size:12px;line-height:1.35;box-shadow:none}
-.irp-form-base .field input:focus,.irp-form-base .field select:focus,.irp-form-base .field textarea:focus,.irp-form-control:focus{outline:none;border-color:var(--blue,#4778f5);box-shadow:0 0 0 2px #4778f51a}
+.irp-form-base .field input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),.irp-form-base .field select,.irp-form-base .field textarea,.irp-form-control{box-sizing:border-box;width:100%;max-width:100%;height:38px;min-height:38px;padding:0 10px;border:1px solid var(--line,#dfe5ee);border-radius:8px;background:var(--input-bg,#fff);color:var(--ink,#17243a);font:inherit;font-size:12px;line-height:1.35;box-shadow:none}
+.irp-form-base .field input:not([type="checkbox"]):not([type="radio"]):focus,.irp-form-base .field select:focus,.irp-form-base .field textarea:focus,.irp-form-control:focus{outline:none;border-color:var(--blue,#4778f5);box-shadow:0 0 0 2px #4778f51a}
 .irp-form-base .field label{margin-bottom:6px;font-size:11px;line-height:1.4}
 .irp-form-base .form-grid{gap:12px 14px;align-items:start}
 .irp-form-base .form-actions{gap:8px;margin-top:15px;align-items:center;flex-wrap:wrap}
@@ -221,11 +221,15 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .date-control .date-display:focus{border:0!important;box-shadow:none!important}
 .date-control .date-open-btn{position:absolute;inset-inline-start:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:27px;height:27px;min-height:27px;flex:0 0 27px;margin:0;padding:0;border:0;border-radius:6px;background:var(--surface-2,#eef2fa);color:var(--primary,var(--blue,#4778f5));font-size:15px;line-height:1;box-shadow:none;z-index:1}
 .date-control .date-open-btn:hover{background:var(--line,#e8edf4)}
-@media(max-width:560px){.irp-form-base .form-grid{gap:10px}.irp-form-base .field input:not([type="hidden"]),.irp-form-base .field select,.irp-form-control{height:38px;min-height:38px}.date-control,.date-control.irp-date-control{width:100%;max-width:100%;min-width:0}.date-control .date-display{width:100%!important;font-size:12px!important}}
+@media(max-width:560px){.irp-form-base .form-grid{gap:10px}.irp-form-base .field input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),.irp-form-base .field select,.irp-form-control{height:38px;min-height:38px}.date-control,.date-control.irp-date-control{width:100%;max-width:100%;min-width:0}.date-control .date-display{width:100%!important;font-size:12px!important}}
 
 /* Keep compact filter controls aligned in toolbars while form fields fill their grid cells. */
 .toolbar .date-control{width:205px;max-width:205px;min-width:145px;flex:0 1 205px}
 @media(max-width:560px){.toolbar .date-control{width:100%;max-width:100%;min-width:0;flex:1 1 100%}}
+
+/* Preserve native sizing and interaction for checkbox/radio controls; normalize all action buttons. */
+.irp-form-base button:not(.date-open-btn){box-sizing:border-box;min-height:36px;padding:0 12px;border-radius:8px;font-size:11px}
+.irp-form-base .field textarea{height:auto;min-height:72px;padding:8px 10px;resize:vertical}
 </style>
 </head>
 <body>
@@ -698,7 +702,7 @@ if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='s
 applyAppearance();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 class FormBase{
- constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]),select,textarea').forEach(control=>control.classList.add('irp-form-control'));form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>control.classList.add('irp-date-control'));form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
+ constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),select,textarea').forEach(control=>control.classList.add('irp-form-control'));form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>control.classList.add('irp-date-control'));form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
  static enhance(form){if(!form||form.dataset.formBase==='true')return form;return new this(form)}
  static enhanceAll(root=document){root.querySelectorAll('form').forEach(form=>{const C=['weightForm','hoursForm','fuelForm'].includes(form.id)?OperationForm:FormBase;C.enhance(form)})}
  static create({id,fields=[],submitText='ذخیره'}) {
