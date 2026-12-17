@@ -763,6 +763,32 @@ if ($LASTEXITCODE -le 7) {
         catch { }
     }
 
+    private void ShowDiagnostics()
+    {
+        try
+        {
+            var summary = JsonSerializer.Serialize(DiagnosticService.GetSummary(), new JsonSerializerOptions { WriteIndented = true });
+            var choice = MessageBox.Show(this,
+                "مرکز خطایابی فعال است. گزارش‌ها شامل رویدادهای برنامه و خطاهای فنی هستند.\n\n" + summary
+                + "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها",
+                "مرکز خطایابی آریا", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+            if (choice == DialogResult.Yes)
+            {
+                var bundle = DiagnosticService.CreateBundle();
+                Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + bundle + "\"") { UseShellExecute = true });
+            }
+            else if (choice == DialogResult.No)
+                Process.Start(new ProcessStartInfo(DiagnosticService.DirectoryPath) { UseShellExecute = true });
+            DiagnosticService.Record("diagnostics.center.opened", new { action = choice.ToString() });
+        }
+        catch (Exception ex) { DiagnosticService.Exception("diagnostics.center", ex); }
+    }
+
+    private static int? SafeExitCode(Process? process)
+    {
+        try { return process is { HasExited: true } ? process.ExitCode : null; } catch { return null; }
+    }
+
     private sealed class UpdateManifest
     {
         public string Version { get; set; } = "";
