@@ -52,7 +52,6 @@ var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
 var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
-var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
 var forceStopRetry = args.Contains("--force-stop-retry", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
