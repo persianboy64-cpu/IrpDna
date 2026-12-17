@@ -147,10 +147,52 @@ try {
     if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
     if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
 
-    Write-Host "PASS: SQLite startup, admin login, user management, Manager/Operator/Viewer permissions, self-service password change, monthly report and JSON backup."
+    # Verify the exact authentication-bypass mode used by the pre-release Windows desktop.
+    if ($process -and !$process.HasExited) {
+        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        $process.WaitForExit(5000)
+    }
+    $env:IRP_PREVIEW_AUTH_BYPASS = "true"
+    $env:ConnectionStrings__Irp = "Data Source=" + (Join-Path $temp "preview.db")
+    $previewStdout = Join-Path $temp "preview-api.out.log"
+    $previewStderr = Join-Path $temp "preview-api.err.log"
+    $process = Start-Process -FilePath $server -WorkingDirectory (Split-Path $server) -PassThru -WindowStyle Hidden -RedirectStandardOutput $previewStdout -RedirectStandardError $previewStderr
+    $previewReady = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        if ($process.HasExited) { throw "Preview API exited during startup. $((Get-Content $previewStderr -Raw -ErrorAction SilentlyContinue))" }
+        try {
+            $health = Invoke-WebRequest -Uri "$url/health/ready" -UseBasicParsing -TimeoutSec 2
+            if ($health.StatusCode -eq 200) { $previewReady = $true; break }
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (!$previewReady) { throw "Preview API did not become ready. $((Get-Content $previewStderr -Raw -ErrorAction SilentlyContinue))" }
+
+    $previewStatus = Invoke-Api GET "/api/auth/preview-status" $null
+    if ($previewStatus.StatusCode -ne 200 -or !(($previewStatus.Content | ConvertFrom-Json).enabled)) {
+        throw "Preview authentication bypass was not enabled in the local API."
+    }
+
+    $previewLoginBlocked = $false
+    try { Invoke-Api POST "/api/auth/login" $null @{ username = "admin"; password = "SmokeAdmin@12345" } | Out-Null }
+    catch {
+        if ([int]$_.Exception.Response.StatusCode -eq 403) { $previewLoginBlocked = $true } else { throw }
+    }
+    if (!$previewLoginBlocked) { throw "Password login must be blocked in preview mode." }
+
+    $previewUsersBlocked = $false
+    try { Invoke-Api GET "/api/users" $null | Out-Null }
+    catch {
+        if ([int]$_.Exception.Response.StatusCode -eq 403) { $previewUsersBlocked = $true } else { throw }
+    }
+    if (!$previewUsersBlocked) { throw "Preview Manager must not access user management." }
+
+    $previewContractors = Invoke-Api GET "/api/contractors" $null
+    if ($previewContractors.StatusCode -ne 200) { throw "Preview Manager should enter the application and read contractor data." }
+
+    Write-Host "PASS: standard RBAC, reports, backup, and Windows preview mode (direct access, password login blocked, user management denied)."
 }
 finally {
     if ($process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item Env:ASPNETCORE_URLS, Env:ASPNETCORE_ENVIRONMENT, Env:IRP_STORAGE, Env:ConnectionStrings__Irp, Env:Jwt__Issuer, Env:Jwt__Audience, Env:Jwt__SigningKey, Env:IRP_ADMIN_USERNAME, Env:IRP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:ASPNETCORE_URLS, Env:ASPNETCORE_ENVIRONMENT, Env:IRP_STORAGE, Env:IRP_PREVIEW_AUTH_BYPASS, Env:ConnectionStrings__Irp, Env:Jwt__Issuer, Env:Jwt__Audience, Env:Jwt__SigningKey, Env:IRP_ADMIN_USERNAME, Env:IRP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
 }
