@@ -188,7 +188,7 @@ internal static class DiagnosticCloudUploader
     private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)
     {
         if (propertyName is not null && Regex.IsMatch(propertyName,
-            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|message|inner|url|uri)", RegexOptions.IgnoreCase))
+            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|message|reason|inner|url|uri)", RegexOptions.IgnoreCase))
         {
             writer.WriteString(propertyName, "[redacted]");
             return;
