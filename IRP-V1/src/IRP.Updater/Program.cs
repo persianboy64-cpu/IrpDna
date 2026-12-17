@@ -8,60 +8,8 @@ using System.Windows.Forms;
 
 if (args.Length < 4)
 {
-    using var archivePicker = new OpenFileDialog
-    {
-        Title = "انتخاب فایل به‌روزرسانی آریا",
-        Filter = "نصب‌کننده آریا (*.exe)|*.exe|بسته به‌روزرسانی قدیمی (*.zip)|*.zip|همه فایل‌ها (*.*)|*.*",
-        CheckFileExists = true,
-        Multiselect = false
-    };
-    if (archivePicker.ShowDialog() != DialogResult.OK) return 0;
-
-    using var folderPicker = new FolderBrowserDialog
-    {
-        Description = "پوشه‌ای را انتخاب کنید که فایل AryaContractorManagement.exe در آن قرار دارد.",
-        UseDescriptionForTitle = true,
-        ShowNewFolderButton = false
-    };
-    if (folderPicker.ShowDialog() != DialogResult.OK) return 0;
-
-    var selectedInstallDirectory = Path.GetFullPath(folderPicker.SelectedPath);
-    if (!File.Exists(Path.Combine(selectedInstallDirectory, "AryaContractorManagement.exe")) ||
-        !File.Exists(Path.Combine(selectedInstallDirectory, "LocalServer", "IRP.Api.exe")))
-    {
-        PersianFormMessageBox.Show("پوشه انتخاب‌شده، پوشه نصب معتبر آریا نیست.", "به‌روزرسانی آریا",
-            MessageBoxButtons.OK, MessageBoxIcon.Error);
-        return 2;
-    }
-
-    var selectedArchive = Path.GetFullPath(archivePicker.FileName);
-    var selectedInstallerMode = string.Equals(Path.GetExtension(selectedArchive), ".exe", StringComparison.OrdinalIgnoreCase);
-    string selectedHash;
-    await using (var selectedStream = File.OpenRead(selectedArchive))
-        selectedHash = Convert.ToHexString(await SHA256.HashDataAsync(selectedStream));
-
-    var running = Process.GetProcessesByName("AryaContractorManagement");
-    if (running.Length > 0)
-    {
-        var choice = PersianFormMessageBox.Show(
-            "برای نصب مستقل به‌روزرسانی، آریا باید بسته شود. پس از تأیید، ابزار منتظر بسته‌شدن برنامه می‌ماند. ادامه می‌دهید؟",
-            "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-        if (choice != DialogResult.Yes) return 0;
-    }
-
-    var self = Environment.ProcessPath
-        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
-    var relaunch = new ProcessStartInfo(self)
-    {
-        UseShellExecute = true,
-        WorkingDirectory = Path.GetDirectoryName(self)!
-    };
-    relaunch.ArgumentList.Add("0");
-    relaunch.ArgumentList.Add(selectedArchive);
-    relaunch.ArgumentList.Add(selectedInstallDirectory);
-    relaunch.ArgumentList.Add(selectedHash);
-    if (selectedInstallerMode) relaunch.ArgumentList.Add("--installer");
-    Process.Start(relaunch);
+    ApplicationConfiguration.Initialize();
+    Application.Run(new UpdateManagerForm());
     return 0;
 }
 
