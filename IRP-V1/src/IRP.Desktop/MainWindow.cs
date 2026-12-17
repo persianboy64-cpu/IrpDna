@@ -767,7 +767,7 @@ if ($LASTEXITCODE -le 7) {
             _status.Text = "در حال ذخیره و تکمیل عملیات جاری برای به‌روزرسانی...";
             _updatePreparationCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "arya-prepare-update" }));
-            var completed = await _updatePreparationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(65));
+            var completed = await _updatePreparationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(55));
             if (!completed)
             {
                 _updateTimer.Start();
