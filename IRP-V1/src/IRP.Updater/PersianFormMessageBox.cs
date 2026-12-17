@@ -76,7 +76,7 @@ internal static class PersianFormMessageBox
             {
                 Text = text,
                 DialogResult = result,
-                Size = new Size(104, 36),
+                Size = new Size(154, 36),
                 Margin = new Padding(0, 0, 9, 0),
                 BackColor = result is DialogResult.Yes or DialogResult.OK ? SystemColors.Highlight : SystemColors.Control,
                 ForeColor = result is DialogResult.Yes or DialogResult.OK ? SystemColors.HighlightText : SystemColors.ControlText,
