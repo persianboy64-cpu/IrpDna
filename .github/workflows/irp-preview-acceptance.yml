@@ -1,0 +1,85 @@
+name: IRP preview acceptance and visual browser E2E
+
+on:
+  push:
+    branches: ["irp-v1-mvp"]
+    paths:
+      - "IRP-V1/src/IRP.Api/wwwroot/index.html"
+      - "IRP-V1/e2e/irp-preview.mjs"
+      - ".github/workflows/irp-preview-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irp-preview-acceptance
+  cancel-in-progress: false
+
+jobs:
+  visual-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IRP_BASE_URL: https://irp-v1-preview.onrender.com
+      IRP_E2E_HEADLESS: "false"
+      IRP_E2E_VISUAL: "true"
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: irp-v1-mvp
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Wait for the preview deployment and database
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for i in $(seq 1 48); do
+            if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" != true ]; then
+            echo "Preview API/database did not become ready."
+            exit 1
+          fi
+          status="$(curl --fail --silent "$IRP_BASE_URL/api/auth/preview-status")"
+          echo "$status"
+          echo "$status" | grep -q '"enabled":true'
+          # Allow Render's automatic deploy to replace the previous healthy instance.
+          sleep 90
+          curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null
+
+      - name: Install Chromium and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npm install --no-save playwright@1.58.0
+          npx playwright install --with-deps chromium
+
+      - name: Run headed Chromium acceptance and capture evidence
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          xvfb-run -a --server-args="-screen 0 1600x1200x24" \
+            node IRP-V1/e2e/irp-preview.mjs 2>&1 | tee artifacts/run.log
+
+      - name: Upload screenshots, video, trace and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irp-preview-acceptance-${{ github.run_number }}
+          path: |
+            artifacts/
+            playwright-failure.png
+          if-no-files-found: warn
+          retention-days: 14
