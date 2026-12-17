@@ -212,8 +212,7 @@ try {
     await page.locator('#weightForm [name=weight]').fill('10');
     await page.locator('#weightForm [name=services]').fill('1');
     await page.locator('#weightForm button[type=submit]').click();
-    await go('records');
-    await page.locator('#page-records button[onclick="refreshRecords(this)"]').click();
+    await page.locator('#page-weight button[onclick="loadRecords()"]').click();
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     promptAnswers = [date, deviceCode, categoryEdited, '12', '2'];
@@ -262,9 +261,8 @@ try {
     await form.locator('button[type=submit]').click();
     const createResponse = await createResponsePromise;
     assert.equal(createResponse.status(), 201, 'Hours create failed');
-    await go('records');
     const refreshResponsePromise = page.waitForResponse(r => new URL(r.url()).pathname === '/api/operations/hours' && r.request().method() === 'GET');
-    await page.locator('#page-records button[onclick="refreshHours(this)"]').click();
+    await page.locator('#page-hours button[onclick="loadHours()"]').click();
     const refreshResponse = await refreshResponsePromise;
     assert.equal(refreshResponse.status(), 200, 'Hours refresh failed');
     await waitRow('#hourRows', deviceCode);
