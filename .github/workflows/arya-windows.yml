@@ -126,6 +126,11 @@ jobs:
           [Registry]
           Root: HKLM64; Subkey: "Software\Arya\ContractorManagement"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue; Check: not IsExtractOnly
           [Code]
+          var
+            InstallBackupReady: Boolean;
+            InstallCompleted: Boolean;
+            BackupDirectory: String;
+
           procedure CopyDirectoryRecursive(SourceDir, DestDir: String);
           var
             FindRec: TFindRec;
@@ -163,6 +168,7 @@ jobs:
               RaiseException('Cannot create update backup directory.');
 
             RollbackDir := AddBackslash(Root) + 'PreviousStable';
+            BackupDirectory := RollbackDir;
             TempDir := RollbackDir + '.new-' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '-' + IntToStr(GetTickCount);
             OldDir := RollbackDir + '.old';
             if DirExists(TempDir) then
@@ -203,6 +209,7 @@ jobs:
               if FileExists(DbPath + '-shm') and not FileCopy(DbPath + '-shm', AddBackslash(DbBackupDir) + 'arya.db-shm', False) then
                 RaiseException('Cannot back up the SQLite shared-memory file.');
             end;
+            InstallBackupReady := True;
           end;
 
           function IsExtractOnly(): Boolean;
@@ -227,6 +234,33 @@ jobs:
           begin
             if (CurStep = ssInstall) and not IsExtractOnly() then
               CreatePreUpdateBackup();
+            if CurStep = ssDone then
+              InstallCompleted := True;
+          end;
+
+          procedure DeinitializeSetup();
+          var
+            ResultCode: Integer;
+            RestoreSucceeded: Boolean;
+          begin
+            if InstallBackupReady and not InstallCompleted then
+            begin
+              RestoreSucceeded := Exec(
+                ExpandConstant('{sys}\\robocopy.exe'),
+                '"' + BackupDirectory + '" "' + ExpandConstant('{app}') + '" /MIR /R:2 /W:1',
+                '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode <= 7);
+
+              if RestoreSucceeded then
+              begin
+                if FileExists(ExpandConstant('{app}\\AryaContractorManagement.exe')) then
+                  Exec(ExpandConstant('{app}\\AryaContractorManagement.exe'), '',
+                    ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
+              end
+              else
+                SaveStringToFile(
+                  ExpandConstant('{localappdata}\\AryaContractorManagement\\Updates\\installer-recovery-error.log'),
+                  'Automatic file rollback failed. Robocopy exit code: ' + IntToStr(ResultCode), False);
+            end;
           end;
           '@ | Set-Content -Encoding UTF8 AryaSetup.iss
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
