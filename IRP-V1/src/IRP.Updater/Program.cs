@@ -28,8 +28,8 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
     catch (Exception ex)
     {
         var choice = PersianFormMessageBox.Show(
-            "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\\n\\n" + ex.Message +
-            "\\n\\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای آماده‌سازی نصب‌کننده\\nخیر: لغو به‌روزرسانی",
+            "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\n\n" + ex.Message +
+            "\n\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای آماده‌سازی نصب‌کننده\nخیر: لغو به‌روزرسانی",
             "آماده‌سازی نصب‌کننده آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (choice != DialogResult.Yes) return 4;
 
@@ -44,7 +44,7 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
         catch (Exception retryError)
         {
             PersianFormMessageBox.Show(
-                "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\\n\\n" + retryError.Message,
+                "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\n\n" + retryError.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
