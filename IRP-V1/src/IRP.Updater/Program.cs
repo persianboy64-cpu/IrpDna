@@ -88,21 +88,31 @@ try
 
     Directory.CreateDirectory(workRoot);
 
-    if (parentPid > 0)
+    using (var desktopShutdownTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60)))
     {
         try
         {
-            using var parent = Process.GetProcessById(parentPid);
-            parent.WaitForExit();
+            if (parentPid > 0)
+            {
+                try
+                {
+                    using var parent = Process.GetProcessById(parentPid);
+                    await parent.WaitForExitAsync(desktopShutdownTimeout.Token);
+                }
+                catch (ArgumentException) { }
+            }
+            else
+            {
+                foreach (var app in Process.GetProcessesByName("AryaContractorManagement"))
+                {
+                    try { await app.WaitForExitAsync(desktopShutdownTimeout.Token); }
+                    finally { app.Dispose(); }
+                }
+            }
         }
-        catch (ArgumentException) { }
-    }
-    else
-    {
-        foreach (var app in Process.GetProcessesByName("AryaContractorManagement"))
+        catch (OperationCanceledException)
         {
-            try { await app.WaitForExitAsync(); }
-            finally { app.Dispose(); }
+            throw new TimeoutException("برنامه آریا در مهلت مقرر بسته نشد؛ برای جلوگیری از جایگزینی فایل‌های در حال استفاده، نصب متوقف شد.");
         }
     }
 
