@@ -526,6 +526,9 @@ public sealed class MainWindow : Form
                 }
             }
 
+            if (!await RequestWebViewPreparationAsync())
+                throw new InvalidOperationException("آریا نتوانست ذخیره‌سازی عملیات جاری را تأیید کند؛ نصب به‌روزرسانی متوقف شد.");
+
             var logPath = Path.Combine(updateDirectory, "installer-" + safeVersion + ".log");
             var start = new ProcessStartInfo(installerPath)
             {
