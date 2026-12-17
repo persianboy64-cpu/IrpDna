@@ -258,7 +258,7 @@ public sealed class MainWindow : Form
                 return;
             }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, latest.ToString(3));
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, useDelta, latest.ToString(3));
         }
         catch (HttpRequestException)
         {
@@ -296,12 +296,13 @@ public sealed class MainWindow : Form
         }
     }
 
-    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash, long expectedSize, bool silent, string version)
+    private async Task DownloadAndInstallUpdateAsync(Uri downloadUri, string expectedHash, long expectedSize, bool silent, bool useDelta, string version)
     {
         var updateDirectory = Path.Combine(_dataDirectory, "Updates");
         Directory.CreateDirectory(updateDirectory);
         var safeVersion = string.Concat(version.Where(char.IsLetterOrDigit));
-        var installerPath = Path.Combine(updateDirectory, "Arya-Setup-" + safeVersion + ".exe");
+        var updateFileName = useDelta ? "Arya-Delta-" + safeVersion + ".zip" : "Arya-Setup-" + safeVersion + ".exe";
+        var installerPath = Path.Combine(updateDirectory, updateFileName);
         var partialPath = installerPath + ".download";
         var metadataPath = installerPath + ".json";
         _updateDownloadCts?.Dispose();
@@ -471,7 +472,7 @@ public sealed class MainWindow : Form
             start.ArgumentList.Add(installerPath);
             start.ArgumentList.Add(AppContext.BaseDirectory);
             start.ArgumentList.Add(expectedHash);
-            start.ArgumentList.Add("--installer");
+            if (!useDelta) start.ArgumentList.Add("--installer");
             if (_lanMode) start.ArgumentList.Add("--lan");
             if (silent) start.ArgumentList.Add("--silent");
             _ = Process.Start(start) ?? throw new InvalidOperationException("موتور به‌روزرسانی آریا اجرا نشد.");
