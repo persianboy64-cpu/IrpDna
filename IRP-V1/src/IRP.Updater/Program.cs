@@ -65,6 +65,32 @@ if (args.Length < 4)
     return 0;
 }
 
+// Never run the updater from the installation directory: the installer must be able
+// to replace AryaUpdater.exe while this process is applying the update.
+if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
+{
+    var currentUpdater = Environment.ProcessPath
+        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+    var stagingRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Updater",
+        Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(stagingRoot);
+    var stagedUpdater = Path.Combine(stagingRoot, "AryaUpdater.exe");
+    File.Copy(currentUpdater, stagedUpdater, overwrite: false);
+
+    var stagedStart = new ProcessStartInfo(stagedUpdater)
+    {
+        UseShellExecute = true,
+        WorkingDirectory = stagingRoot
+    };
+    foreach (var argument in args) stagedStart.ArgumentList.Add(argument);
+    stagedStart.ArgumentList.Add("--staged-updater");
+    _ = Process.Start(stagedStart)
+        ?? throw new InvalidOperationException("نسخه مستقل ابزار به‌روزرسانی اجرا نشد.");
+    return 0;
+}
+
 if (!int.TryParse(args[0], out var parentPid))
 {
     MessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
