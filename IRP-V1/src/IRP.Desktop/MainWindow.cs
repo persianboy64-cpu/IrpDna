@@ -19,7 +19,7 @@ public sealed class MainWindow : Form
     private readonly ToolStripButton _cancelUpdate = new("✕") { ToolTipText = "لغو دانلود به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _rollbackUpdate = new("بازگشت به نسخه پایدار قبلی") { ToolTipText = "بازگردانی نسخه قبلی آریا به‌صورت آفلاین", Visible = false };
-    private readonly ToolStripButton _diagnosticsButton = new("گزارش خطایابی") { ToolTipText = "مشاهده و خروجی گزارش خطایابی" };
+    private readonly ToolStripButton _diagnosticsButton = new("خطایابی آنلاین") { ToolTipText = "مشاهده و خروجی گزارش خطایابی" };
     private CancellationTokenSource? _updateDownloadCts;
     private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
@@ -791,7 +791,7 @@ if ($LASTEXITCODE -le 7) {
         {
             var summary = JsonSerializer.Serialize(DiagnosticService.GetSummary(), new JsonSerializerOptions { WriteIndented = true });
             var choice = MessageBox.Show(this,
-                "مرکز خطایابی فعال است. گزارش‌ها شامل رویدادهای برنامه و خطاهای فنی هستند.\n\n" + summary
+                "مرکز خطایابی آنلاین فعال است. رخدادها و خطاهای فنی به‌صورت خودکار از طریق HTTPS به سرور پشتیبانی ارسال می‌شوند. مقادیر فرم‌ها، رمزها و اطلاعات حساس از گزارش ارسالی حذف می‌شوند.\n\n" + summary
                 + "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها",
                 "مرکز خطایابی آریا", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.Yes)
