@@ -429,7 +429,7 @@ public sealed class MainWindow : Form
     }
 
     private string RollbackDirectory => Path.Combine(_dataDirectory, "Updates", "PreviousStable");
-    private string RollbackVersionPath => Path.Combine(RollbackDirectory, "version.txt");
+    private string RollbackVersionPath => Path.Combine(Path.GetDirectoryName(RollbackDirectory)!, "PreviousStable.version");
 
     private void UpdateRollbackButton()
     {
@@ -465,11 +465,12 @@ public sealed class MainWindow : Form
             }
 
             var current = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "نامشخص";
-            File.WriteAllText(Path.Combine(temporary, "version.txt"), current);
+
             var old = RollbackDirectory + ".old";
             if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
             if (Directory.Exists(RollbackDirectory)) Directory.Move(RollbackDirectory, old);
             Directory.Move(temporary, RollbackDirectory);
+            File.WriteAllText(RollbackVersionPath, current);
             if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
             UpdateRollbackButton();
         }
@@ -490,15 +491,16 @@ public sealed class MainWindow : Form
         if (answer != DialogResult.Yes) return;
 
         var scriptPath = Path.Combine(Path.GetDirectoryName(RollbackDirectory)!, "rollback-previous.ps1");
-        var script = @"
+        var script = """
 param([string]$InstallDirectory, [string]$BackupDirectory)
 Start-Sleep -Seconds 3
-& \"$env:SystemRoot\\System32\\robocopy.exe\" $BackupDirectory $InstallDirectory /MIR /R:3 /W:2
+& "$env:SystemRoot\System32\robocopy.exe" $BackupDirectory $InstallDirectory /MIR /R:3 /W:2
 if ($LASTEXITCODE -le 7) {
     Start-Process (Join-Path $InstallDirectory 'AryaContractorManagement.exe')
 } else {
-    Set-Content -Path (Join-Path $BackupDirectory 'rollback-error.txt') -Value \"Robocopy exit code: $LASTEXITCODE\"
-}";
+    Set-Content -Path (Join-Path $BackupDirectory 'rollback-error.txt') -Value "Robocopy exit code: $LASTEXITCODE"
+}
+""";
         File.WriteAllText(scriptPath, script);
         var start = new ProcessStartInfo("powershell.exe")
         {
