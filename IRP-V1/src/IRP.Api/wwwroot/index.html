@@ -1134,7 +1134,7 @@ function scheduleUnifiedHistoryRefresh(){
  clearTimeout(unifiedHistoryRefreshTimer);
  unifiedHistoryRefreshTimer=setTimeout(()=>{if(document.visibilityState==='visible')loadUnifiedHistory(false)},220);
 }
-let unifiedHistoryRows=[],filteredHistoryRows=[],historyPage=0,historyPageSize=50,historySortKey='id',historySortDesc=true;
+let unifiedHistoryRows=[],filteredHistoryRows=[],historyPage=0,historyPageSize=50,historySortKey='occurredAtUtc',historySortDesc=true;
 const historyTypeLabels={weight:'عملیات وزنی',hours:'ساعات کارکرد',fuel:'سوخت'};
 const historyActionLabels={create:'ثبت جدید',update:'ویرایش',delete:'حذف',legacy:'ثبت قبلی'};
 function historySnapshot(row){try{return JSON.parse(row.afterJson||row.beforeJson||'{}')}catch{return {}}}
@@ -1237,7 +1237,7 @@ function renderRecords(rows){
 }
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results.every(Boolean))toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editWeightOperation(id){
- const x=records.find(r=>r.id===id);if(!x)return;
+ const x=records.find(r=>Number(r.id)===Number(id));if(!x)return;
  editingWeightId=id;go('weight');const f=$('weightForm');
  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.baseCategoryName.value=x.baseCategoryName||'';
  f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);f.elements.services.value=x.services;
