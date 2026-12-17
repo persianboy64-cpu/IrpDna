@@ -117,7 +117,7 @@ async function seedPersistentDemoData() {
     return r.json().catch(() => null);
   };
   const prefix = 'DEMO_';
-  const date = '2026-10-01';
+  const date = '2026-11-01';
   let contractors = await get('/api/contractors');
   for (let i = 1; i <= 3; i++) {
     const name = prefix + 'پیمانکار_' + String(i).padStart(2, '0');
@@ -187,22 +187,16 @@ async function seedPersistentDemoData() {
   assert.equal(demoMappings.length, 5, 'Expected exactly five DEMO_ base mappings');
 
   let rates = await get('/api/rates');
-  const rateSpecs = [
-    { effectiveDate: date, deviceCode: '', rateType: 'وزنی', amount: 731234 },
-    ...demoDevices.slice(0, 4).map((d, i) => ({
-      effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
-    }))
-  ];
+  const rateSpecs = demoDevices.slice(0, 5).map((d, i) => ({
+    effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
+  }));
   for (const spec of rateSpecs) {
     if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType && Number(x.amount) === spec.amount)) {
       await post('/api/rates', spec);
       rates = await get('/api/rates');
     }
   }
-  const demoRates = rates.filter(x =>
-    x.deviceCode.startsWith(prefix) ||
-    (x.deviceCode === '' && x.effectiveDate === date && Number(x.amount) === 731234)
-  );
+  const demoRates = rates.filter(x => x.deviceCode.startsWith(prefix));
   assert.equal(demoRates.length, 5, 'Expected exactly five DEMO_ rates including the marked general rate');
 
   let weights = await get('/api/operations/weight');
@@ -210,9 +204,9 @@ async function seedPersistentDemoData() {
     const device = demoDevices[i % demoDevices.length];
     const sourceReference = 'DEMO_SEED_W_' + String(i + 1).padStart(4, '0');
     if (!weights.some(x => x.sourceReference === sourceReference)) {
-      const day = String((i % 30) + 1).padStart(2, '0');
+      const day = String((i % 18) + 1).padStart(2, '0');
       await post('/api/operations/weight', {
-        operationDate: '2026-11-' + day,
+        operationDate: '2026-12-' + day,
         deviceCode: device.code,
         baseName: '',
         baseCategoryName: demoCategories[i % demoCategories.length].name,
@@ -230,7 +224,7 @@ async function seedPersistentDemoData() {
   let hours = await get('/api/operations/hours');
   for (let i = 0; i < 40; i++) {
     const deviceIndex = i % 10;
-    const day = String(3 + Math.floor(i / 10) * 6).padStart(2, '0');
+    const day = String(2 + Math.floor(i / 10) * 4).padStart(2, '0');
     const device = demoDevices[deviceIndex];
     const operationDate = '2026-11-' + day;
     if (!hours.some(x => x.deviceCode === device.code && x.operationDate === operationDate)) {
@@ -248,7 +242,7 @@ async function seedPersistentDemoData() {
   for (let i = 0; i < 45; i++) {
     const deviceIndex = i < 44 ? Math.floor(i / 4) : 11;
     const cycle = i < 44 ? i % 4 : 0;
-    const day = String(4 + cycle * 7).padStart(2, '0');
+    const day = String(1 + cycle * 4).padStart(2, '0');
     const device = demoDevices[deviceIndex];
     const operationDate = '2026-11-' + day;
     if (!fuel.some(x => x.deviceCode === device.code && x.operationDate === operationDate)) {
@@ -337,7 +331,13 @@ try {
   await check('Dashboard renders with seeded data and remains safe when its root is absent', async () => {
     await page.evaluate(() => go('dashboard'));
     await page.waitForFunction(() => document.querySelectorAll('#page-dashboard .arya-kpi').length === 5);
-    await page.evaluate(() => loadExecutiveDashboard(false));
+    await page.evaluate(() => {
+      const year = document.querySelector('#dashYear');
+      const month = document.querySelector('#dashMonth');
+      if (year && [...year.options].some(x => x.value === '1405')) year.value = '1405';
+      if (month) month.value = '';
+      return loadExecutiveDashboard(false);
+    });
     await page.waitForFunction(() => {
       const value = document.querySelector('#dkWeight')?.textContent?.trim() || '';
       return value !== '' && value !== '۰' && value !== '0';
