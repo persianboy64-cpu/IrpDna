@@ -1670,4 +1670,29 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  else{scan(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.body,{childList:true,subtree:true})}
 })();
 </script>
+<style id="settings-compact-layout">
+/* Compact settings cards, form controls and quick actions */
+.settings-home-grid{gap:14px;margin-top:10px;margin-bottom:22px}
+.settings-home-card{min-height:176px;border-radius:17px}
+.settings-card-main{padding:16px 104px 16px 16px}
+.settings-card-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:72px;height:72px;border-radius:19px}
+.settings-card-icon svg{width:43px;height:43px}
+.settings-card-action{left:12px;top:12px;width:38px;height:38px;border-radius:11px}
+.settings-card-action svg{width:20px;height:20px}
+.field input,.field select{min-height:32px;padding:6px 9px;font-size:11px;border-radius:7px}
+.field textarea,textarea{min-height:64px;padding:7px 9px;font-size:11px}
+.toolbar input,.toolbar select{min-height:30px;padding:6px 8px;font-size:10px}
+.search-select-input{min-height:32px;padding:6px 9px;font-size:11px;border-radius:7px}
+.settings-card-main:focus-visible{outline-offset:-3px}
+@media(max-width:760px){
+ .settings-home-grid{gap:9px}
+ .settings-home-card{min-height:128px;border-radius:13px}
+ .settings-card-main{padding:12px 78px 12px 10px}
+ .settings-card-icon{right:10px;width:56px;height:56px;border-radius:14px}
+ .settings-card-icon svg{width:33px;height:33px}
+ .settings-card-action{left:8px;top:8px;width:32px;height:32px;border-radius:9px}
+ .settings-card-action svg{width:17px;height:17px}
+}
+@media(max-width:390px){.settings-home-card{min-height:120px}}
+</style>
 </body></html>
