@@ -498,7 +498,10 @@ public sealed class MainWindow : Form
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
             _updateDetails.Text = "نصب‌کننده مستقل نسخه " + version + " اجرا شد";
-            _status.Text = "نصب‌کننده مستقل، بستن برنامه و نصب نسخه جدید را مدیریت می‌کند.";
+            _status.Text = "نصب‌کننده مستقل اجرا شد؛ آریا برای آزادسازی فایل‌ها به‌صورت ایمن بسته می‌شود.";
+            // Close gracefully so FormClosed stops the local API process tree and releases
+            // SQLite, WebView2, and application files before Inno Setup replaces them.
+            BeginInvoke(new Action(Close));
         }
         catch
         {
