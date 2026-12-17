@@ -245,9 +245,9 @@ catch (Exception ex)
     if (!forceStopRetry)
     {
         var choice = PersianFormMessageBox.Show(
-            "به‌روزرسانی با مانع روبه‌رو شد:\\n\\n" + ex.Message +
-            "\\n\\nگزارش فنی: " + logPath +
-            "\\n\\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای نصب\\nخیر: لغو به‌روزرسانی و حفظ نسخه فعلی",
+            "به‌روزرسانی با مانع روبه‌رو شد:\n\n" + ex.Message +
+            "\n\nگزارش فنی: " + logPath +
+            "\n\nبله: توقف اجباری فرایندهای متعلق به آریا و تلاش مجدد برای نصب\nخیر: لغو به‌روزرسانی و حفظ نسخه فعلی",
             "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
         if (choice == DialogResult.Yes)
@@ -277,8 +277,8 @@ catch (Exception ex)
             catch (Exception retryError)
             {
                 PersianFormMessageBox.Show(
-                    "توقف اجباری یا اجرای تلاش مجدد ناموفق بود.\\n\\n" + retryError.Message +
-                    "\\n\\nنسخه فعلی تا حد امکان بازگردانی شده است.",
+                    "توقف اجباری یا اجرای تلاش مجدد ناموفق بود.\n\n" + retryError.Message +
+                    "\n\nنسخه فعلی تا حد امکان بازگردانی شده است.",
                     "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
@@ -286,8 +286,8 @@ catch (Exception ex)
     }
 
     PersianFormMessageBox.Show(
-        "به‌روزرسانی انجام نشد.\\n\\nعلت: " + ex.Message +
-        "\\n\\nنسخه فعلی تا حد امکان بازگردانی شده است. گزارش فنی: " + logPath,
+        "به‌روزرسانی انجام نشد.\n\nعلت: " + ex.Message +
+        "\n\nنسخه فعلی تا حد امکان بازگردانی شده است. گزارش فنی: " + logPath,
         "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 1;
 }
@@ -305,7 +305,9 @@ void BackupBeforeChange(string relative, string destination)
 static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
 {
     var appProcesses = GetAryaProcesses(installDirectory, parentPid);
-    if (appProcesses.Count == 0) return true;
+    var hasAppProcesses = appProcesses.Count > 0;
+    foreach (var process in appProcesses) process.Dispose();
+    if (!hasAppProcesses) return true;
 
     var ready = false;
     string? failureReason = null;
@@ -349,7 +351,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
     {
         var force = PersianFormMessageBox.Show(
             (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
-            "\\n\\nبرای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا لغو را انتخاب کنید. اگر از وضعیت اطلاعات مطمئن هستید، می‌توانید توقف اجباری تمام فرایندهای آریا و ادامه نصب را انتخاب کنید.\\n\\nبله: توقف اجباری و ادامه نصب\\nخیر: لغو به‌روزرسانی",
+            "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا لغو را انتخاب کنید. اگر از وضعیت اطلاعات مطمئن هستید، می‌توانید توقف اجباری تمام فرایندهای آریا و ادامه نصب را انتخاب کنید.\n\nبله: توقف اجباری و ادامه نصب\nخیر: لغو به‌روزرسانی",
             "آماده‌سازی آریا برای به‌روزرسانی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (force != DialogResult.Yes) return false;
         await ForceStopAryaProcessesAsync(installDirectory, parentPid);
@@ -360,7 +362,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
         return true;
 
     var forceAfterReady = PersianFormMessageBox.Show(
-        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد.\\n\\nبله: توقف اجباری فرایندهای آریا و ادامه نصب\\nخیر: لغو به‌روزرسانی",
+        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد.\n\nبله: توقف اجباری فرایندهای آریا و ادامه نصب\nخیر: لغو به‌روزرسانی",
         "بسته‌شدن آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
     if (forceAfterReady != DialogResult.Yes) return false;
 
@@ -373,11 +375,18 @@ static async Task<bool> WaitForAryaExitAsync(string installDirectory, int parent
     var deadline = DateTime.UtcNow + timeout;
     while (DateTime.UtcNow < deadline)
     {
-        if (GetAryaProcesses(installDirectory, parentPid).Count == 0)
-            return true;
+        if (!HasAryaProcesses(installDirectory, parentPid)) return true;
         await Task.Delay(250);
     }
-    return GetAryaProcesses(installDirectory, parentPid).Count == 0;
+    return !HasAryaProcesses(installDirectory, parentPid);
+}
+
+static bool HasAryaProcesses(string installDirectory, int parentPid)
+{
+    var processes = GetAryaProcesses(installDirectory, parentPid);
+    var hasProcesses = processes.Count > 0;
+    foreach (var process in processes) process.Dispose();
+    return hasProcesses;
 }
 
 static async Task ForceStopAryaProcessesAsync(string installDirectory, int parentPid)
@@ -424,9 +433,22 @@ static List<Process> GetAryaProcesses(string installDirectory, int parentPid)
                 else
                     process.Dispose();
             }
-            catch
+            catch (System.ComponentModel.Win32Exception ex)
             {
+                var processId = process.Id;
+                var processName = process.ProcessName;
                 process.Dispose();
+                throw new InvalidOperationException(
+                    "نصب‌کننده اجازه بررسی مالکیت فرایند " + processName + " (شناسه " + processId +
+                    ") را ندارد؛ برای جلوگیری از بستن برنامه‌های دیگر، نصب متوقف شد.", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var processId = process.Id;
+                var processName = process.ProcessName;
+                process.Dispose();
+                throw new InvalidOperationException(
+                    "وضعیت فرایند " + processName + " (شناسه " + processId + ") قابل بررسی نیست.", ex);
             }
         }
     }
