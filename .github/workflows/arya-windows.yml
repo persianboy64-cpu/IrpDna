@@ -213,6 +213,7 @@ jobs:
             Arya-Offline-Windows-x64.zip
             Arya-Delta-Windows-x64.zip
             arya-update.json
+            artifacts/updater/AryaUpdater.exe
           if-no-files-found: error
           retention-days: 30
   publish-versioned-release:
@@ -252,3 +253,4 @@ jobs:
             release-assets/Arya-Offline-Windows-x64.zip
             release-assets/Arya-Delta-Windows-x64.zip
             release-assets/arya-update.json
+            release-assets/AryaUpdater.exe
