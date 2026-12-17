@@ -326,7 +326,10 @@ try {
       }
     }, deviceCode);
     if (mappingSetup?.mappingId) {
-      const mappingResponse = await page.evaluate(async id => fetch('/api/base-mappings/' + id, { method: 'DELETE' }), mappingSetup.mappingId);
+      const mappingResponse = await page.evaluate(async id => {
+        const response = await fetch('/api/base-mappings/' + id, { method: 'DELETE' });
+        return { ok: response.ok, status: response.status };
+      }, mappingSetup.mappingId);
       if (!mappingResponse.ok && mappingResponse.status !== 404) throw new Error('delete E2E base mapping ' + mappingResponse.status);
     }
     await go('devices');
