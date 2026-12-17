@@ -191,7 +191,7 @@ async function seedPersistentDemoData() {
     effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
   }));
   for (const spec of rateSpecs) {
-    if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType && Number(x.amount) === spec.amount)) {
+    if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType)) {
       await post('/api/rates', spec);
       rates = await get('/api/rates');
     }
