@@ -657,6 +657,21 @@ class FormBase{
  constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(b=>b.classList.add('irp-form-submit'));}
  static enhance(form){if(!form||form.dataset.formBase==='true')return form;return new this(form)}
  static enhanceAll(root=document){root.querySelectorAll('form').forEach(form=>{const C=['weightForm','hoursForm','fuelForm'].includes(form.id)?OperationForm:FormBase;C.enhance(form)})}
+ static create({id,fields=[],submitText='ذخیره'}) {
+  const form=document.createElement('form');if(id)form.id=id;form.className='irp-form-base';
+  const grid=document.createElement('div');grid.className='form-grid';
+  for(const field of fields){
+   const wrap=document.createElement('div');wrap.className='field';
+   const label=document.createElement('label');label.textContent=field.label||field.name||'';wrap.appendChild(label);
+   let input;
+   if(field.type==='select'){input=document.createElement('select');for(const option of field.options||[]){const item=document.createElement('option');item.value=option.value;item.textContent=option.label;input.appendChild(item)}}
+   else{input=document.createElement('input');input.type=field.type||'text';if(field.step)input.step=field.step;if(field.min!==undefined)input.min=field.min}
+   input.name=field.name||'';input.required=!!field.required;if(field.placeholder)input.placeholder=field.placeholder;wrap.appendChild(input);grid.appendChild(wrap);
+  }
+  form.appendChild(grid);const actions=document.createElement('div');actions.className='form-actions';
+  const submit=document.createElement('button');submit.type='submit';submit.className='btn irp-form-submit';submit.textContent=submitText;actions.appendChild(submit);form.appendChild(actions);
+  FormBase.enhance(form);return form;
+ }
 }
 class OperationForm extends FormBase{
  constructor(form){super(form);if(form)form.dataset.formFamily='operation'}
@@ -724,6 +739,11 @@ document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
 document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
 FormBase.enhanceAll();
+const formBaseObserver=new MutationObserver(changes=>changes.forEach(change=>change.addedNodes.forEach(node=>{
+ if(node.nodeType!==1)return;
+ if(node.matches?.('form'))FormBase.enhance(node);else FormBase.enhanceAll(node);
+})));
+formBaseObserver.observe(document.body,{childList:true,subtree:true});
 document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();e.stopImmediatePropagation();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
 async function fetchWithTimeout(url,opts={},timeoutMs=30000){
@@ -1136,8 +1156,13 @@ function renderUnifiedHistory(){
 }
 async function loadUnifiedHistory(showToast=false){
  try{
-  const x=await api('/api/operations/history?take=1000&skip=0');
-  unifiedHistoryRows=x.rows||[];filterUnifiedHistory();
+  const first=await api('/api/operations/history?take=1000&skip=0');
+  unifiedHistoryRows=[...(first.rows||[])];let offset=unifiedHistoryRows.length;
+  while(offset<Number(first.total||0)){
+   const next=await api('/api/operations/history?take=1000&skip='+offset);
+   const batch=next.rows||[];if(!batch.length)break;unifiedHistoryRows.push(...batch);offset+=batch.length;
+  }
+  filterUnifiedHistory();
   if(showToast)toast('سوابق جامع به‌روزرسانی شد.');
   return true;
  }catch(e){toast('دریافت سوابق جامع ناموفق بود: '+e.message);return false}
