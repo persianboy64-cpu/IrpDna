@@ -1778,14 +1778,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 /* Compact mine hero on phones: keep the dashboard data visible above the fold. */
 @media(max-width:620px){
- .arya-hero{min-height:88px;padding:10px 12px;gap:8px;margin-bottom:8px;border-radius:12px}
- .arya-hero h1{font-size:16px;margin:4px 0}
- .arya-hero p{font-size:8px;line-height:1.5;max-width:145px}
- .arya-hero small{font-size:8px}
- .arya-date{min-width:0;padding:5px 7px;gap:2px;border-radius:8px}
- .arya-date b{font-size:9px}
- .arya-date small{font-size:7px}
- .arya-art{width:60%;opacity:.32}
+ .content:has(#page-dashboard.active) .arya-hero{display:grid;grid-template-columns:minmax(0,1fr) 105px;align-items:center;gap:8px;height:94px;min-height:94px;max-height:94px;padding:8px 10px;margin-bottom:8px;border-radius:12px}
+ .content:has(#page-dashboard.active) .arya-hero-copy{min-width:0;width:100%;margin:0;text-align:center}
+ .content:has(#page-dashboard.active) .arya-hero-copy span{display:none}
+ .content:has(#page-dashboard.active) .arya-hero-copy h1{font-size:14px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}
+ .content:has(#page-dashboard.active) .arya-hero-copy p{font-size:7px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin:0}
+ .content:has(#page-dashboard.active) .arya-date{width:105px;min-width:0;padding:5px;gap:2px;border-radius:8px;grid-template-columns:1fr 23px}
+ .content:has(#page-dashboard.active) .arya-date b{font-size:9px;white-space:nowrap}
+ .content:has(#page-dashboard.active) .arya-date small{font-size:7px}
+ .content:has(#page-dashboard.active) .arya-date>span{display:none}
+ .content:has(#page-dashboard.active) .arya-refresh{width:23px;height:23px;font-size:17px}
+ .content:has(#page-dashboard.active) .arya-hero-scene{opacity:.28}
 }
 </style>
 </body></html>
