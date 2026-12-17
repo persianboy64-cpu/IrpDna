@@ -5,6 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>AryaContractorManagement</AssemblyName>
+    <!-- Embed the Arya brand icon in the Windows executable and taskbar identity. -->
     <ApplicationIcon>..\..\assets\arya.ico</ApplicationIcon>
     <RootNamespace>AryaContractorManagement</RootNamespace>
     <Nullable>enable</Nullable>
