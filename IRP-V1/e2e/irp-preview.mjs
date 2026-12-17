@@ -42,6 +42,21 @@ async function waitRow(selector, text, present = true) {
     return present ? found : !found;
   }, { selector, text, present });
 }
+
+// Exercise the visible searchable control; the native select is deliberately hidden.
+async function selectDropdown(selector, value) {
+  const select = page.locator(selector);
+  const wrap = select.locator('xpath=..');
+  const search = wrap.locator('.search-select-input');
+  if (await search.count()) {
+    await search.fill(String(value));
+    await wrap.locator('.search-select-option').filter({ hasText: String(value) }).first().click();
+    await page.waitForFunction(({ selector, value }) =>
+      document.querySelector(selector)?.value === String(value), { selector, value: String(value) });
+    return;
+  }
+  await select.selectOption(String(value));
+}
 async function cleanupTestData(prefix) {
   try {
     const get = async path => {
@@ -187,11 +202,11 @@ try {
     }, { cargoType, pellaName: pellaEdited, baseName: weightBase, categoryName: categoryEdited });
     await page.evaluate(() => loadBaseMappings());
     await go('weight');
-    await page.locator('#weightDevice').selectOption(deviceCode);
+    await selectDropdown('#weightDevice', deviceCode);
     assert.equal(await page.locator('#weightBase').count(), 0, 'Legacy base dropdown must be removed');
     const categoryOptions = await page.locator('#weightCategory option').evaluateAll(options => options.map(option => option.value));
     assert.ok(categoryOptions.includes(categoryEdited), 'Weight category dropdown must load active categories from the database');
-    await page.locator('#weightCategory').selectOption(categoryEdited);
+    await selectDropdown('#weightCategory', categoryEdited);
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#weightForm input[name=operationDate]', date);
     await page.locator('#weightForm [name=weight]').fill('10');
@@ -220,8 +235,8 @@ try {
     const form = page.locator('#rateForm');
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#rateForm input[name=effectiveDate]', date);
-    await form.locator('[name=deviceCode]').selectOption(deviceCode);
-    await form.locator('[name=rateType]').selectOption({ label: 'وزنی' });
+    await selectDropdown('#rateForm [name=deviceCode]', deviceCode);
+    await selectDropdown('#rateForm [name=rateType]', 'وزنی');
     await form.locator('[name=amount]').fill('500');
     await form.locator('button[type=submit]').click();
     await waitRow('#rateRows', deviceCode);
@@ -240,7 +255,7 @@ try {
     const form = page.locator('#hoursForm');
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#hoursForm input[name=operationDate]', date);
-    await form.locator('[name=deviceCode]').selectOption(deviceCode);
+    await selectDropdown('#hoursForm [name=deviceCode]', deviceCode);
     await form.locator('[name=regularHours]').fill('8');
     await form.locator('[name=overtimeHours]').fill('1');
     const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'POST');
@@ -269,7 +284,7 @@ try {
     const form = page.locator('#fuelForm');
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#fuelForm input[name=operationDate]', date);
-    await form.locator('[name=deviceCode]').selectOption(deviceCode);
+    await selectDropdown('#fuelForm [name=deviceCode]', deviceCode);
     await form.locator('[name=purchase]').fill('100');
     await form.locator('[name=consumption]').fill('10');
     const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/fuel') && r.request().method() === 'POST');
