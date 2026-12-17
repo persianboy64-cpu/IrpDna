@@ -44,11 +44,11 @@ public sealed class MainWindow : Form
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1024, 700);
         StartPosition = FormStartPosition.CenterScreen;
-        RightToLeft = RightToLeft.No;
+        RightToLeft = RightToLeft.Yes;
         BackColor = Color.FromArgb(16, 28, 51);
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
 
-        var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
+        var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White, RightToLeft = RightToLeft.Yes };
         _status.ForeColor = Color.White;
         strip.Items.Add(_status);
         strip.Items.Add(_updateProgress);
