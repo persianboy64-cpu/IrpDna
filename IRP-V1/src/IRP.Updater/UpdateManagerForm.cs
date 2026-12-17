@@ -167,7 +167,7 @@ internal sealed class UpdateManagerForm : Form
         var version = CurrentVersion;
         _current.Text = version.Major == 0 && version.Minor == 0
             ? "نسخه نصب‌شده: شناسایی نشد"
-            : "نسخه نصب‌شده: " + version.ToString(3);
+            : "نسخه نصب‌شده: " + PersianDigits(version.ToString(3));
         if (string.IsNullOrWhiteSpace(_installPath.Text))
             _status.Text = "پوشه نصب آریا شناسایی نشد؛ آن را انتخاب کنید.";
     }
@@ -191,7 +191,7 @@ internal sealed class UpdateManagerForm : Form
             if (!Version.TryParse(NormalizeVersion(_manifest.Version), out var latest))
                 throw new InvalidDataException("شماره نسخه منتشرشده معتبر نیست.");
             var current = CurrentVersion;
-            _latest.Text = "آخرین نسخه منتشرشده: " + latest.ToString(3);
+            _latest.Text = "آخرین نسخه منتشرشده: " + PersianDigits(latest.ToString(3));
             if (latest <= current)
             {
                 _status.Text = "این نصب از آخرین نسخه جدیدتر یا هم‌نسخه است.";
@@ -371,13 +371,27 @@ internal sealed class UpdateManagerForm : Form
 
     private static bool IsSha256(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
+    private static string PersianDigits(string value)
+    {
+        const string western = "0123456789";
+        const string persian = "۰۱۲۳۴۵۶۷۸۹";
+        return string.Create(value.Length, value, (buffer, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                var index = western.IndexOf(source[i]);
+                buffer[i] = index >= 0 ? persian[index] : source[i];
+            }
+        });
+    }
+
     private static string FormatBytes(long bytes)
     {
         string[] units = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
         double size = bytes;
         var unit = 0;
         while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
-        return size.ToString("0.0") + " " + units[unit];
+        return PersianDigits(size.ToString("0.0")) + " " + units[unit];
     }
 
     private sealed class UpdateManifest
