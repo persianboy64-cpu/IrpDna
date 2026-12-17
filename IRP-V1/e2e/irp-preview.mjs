@@ -122,7 +122,7 @@ async function seedPersistentDemoData() {
   for (let i = 1; i <= 3; i++) {
     const name = prefix + 'پیمانکار_' + String(i).padStart(2, '0');
     if (!contractors.some(x => x.name === name)) {
-      await post('/api/contractors', { name, address: 'محدوده معدن - داده آزمایشی', phone: '09120000000' });
+      await post('/api/contractors', { name, address: 'محدوده معدن - داده آزمایشی', phone: '09120000000', contractStartDate: '2026-01-01' });
       contractors = await get('/api/contractors');
     }
   }
