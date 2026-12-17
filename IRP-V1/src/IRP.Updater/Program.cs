@@ -77,7 +77,8 @@ try
                 WorkingDirectory = Path.GetDirectoryName(executable)!
             };
             foreach (var argument in args) elevated.ArgumentList.Add(argument);
-            Process.Start(elevated);
+            _ = Process.Start(elevated)
+                ?? throw new InvalidOperationException("اجرای نسخه دارای دسترسی مدیر آغاز نشد.");
             return 0;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -476,7 +477,15 @@ static List<Process> GetAryaProcesses(string installDirectory, int parentPid)
             try
             {
                 var executable = process.MainModule?.FileName;
-                if (string.IsNullOrWhiteSpace(executable)) { process.Dispose(); continue; }
+                if (string.IsNullOrWhiteSpace(executable))
+                {
+                    var processId = process.Id;
+                    var processName = process.ProcessName;
+                    process.Dispose();
+                    throw new InvalidOperationException(
+                        "مسیر اجرایی فرایند " + processName + " (شناسه " + processId +
+                        ") قابل شناسایی نیست؛ نصب‌کننده نمی‌تواند با اطمینان تشخیص دهد که این فرایند متعلق به آریا است.");
+                }
                 var fullPath = Path.GetFullPath(executable);
                 if (fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(fullPath, mainExecutable, StringComparison.OrdinalIgnoreCase))
