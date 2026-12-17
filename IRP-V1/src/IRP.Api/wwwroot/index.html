@@ -797,11 +797,11 @@ const api=async(path,opts={})=>{
    if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
    if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=(j.message||j.title||msg)+(j.requestId?' (شناسه پیگیری: '+j.requestId+')':'')}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
    if(r.status===204){
-    if(method!=='GET')scheduleDashboardRefresh();
+    if(method!=='GET'){scheduleDashboardRefresh();scheduleUnifiedHistoryRefresh();}
     return null;
    }
    const result=r.headers.get('content-type')?.includes('json')?await r.json():await r.blob();
-   if(method!=='GET')scheduleDashboardRefresh();
+   if(method!=='GET'){scheduleDashboardRefresh();scheduleUnifiedHistoryRefresh();}
    return result;
   }
   throw lastError||new Error('خطا در دریافت اطلاعات از سرور');
@@ -1104,6 +1104,12 @@ $('deviceForm').addEventListener('submit',async e=>{e.preventDefault();const f=n
 $('contractorStatusDate').value=localTodayIso();refreshDateControls();
 $('contractorForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={name:f.get('name'),phone:f.get('phone'),nationalId:f.get('nationalId'),address:f.get('address'),bankName:f.get('bankName'),accountNumber:f.get('accountNumber'),iban:f.get('iban'),contractStartDate:f.get('contractStartDate')||null,contractEndDate:f.get('contractEndDate')||null};const btn=$('saveContractorBtn');btn.disabled=true;try{if(editingContractorId){await api('/api/contractors/'+editingContractorId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast('اطلاعات پیمانکار ویرایش شد.')}else{await post('/api/contractors',payload);toast('پیمانکار ثبت شد.')}resetContractorForm();await loadContractors()}catch(err){toast(err.message)}finally{btn.disabled=false}});
 $('rateForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={effectiveDate:f.get('effectiveDate'),deviceCode:f.get('deviceCode'),rateType:f.get('rateType'),amount:Number(f.get('amount'))};try{await api(editingRateId?'/api/rates/'+editingRateId:'/api/rates',{method:editingRateId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingRateId?'تعرفه ویرایش شد.':'تعرفه ثبت شد.');editingRateId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت تعرفه';await loadRates()}catch(err){toast(err.message)}});
+let unifiedHistoryRefreshTimer=null;
+function scheduleUnifiedHistoryRefresh(){
+ if(!$('page-records')?.classList.contains('active'))return;
+ clearTimeout(unifiedHistoryRefreshTimer);
+ unifiedHistoryRefreshTimer=setTimeout(()=>{if(document.visibilityState==='visible')loadUnifiedHistory(false)},220);
+}
 let unifiedHistoryRows=[],filteredHistoryRows=[],historyPage=0,historyPageSize=50,historySortKey='id',historySortDesc=true;
 const historyTypeLabels={weight:'عملیات وزنی',hours:'ساعات کارکرد',fuel:'سوخت'};
 const historyActionLabels={create:'ثبت جدید',update:'ویرایش',delete:'حذف',legacy:'ثبت قبلی'};
@@ -1191,7 +1197,7 @@ function filterHourRows(){
 function renderHourRows(rows){
  $('hourRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+fmt(x.regularHours)+'</td><td>'+fmt(x.overtimeHours)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editHourOperation('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/hours/'+x.id+'&quot;,&quot;ساعات کارکرد&quot;,loadHours)">حذف</button></td></tr>').join('')||emptyRow(6);
 }
-async function loadRecords(){try{const q=new URLSearchParams();if($('recordFrom').value)q.set('from',$('recordFrom').value);if($('recordTo').value)q.set('to',$('recordTo').value);q.set('_refresh',String(Date.now()));records=await api('/api/operations/weight?'+q);renderRecords(records);return true}catch(e){toast('دریافت دوباره سوابق عملیات ناموفق بود: '+e.message);return false}}
+async function loadRecords(){try{const q=new URLSearchParams();if($('recordFrom').value)q.set('from',$('recordFrom').value);if($('recordTo').value)q.set('to',$('recordTo').value);q.set('_refresh',String(Date.now()));records=await api('/api/operations/weight?'+q);filterRecords();return true}catch(e){toast('دریافت دوباره سوابق عملیات ناموفق بود: '+e.message);return false}}
 function renderRecords(rows){
  const body=$('recordRows');
  if(!body)return;
