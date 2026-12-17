@@ -224,12 +224,20 @@ public sealed class MainWindow : Form
         {
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
-            _status.Text = "بررسی یا دانلود به‌روزرسانی لغو شد.";
+            _cancelUpdate.Visible = false;
+            _stopUpdate.Visible = false;
+            _updateDownloadCts?.Dispose();
+            _updateDownloadCts = null;
+            _status.Text = "دانلود به‌روزرسانی لغو شد.";
         }
         catch (Exception ex)
         {
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
+            _cancelUpdate.Visible = false;
+            _stopUpdate.Visible = false;
+            _updateDownloadCts?.Dispose();
+            _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
             if (showNoUpdate) MessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -249,7 +257,7 @@ public sealed class MainWindow : Form
         _updateProgress.Style = ProgressBarStyle.Continuous;
         _updateProgress.Value = 0;
         _updateDetails.Text = expectedSize > 0 ? "۰٪ · " + FormatBytes(expectedSize) : "در حال دریافت";
-        _status.Text = silent ? "دریافت خودکار نصب‌کننده در پس‌زمینه..." : "در حال دریافت نصب‌کننده...";
+        _status.Text = "در حال دریافت نصب‌کننده در پس‌زمینه؛ برنامه قابل استفاده است.";
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, downloadUri);
