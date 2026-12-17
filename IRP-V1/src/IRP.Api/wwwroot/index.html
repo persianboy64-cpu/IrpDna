@@ -746,6 +746,51 @@ function requestDesktopUpdateCheck(){
  if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ جزئیات دریافت در نوار وضعیت پایین برنامه نمایش داده می‌شود.';toast('درخواست بررسی به‌روزرسانی ارسال شد.')}
  else{openSettingsDetail('updates');toast('بررسی به‌روزرسانی در نسخه دسکتاپ در دسترس است.')}
 }
+const ARYA_UPDATE_DRAFT_KEY='arya_update_form_draft_v1';
+function updateDraftControlKey(el,index){return index+'|'+el.tagName+'|'+(el.id||'')+'|'+(el.name||'')}
+function snapshotUpdateFormDrafts(){
+ const controls=[...document.querySelectorAll('input,textarea,select')];
+ const entries=controls.map((el,index)=>{
+  const type=(el.type||'').toLowerCase();
+  if(['password','file','hidden','submit','button','reset','image'].includes(type))return null;
+  let value;
+  if(el instanceof HTMLInputElement&&(type==='checkbox'||type==='radio'))value=el.checked;
+  else if(el instanceof HTMLSelectElement&&el.multiple)value=[...el.selectedOptions].map(option=>option.value);
+  else value=el.value;
+  return {key:updateDraftControlKey(el,index),tag:el.tagName,type,value};
+ }).filter(Boolean);
+ const snapshot={savedAt:Date.now(),entries};
+ const serialized=JSON.stringify(snapshot);
+ if(serialized.length>4_000_000)throw new Error('حجم اطلاعات فرم‌های باز بیش از ظرفیت ذخیره امن است؛ ابتدا فرم‌ها را ثبت کنید.');
+ localStorage.setItem(ARYA_UPDATE_DRAFT_KEY,serialized);
+}
+let aryaUpdateDraftSnapshot=null;
+const aryaUpdateDraftRestored=new Set();
+function restoreUpdateFormDrafts(){
+ if(!aryaUpdateDraftSnapshot){
+  try{aryaUpdateDraftSnapshot=JSON.parse(localStorage.getItem(ARYA_UPDATE_DRAFT_KEY)||'null')}catch{localStorage.removeItem(ARYA_UPDATE_DRAFT_KEY);return}
+  if(!aryaUpdateDraftSnapshot||!Array.isArray(aryaUpdateDraftSnapshot.entries))return;
+  if(Date.now()-Number(aryaUpdateDraftSnapshot.savedAt||0)>7*24*60*60*1000){localStorage.removeItem(ARYA_UPDATE_DRAFT_KEY);aryaUpdateDraftSnapshot=null;return}
+ }
+ const controls=[...document.querySelectorAll('input,textarea,select')];
+ for(let index=0;index<controls.length;index++){
+  const el=controls[index],key=updateDraftControlKey(el,index);
+  const entry=aryaUpdateDraftSnapshot.entries.find(item=>item.key===key);
+  if(!entry||aryaUpdateDraftRestored.has(key)||entry.tag!==el.tagName)continue;
+  if(el instanceof HTMLInputElement&&(entry.type==='checkbox'||entry.type==='radio'))el.checked=!!entry.value;
+  else if(el instanceof HTMLSelectElement&&el.multiple&&Array.isArray(entry.value)){
+   const selected=new Set(entry.value);[...el.options].forEach(option=>option.selected=selected.has(option.value));
+  }else if('value' in el)el.value=entry.value??'';
+  aryaUpdateDraftRestored.add(key);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ if(aryaUpdateDraftRestored.size>=aryaUpdateDraftSnapshot.entries.length){
+  localStorage.removeItem(ARYA_UPDATE_DRAFT_KEY);
+  aryaUpdateDraftSnapshot=null;
+  aryaUpdateDraftRestored.clear();
+ }
+}
 async function getOfflineQueueStatusForUpdate(){
  if(!('serviceWorker' in navigator))return {queued:0,failed:0};
  const registration=await navigator.serviceWorker.getRegistration();
@@ -778,8 +823,10 @@ if(window.chrome?.webview){
    const deadline=Date.now()+60000;
    while(apiInFlight>0&&Date.now()<deadline)await wait(100);
    if(apiInFlight>0)throw new Error('عملیات ذخیره‌سازی هنوز کامل نشده است.');
+   // Preserve open, unsubmitted form values locally before the desktop closes.
+   snapshotUpdateFormDrafts();
    // Browser storage writes are synchronous; pending API writes have now received their server responses.
-   try{localStorage.setItem('arya_update_last_prepare',new Date().toISOString())}catch{}
+   localStorage.setItem('arya_update_last_prepare',new Date().toISOString());
    window.chrome.webview.postMessage({type:'arya-update-ready',ok:true});
   }catch(error){
    aryaPreparingForUpdate=false;
@@ -1503,6 +1550,12 @@ async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابت�
   showShell(localStorage.getItem('irp_user')||'کاربر',currentUserRole);boot();
  }
 })();
+// Restore any unsubmitted form values saved immediately before an update.
+restoreUpdateFormDrafts();
+if(document.body){
+ const updateDraftObserver=new MutationObserver(()=>restoreUpdateFormDrafts());
+ updateDraftObserver.observe(document.body,{childList:true,subtree:true});
+}
 </script>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
