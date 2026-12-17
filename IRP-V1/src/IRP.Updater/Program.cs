@@ -309,6 +309,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
     if (!hasAppProcesses) return true;
 
     var ready = false;
+    var requestSent = false;
     string? failureReason = null;
     using (var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous))
     {
@@ -320,6 +321,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
             using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
             using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
             await writer.WriteLineAsync("PREPARE");
+            requestSent = true;
 
             // The full one-minute response window starts only after PREPARE is sent.
             using var readyTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
@@ -338,7 +340,9 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
         }
         catch (OperationCanceledException)
         {
-            failureReason = "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد.";
+            failureReason = requestSent
+                ? "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد."
+                : "نصب‌کننده نتوانست به سرویس ارتباط داخلی آریا متصل شود.";
         }
         catch (TimeoutException)
         {
