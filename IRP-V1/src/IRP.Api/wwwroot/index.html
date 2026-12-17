@@ -746,6 +746,19 @@ function requestDesktopUpdateCheck(){
  if(window.chrome?.webview){window.chrome.webview.postMessage({type:'arya-check-updates'});const state=$('desktopUpdateState');if(state)state.textContent='درخواست بررسی ارسال شد؛ جزئیات دریافت در نوار وضعیت پایین برنامه نمایش داده می‌شود.';toast('درخواست بررسی به‌روزرسانی ارسال شد.')}
  else{openSettingsDetail('updates');toast('بررسی به‌روزرسانی در نسخه دسکتاپ در دسترس است.')}
 }
+async function getOfflineQueueStatusForUpdate(){
+ if(!('serviceWorker' in navigator))return {queued:0,failed:0};
+ const registration=await navigator.serviceWorker.getRegistration();
+ const worker=navigator.serviceWorker.controller||registration?.active;
+ if(!worker)throw new Error('وضعیت صف عملیات آفلاین قابل بررسی نیست؛ صفحه را یک‌بار بازخوانی و دوباره تلاش کنید.');
+ return await new Promise((resolve,reject)=>{
+  const channel=new MessageChannel();
+  const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('پاسخ صف عملیات آفلاین دریافت نشد.'))},5000);
+  channel.port1.onmessage=event=>{clearTimeout(timeout);channel.port1.close();resolve(event.data||{})};
+  try{worker.postMessage({type:'GET_QUEUE_STATUS'},[channel.port2])}
+  catch(error){clearTimeout(timeout);channel.port1.close();reject(error)}
+ });
+}
 if(window.chrome?.webview){
  const updatePanel=$('desktopUpdateSettings');if(updatePanel)updatePanel.hidden=false;
  window.chrome.webview.addEventListener('message',event=>{
@@ -759,6 +772,9 @@ if(window.chrome?.webview){
   document.documentElement.dataset.updatePreparing='true';
   if(document.body)document.body.inert=true;
   try{
+   const queueStatus=await getOfflineQueueStatusForUpdate();
+   const queued=Number(queueStatus.queued||0),failed=Number(queueStatus.failed||0);
+   if(queued>0||failed>0)throw new Error('برای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا عملیات آفلاین را همگام‌سازی و موارد ناموفق را بررسی کنید. در صف: '+queued+'، ناموفق: '+failed);
    const deadline=Date.now()+60000;
    while(apiInFlight>0&&Date.now()<deadline)await wait(100);
    if(apiInFlight>0)throw new Error('عملیات ذخیره‌سازی هنوز کامل نشده است.');
