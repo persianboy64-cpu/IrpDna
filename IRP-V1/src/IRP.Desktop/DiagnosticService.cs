@@ -19,12 +19,52 @@ internal static class DiagnosticService
     private static readonly Stopwatch Uptime = Stopwatch.StartNew();
     private static string CurrentLog => Path.Combine(Root, "arya-" + DateTime.UtcNow.ToString("yyyyMMdd") + ".jsonl");
 
-    public static string DirectoryPath => Root;
+    private static readonly string ConsentPath = Path.Combine(Root, "cloud-consent.json");
+    private static bool _cloudEnabled;
 
-    public static void Start()
+    public static string DirectoryPath => Root;
+    public static bool CloudEnabled => _cloudEnabled;
+
+    public static bool RequestCloudConsent()
+    {
+        try
+        {
+            if (File.Exists(ConsentPath))
+            {
+                using var saved = JsonDocument.Parse(File.ReadAllText(ConsentPath));
+                if (saved.RootElement.TryGetProperty("enabled", out var enabled))
+                    return enabled.GetBoolean();
+            }
+        }
+        catch { }
+
+        var choice = MessageBox.Show(
+            "برای بهبود پایداری آریا، گزارش فنی نشست شامل زمان ورود و خروج، صفحه‌های بازشده، نوع عملیات ثبت/ویرایش/حذف، مسیر درخواست‌های سرور، مدت پاسخ و خطاهای فنی می‌تواند از طریق HTTPS به سرور پشتیبانی ارسال شود.\n\nمقادیر فرم‌ها، فایل‌های Excel، نام اشخاص، رمزها، توکن‌ها و محتوای رکوردهای کاری ارسال نمی‌شوند. گزارش محلی در رایانه باقی می‌ماند.\n\nآیا با ارسال این اطلاعات فنی موافق هستید؟",
+            "حریم خصوصی و گزارش خطایابی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        var consent = choice == DialogResult.Yes;
+        SaveCloudConsent(consent);
+        return consent;
+    }
+
+    public static void SaveCloudConsent(bool enabled)
+    {
+        _cloudEnabled = enabled;
+        try
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllText(ConsentPath, JsonSerializer.Serialize(new { enabled, updatedAtUtc = DateTimeOffset.UtcNow }),
+                new UTF8Encoding(false));
+        }
+        catch { }
+        DiagnosticCloudUploader.SetEnabled(enabled);
+        Record("diagnostics.consent.changed", new { enabled });
+    }
+
+    public static void Start(bool cloudEnabled)
     {
         Directory.CreateDirectory(Root);
-        DiagnosticCloudUploader.Start(SessionId, Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown");
+        _cloudEnabled = cloudEnabled;
+        DiagnosticCloudUploader.Start(SessionId, Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown", cloudEnabled);
         Record("application.start", new
         {
             sessionId = SessionId,
@@ -36,6 +76,12 @@ internal static class DiagnosticService
             culture = System.Globalization.CultureInfo.CurrentCulture.Name
         });
         CleanupOldLogs();
+    }
+
+    public static async Task StopAsync()
+    {
+        Record("application.stop", new { uptimeSeconds = (long)Uptime.Elapsed.TotalSeconds });
+        await DiagnosticCloudUploader.StopAsync();
     }
 
     public static void Record(string name, object? details = null, string level = "info")
@@ -121,16 +167,42 @@ internal static class DiagnosticCloudUploader
     private static string _sessionId = "";
     private static string _version = "";
     private static int _sending;
+    private static volatile bool _enabled;
 
-    public static void Start(string sessionId, string version)
+    public static void Start(string sessionId, string version, bool enabled)
     {
         _sessionId = sessionId;
         _version = version;
-        _timer ??= new System.Threading.Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
+        SetEnabled(enabled);
+    }
+
+    public static void SetEnabled(bool enabled)
+    {
+        _enabled = enabled;
+        if (enabled)
+            _timer ??= new System.Threading.Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
+        else
+        {
+            _timer?.Dispose();
+            _timer = null;
+            while (Queue.TryDequeue(out _)) { }
+        }
+    }
+
+    public static async Task StopAsync()
+    {
+        _timer?.Dispose();
+        _timer = null;
+        if (_enabled)
+        {
+            for (var attempt = 0; attempt < 3 && !Queue.IsEmpty; attempt++)
+                await FlushAsync();
+        }
     }
 
     public static void Enqueue(string name, string level, object? details)
     {
+        if (!_enabled) return;
         try
         {
             var safeDetails = Sanitize(details);
@@ -142,7 +214,7 @@ internal static class DiagnosticCloudUploader
 
     private static async Task FlushAsync()
     {
-        if (Interlocked.Exchange(ref _sending, 1) != 0) return;
+        if (!_enabled || Interlocked.Exchange(ref _sending, 1) != 0) return;
         try
         {
             var batch = new List<CloudDiagnosticEvent>(50);
