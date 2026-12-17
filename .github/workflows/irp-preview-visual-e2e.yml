@@ -1,0 +1,79 @@
+name: IRP preview visual browser E2E
+
+on:
+  push:
+    branches: ["irp-v1-visual-e2e"]
+    paths:
+      - "IRP-V1/e2e/**"
+      - ".github/workflows/irp-preview-visual-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irp-preview-visual-e2e-fixed
+  cancel-in-progress: true
+
+jobs:
+  visual-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      IRP_BASE_URL: https://irp-v1-preview.onrender.com
+      IRP_E2E_HEADLESS: "false"
+      IRP_E2E_VISUAL: "true"
+    steps:
+      - name: Checkout visual test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Wait for preview API and database
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null; then
+              echo "Preview API, database and web build are ready."
+              break
+            fi
+            if [ "$i" -eq 36 ]; then
+              echo "Preview service did not become ready."
+              exit 1
+            fi
+            sleep 10
+          done
+          curl --fail --silent "$IRP_BASE_URL/api/auth/preview-status"
+          echo "Allowing the preview service to settle before browser CRUD."
+          sleep 60
+          curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null
+
+      - name: Install Chromium and virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npm install --no-save playwright@1.58.0
+          npx playwright install --with-deps chromium
+
+      - name: Run headed Chromium tests and capture visual evidence
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          xvfb-run -a --server-args="-screen 0 1600x1200x24" \
+            node IRP-V1/e2e/irp-preview.mjs 2>&1 | tee artifacts/run.log
+
+      - name: Upload screenshots, video, trace and test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irp-preview-visual-evidence
+          path: |
+            artifacts/
+            playwright-failure.png
+          if-no-files-found: warn
+          retention-days: 14
