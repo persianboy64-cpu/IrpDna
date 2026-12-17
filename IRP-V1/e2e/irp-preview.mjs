@@ -337,20 +337,34 @@ try {
     console.log(JSON.stringify({ persistentDemoSeed: seeded }));
   });
 
-  await check('Settings hub labels and general settings load correctly', async () => {
+  await check('Full-screen settings hub, general settings and close controls work', async () => {
     await go('settings');
+    const frame = await page.locator('#page-settings').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return { position: getComputedStyle(el).position, width: r.width, height: r.height, viewportWidth: innerWidth, viewportHeight: innerHeight };
+    });
+    assert.equal(frame.position, 'fixed', 'Settings must open as a full-screen overlay');
+    assert.ok(frame.width >= frame.viewportWidth - 2 && frame.height >= frame.viewportHeight - 2, 'Settings overlay does not cover the viewport');
+    await page.locator('#settingsCloseHome').waitFor({ state: 'visible' });
     const labels = await page.locator('.settings-card-copy b').allTextContents();
     assert.deepEqual(labels, ['عمومی و محاسبات', 'حساب و امنیت', 'ظاهر و تجربه کاربری', 'به‌روزرسانی']);
     await page.locator('.settings-card-main').filter({ hasText: 'عمومی و محاسبات' }).click();
     await page.locator('#settingsDetailGeneral').waitFor({ state: 'visible' });
+    await page.locator('#settingsCloseDetail').waitFor({ state: 'visible' });
+    const motion = await page.evaluate(() => ({ mode: document.documentElement.dataset.motion, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }));
+    const animated = await page.locator('#settingsDetailView').evaluate(el => el.classList.contains('settings-view-enter'));
+    assert.ok(animated || motion.mode === 'none' || motion.reduced, 'Settings detail transition did not honor motion preferences');
     const settings = await (await context.request.get(baseURL + '/api/settings')).json();
     await page.waitForFunction(name => document.querySelector('#settingCompanyName')?.value === name, settings.companyName);
     assert.equal(await page.locator('#settingCalendar').inputValue(), settings.calendarType);
     assert.equal(await page.locator('#settingWeightUnit').inputValue(), settings.weightUnit);
     assert.equal(await page.locator('#settingCurrency').inputValue(), settings.currencyUnit);
     assert.equal(Number(await page.locator('#settingRetention').inputValue()), Number(settings.retentionPercent));
-    await page.locator('.settings-back').click();
-    await page.locator('#settingsHomeView').waitFor({ state: 'visible' });
+    await page.locator('#settingsCloseDetail').click();
+    await page.locator('#page-dashboard').waitFor({ state: 'visible' });
+    await go('settings');
+    await page.locator('#settingsCloseHome').click();
+    await page.locator('#page-dashboard').waitFor({ state: 'visible' });
   });
 
   await check('Security and update settings open with the correct preview options', async () => {
@@ -360,10 +374,14 @@ try {
     await page.locator('#selfPasswordForm').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#settingsUsersPanel').evaluate(el => el.hidden), true,
       'User administration must remain hidden in the preview Manager role');
-    await page.locator('.settings-back').click();
+    await page.locator('#settingsCloseDetail').click();
+    await page.locator('#page-dashboard').waitFor({ state: 'visible' });
+    await go('settings');
     await page.locator('.settings-card-main').filter({ hasText: 'به‌روزرسانی' }).click();
     await page.locator('#settingsDetailUpdates').waitFor({ state: 'visible' });
     await page.locator('#webUpdateInfo').waitFor({ state: 'visible' });
+    await page.locator('#settingsCloseDetail').click();
+    await page.locator('#page-dashboard').waitFor({ state: 'visible' });
   });
 
   await check('Appearance settings persist across reload and can be restored', async () => {
