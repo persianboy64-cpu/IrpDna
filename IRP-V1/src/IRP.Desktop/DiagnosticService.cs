@@ -117,7 +117,7 @@ internal static class DiagnosticCloudUploader
     private static readonly ConcurrentQueue<CloudDiagnosticEvent> Queue = new();
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static Timer? _timer;
+    private static System.Threading.Timer? _timer;
     private static string _sessionId = "";
     private static string _version = "";
     private static int _sending;
@@ -126,7 +126,7 @@ internal static class DiagnosticCloudUploader
     {
         _sessionId = sessionId;
         _version = version;
-        _timer ??= new Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
+        _timer ??= new System.Threading.Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
     }
 
     public static void Enqueue(string name, string level, object? details)
