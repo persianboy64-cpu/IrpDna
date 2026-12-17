@@ -92,7 +92,7 @@ jobs:
           @'
           #define MyAppVersion "1.0.${{ github.run_number }}"
           [Setup]
-          AppId={{A4F5B6E1-5D8C-4D30-9A2C-ARYA2026}}
+          AppId={{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}}
           AppName=Arya Contractor Management
           AppVersion={#MyAppVersion}
           AppPublisher=Arya
@@ -118,7 +118,7 @@ jobs:
           Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"
           Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon
           [Run]
-          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait postinstall skipifsilent
+          Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Flags: nowait
           '@ | Set-Content -Encoding UTF8 AryaSetup.iss
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
@@ -292,4 +292,3 @@ jobs:
           files: |
             release-assets/Arya-Setup-Windows-x64.exe
             release-assets/arya-update.json
-            release-assets/AryaUpdater.exe
