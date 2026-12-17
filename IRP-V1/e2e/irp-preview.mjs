@@ -266,7 +266,7 @@ try {
     const createResponse = await createResponsePromise;
     assert.equal(createResponse.status(), 201, 'Hours create failed');
     const refreshResponsePromise = page.waitForResponse(r => new URL(r.url()).pathname === '/api/operations/hours' && r.request().method() === 'GET');
-    await page.locator('#page-hours button[onclick="loadHours()"]').click();
+    await page.locator('#page-hours').getByRole('button', { name: '↻ دریافت اطلاعات' }).click();
     const refreshResponse = await refreshResponsePromise;
     assert.equal(refreshResponse.status(), 200, 'Hours refresh failed');
     await waitRow('#hourRows', deviceCode);
