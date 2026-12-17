@@ -54,11 +54,26 @@ async function check(name, fn) {
   }
   console.log('PASS ' + name);
 }
+async function canClickInViewport(locator) {
+  return locator.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+    const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2));
+    const y = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+    const top = document.elementFromPoint(x, y);
+    return top === el || el.contains(top);
+  }).catch(() => false);
+}
+
 async function go(pageName) {
   const navButton = page.locator('.nav button[data-page="' + pageName + '"]');
-  if (await navButton.isVisible().catch(() => false)) {
+  const activePage = await page.locator('.page.active').getAttribute('id').catch(() => '');
+  if (pageName === 'settings' && activePage === 'page-settings') {
+    // The full-screen settings overlay covers the global sidebar; use its in-page navigation.
+    await page.evaluate(() => go('settings'));
+  } else if (await canClickInViewport(navButton)) {
     await navButton.click();
-  } else if (pageName === 'settings' && await page.locator('.arya-side-settings button').isVisible().catch(() => false)) {
+  } else if (pageName === 'settings' && await canClickInViewport(page.locator('.arya-side-settings button'))) {
     // Desktop dashboard intentionally hides the global sidebar; use its visible Settings shortcut.
     await page.locator('.arya-side-settings button').click();
   } else {
