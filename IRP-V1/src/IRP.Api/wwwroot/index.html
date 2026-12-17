@@ -234,6 +234,11 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .irp-form-base .field textarea{height:auto;min-height:72px;padding:8px 10px;resize:vertical}
 
 /* Compact icon-only actions in the global top bar */
+.top-theme-group{display:flex;align-items:center;gap:5px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft)}
+.top-actions .top-theme-btn{width:32px;height:32px;min-width:32px;border-color:transparent;background:transparent}
+.top-actions .top-theme-btn[aria-pressed=true]{background:var(--surface);border-color:var(--blue);color:var(--blue);box-shadow:0 2px 7px #10213b14}
+.top-actions .top-theme-btn svg{width:17px;height:17px}
+
 .top-icon-btn{width:36px;height:36px;min-width:36px;display:inline-grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
 .top-icon-btn:hover{background:var(--surface-soft);border-color:var(--blue);transform:translateY(-1px)}
 .top-icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -310,7 +315,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 </aside>
 <div class="menu-backdrop" id="menuBackdrop" onclick="closeMenu()" aria-hidden="true"></div>
 <main class="main">
- <header class="topbar"><div class="section-row"><button class="mobile-menu" id="mobileMenuButton" onclick="toggleMenu()" aria-label="باز کردن منو" aria-expanded="false">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><button class="btn secondary" id="installAppBtn" hidden onclick="installAryaApp()">نصب برنامه</button><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="avatar" id="avatar">م</div>
+ <header class="topbar"><div class="section-row"><button class="mobile-menu" id="mobileMenuButton" onclick="toggleMenu()" aria-label="باز کردن منو" aria-expanded="false">☰</button><div class="crumb"><b id="pageCrumb">داشبورد مدیریتی</b><span id="companyNameLabel"> / سامانه عملیات پیمانکار</span></div></div><div class="top-actions"><div class="status"><i class="dot"></i> اتصال به سرور برقرار است</div><div class="top-theme-group" role="group" aria-label="تنظیم سریع حالت نمایش"><button type="button" class="top-icon-btn top-theme-btn" data-quick-theme="light" aria-label="حالت روشن" title="روشن"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button><button type="button" class="top-icon-btn top-theme-btn" data-quick-theme="dark" aria-label="حالت تاریک" title="تاریک"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg></button><button type="button" class="top-icon-btn top-theme-btn" data-quick-theme="auto" aria-label="حالت خودکار" title="خودکار"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z"/></svg></button><button type="button" class="top-icon-btn top-theme-btn" data-quick-theme="system" aria-label="پیروی از سیستم" title="پیروی از سیستم"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></button></div>
 <button type="button" class="top-icon-btn" id="topbarUpdateButton" onclick="requestDesktopUpdateCheck()" aria-label="بررسی به‌روزرسانی" title="بررسی به‌روزرسانی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg></button>
 <button class="btn ghost" style="padding:8px 12px" onclick="logout()">خروج</button></div></header>
  <div class="content">
@@ -710,6 +715,7 @@ function setAppearanceMode(mode){if(!['light','dark','system','auto'].includes(m
 function setAppearanceSkin(skin){if(!['ocean','emerald','violet','amber','rose','graphite'].includes(skin)||appearanceState.skin===skin)return;const before={...appearanceState};appearanceState.skin=skin;localStorage.setItem('irp_theme_skin',skin);applyAppearance();queueSettingsUndo('رنگ‌بندی پوسته',()=>restoreAppearanceState(before))}
 function resetAppearance(){const before={...appearanceState};restoreAppearanceState({mode:'system',skin:'ocean'});queueSettingsUndo('پوسته',()=>restoreAppearanceState(before))}
 document.querySelectorAll('[data-theme-mode]').forEach(b=>b.addEventListener('click',()=>setAppearanceMode(b.dataset.themeMode)));
+document.querySelectorAll('[data-quick-theme]').forEach(b=>b.addEventListener('click',()=>setAppearanceMode(b.dataset.quickTheme)));
 document.querySelectorAll('[data-skin-choice]').forEach(b=>b.addEventListener('click',()=>setAppearanceSkin(b.dataset.skinChoice)));
 if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='system')applyAppearance()};if(systemThemeQuery.addEventListener)systemThemeQuery.addEventListener('change',onSystemThemeChange);else if(systemThemeQuery.addListener)systemThemeQuery.addListener(onSystemThemeChange)}
 applyAppearance();
