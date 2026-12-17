@@ -18,6 +18,7 @@ public sealed class MainWindow : Form
     private readonly ToolStripStatusLabel _updateDetails = new("") { AutoSize = true };
     private readonly ToolStripButton _cancelUpdate = new("✕") { ToolTipText = "لغو دانلود به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
+    private readonly ToolStripButton _rollbackUpdate = new("بازگشت به نسخه پایدار قبلی") { ToolTipText = "بازگردانی نسخه قبلی آریا به‌صورت آفلاین", Visible = false };
     private CancellationTokenSource? _updateDownloadCts;
     private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
@@ -50,10 +51,12 @@ public sealed class MainWindow : Form
         strip.Items.Add(_status);
         strip.Items.Add(_updateProgress);
         strip.Items.Add(_updateDetails);
+        strip.Items.Add(_rollbackUpdate);
         strip.Items.Add(_stopUpdate);
         strip.Items.Add(_cancelUpdate);
         _cancelUpdate.Click += (_, _) => CancelUpdateDownload();
         _stopUpdate.Click += (_, _) => CancelUpdateDownload();
+        _rollbackUpdate.Click += (_, _) => RollbackToPreviousVersion();
         Controls.Add(_web);
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
@@ -68,6 +71,7 @@ public sealed class MainWindow : Form
         try
         {
             Directory.CreateDirectory(_dataDirectory);
+            UpdateRollbackButton();
             _updatePreferences = LoadUpdatePreferences();
             _nextAutomaticCheckAt = DateTime.Now.AddSeconds(15);
             var serverDirectory = Path.Combine(AppContext.BaseDirectory, "LocalServer");
@@ -396,6 +400,7 @@ public sealed class MainWindow : Form
                 try { File.Delete(metadataPath); } catch { }
             }
 
+            CreateRollbackSnapshot();
             var start = new ProcessStartInfo(installerPath) { UseShellExecute = true, WorkingDirectory = updateDirectory };
             start.ArgumentList.Add("/SILENT");
             start.ArgumentList.Add("/SUPPRESSMSGBOXES");
@@ -422,6 +427,96 @@ public sealed class MainWindow : Form
     {
         _updateDownloadCts?.Cancel();
     }
+
+    private string RollbackDirectory => Path.Combine(_dataDirectory, "Updates", "PreviousStable");
+    private string RollbackVersionPath => Path.Combine(RollbackDirectory, "version.txt");
+
+    private void UpdateRollbackButton()
+    {
+        _rollbackUpdate.Visible = Directory.Exists(RollbackDirectory) &&
+            File.Exists(Path.Combine(RollbackDirectory, "AryaContractorManagement.exe"));
+        if (_rollbackUpdate.Visible && File.Exists(RollbackVersionPath))
+        {
+            var version = File.ReadAllText(RollbackVersionPath).Trim();
+            _rollbackUpdate.Text = "بازگشت به نسخه " + version;
+        }
+    }
+
+    private void CreateRollbackSnapshot()
+    {
+        var installDirectory = Path.GetFullPath(AppContext.BaseDirectory);
+        var parent = Path.GetDirectoryName(RollbackDirectory)!;
+        Directory.CreateDirectory(parent);
+        var temporary = RollbackDirectory + ".new-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(temporary);
+        try
+        {
+            foreach (var directory in Directory.EnumerateDirectories(installDirectory, "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(installDirectory, directory);
+                Directory.CreateDirectory(Path.Combine(temporary, relative));
+            }
+            foreach (var file in Directory.EnumerateFiles(installDirectory, "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(installDirectory, file);
+                var destination = Path.Combine(temporary, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination, overwrite: true);
+            }
+
+            var current = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "نامشخص";
+            File.WriteAllText(Path.Combine(temporary, "version.txt"), current);
+            var old = RollbackDirectory + ".old";
+            if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+            if (Directory.Exists(RollbackDirectory)) Directory.Move(RollbackDirectory, old);
+            Directory.Move(temporary, RollbackDirectory);
+            if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+            UpdateRollbackButton();
+        }
+        catch
+        {
+            try { if (Directory.Exists(temporary)) Directory.Delete(temporary, recursive: true); } catch { }
+            throw;
+        }
+    }
+
+    private void RollbackToPreviousVersion()
+    {
+        if (!Directory.Exists(RollbackDirectory)) return;
+        var version = File.Exists(RollbackVersionPath) ? File.ReadAllText(RollbackVersionPath).Trim() : "قبلی";
+        var answer = MessageBox.Show(this,
+            "نسخه فعلی آریا بسته می‌شود و نسخه پایدار " + version + " از نسخه پشتیبان محلی بازگردانی خواهد شد.\\n\\nاطلاعات پایگاه‌داده و داده‌های کاربر حفظ می‌شوند. ادامه می‌دهید؟",
+            "بازگشت به نسخه پایدار", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+        if (answer != DialogResult.Yes) return;
+
+        var scriptPath = Path.Combine(Path.GetDirectoryName(RollbackDirectory)!, "rollback-previous.ps1");
+        var script = @"
+param([string]$InstallDirectory, [string]$BackupDirectory)
+Start-Sleep -Seconds 3
+& \"$env:SystemRoot\\System32\\robocopy.exe\" $BackupDirectory $InstallDirectory /MIR /R:3 /W:2
+if ($LASTEXITCODE -le 7) {
+    Start-Process (Join-Path $InstallDirectory 'AryaContractorManagement.exe')
+} else {
+    Set-Content -Path (Join-Path $BackupDirectory 'rollback-error.txt') -Value \"Robocopy exit code: $LASTEXITCODE\"
+}";
+        File.WriteAllText(scriptPath, script);
+        var start = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(scriptPath)!
+        };
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-ExecutionPolicy");
+        start.ArgumentList.Add("Bypass");
+        start.ArgumentList.Add("-File");
+        start.ArgumentList.Add(scriptPath);
+        start.ArgumentList.Add(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        start.ArgumentList.Add(RollbackDirectory);
+        Process.Start(start) ?? throw new InvalidOperationException("ابزار بازگردانی نسخه قبلی اجرا نشد.");
+        Close();
+    }
+
 
     private string UpdatePreferencesPath => Path.Combine(_dataDirectory, "update-preferences.json");
 
