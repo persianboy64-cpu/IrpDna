@@ -216,7 +216,8 @@ try {
     await waitRow('#recordRows', deviceCode);
     const row = page.locator('#recordRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'ویرایش' }).click();
-    // Editing now loads the selected row into the form; submit the form to persist the changes.
+    // Wait for the asynchronous row fetch to populate the edit form before changing its values.
+    await page.waitForFunction(code => document.querySelector('#weightForm [name=deviceCode]')?.value === code, deviceCode);
     await page.locator('#weightForm [name=weight]').fill('12');
     await page.locator('#weightForm [name=services]').fill('2');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
