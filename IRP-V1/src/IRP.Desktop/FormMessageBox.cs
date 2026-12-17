@@ -9,6 +9,14 @@ namespace AryaContractorManagement;
 /// </summary>
 public static partial class FormMessageBox
 {
+    public static string PersianDigits(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return value ?? string.Empty;
+        return value.Replace('0', '۰').Replace('1', '۱').Replace('2', '۲').Replace('3', '۳')
+            .Replace('4', '۴').Replace('5', '۵').Replace('6', '۶').Replace('7', '۷')
+            .Replace('8', '۸').Replace('9', '۹');
+    }
+
     public static DialogResult Show(
         string text,
         string caption = "آریا",
@@ -23,7 +31,7 @@ public static partial class FormMessageBox
         MessageBoxButtons buttons = MessageBoxButtons.OK,
         MessageBoxIcon icon = MessageBoxIcon.Information)
     {
-        using var dialog = new PersianMessageDialog(text ?? string.Empty, caption ?? "آریا", buttons, icon);
+        using var dialog = new PersianMessageDialog(PersianDigits(text), PersianDigits(caption ?? "آریا"), buttons, icon);
         return owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
     }
 }
