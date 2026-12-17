@@ -90,7 +90,9 @@ public sealed class MainWindow : Form
                 WorkingDirectory = serverDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
             };
             start.Environment["ASPNETCORE_URLS"] = _lanMode ? "http://0.0.0.0:5187" : LocalUrl;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
@@ -106,6 +108,10 @@ public sealed class MainWindow : Form
             start.Environment["Cors__Origins__0"] = LocalUrl;
 
             _server = Process.Start(start) ?? throw new InvalidOperationException("سرویس محلی اجرا نشد.");
+            _server.OutputDataReceived += (_, e) => CaptureLocalServerLog(e.Data, "stdout");
+            _server.ErrorDataReceived += (_, e) => CaptureLocalServerLog(e.Data, "stderr");
+            _server.BeginOutputReadLine();
+            _server.BeginErrorReadLine();
             DiagnosticService.Record("local-server.started", new { processId = _server.Id });
             _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
             await WaitForServerAsync();
@@ -178,6 +184,20 @@ public sealed class MainWindow : Form
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static void CaptureLocalServerLog(string? line, string stream)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        var severity = line.StartsWith("fail:", StringComparison.OrdinalIgnoreCase) ||
+                       line.Contains("Unhandled exception", StringComparison.OrdinalIgnoreCase)
+            ? "error"
+            : line.StartsWith("warn:", StringComparison.OrdinalIgnoreCase) ? "warning" : "info";
+        var category = System.Text.RegularExpressions.Regex.Match(line, @"^(?:fail|warn|info|dbug):\\s+([^\\[]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value.Trim();
+        var exceptionType = System.Text.RegularExpressions.Regex.Match(line, @"\\b([A-Za-z_][A-Za-z0-9_.]*(?:Exception|Error))\\b").Groups[1].Value;
+        if (severity == "error" || severity == "warning" || !string.IsNullOrWhiteSpace(exceptionType))
+            DiagnosticService.Record("local-server.log", new { stream, severity, category, exceptionType },
+                severity == "error" ? "error" : "warning");
     }
 
     private async Task CheckForUpdatesAsync(bool showNoUpdate, bool automatic = false)
