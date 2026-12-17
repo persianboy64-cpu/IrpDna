@@ -35,13 +35,22 @@ page.on('dialog', async d => {
   else await d.accept();
 });
 
+async function captureVisualScreenshot(path, fullPage = true) {
+  try {
+    await page.screenshot({ path, fullPage, animations: 'disabled', timeout: 30000 });
+  } catch (error) {
+    console.warn('Screenshot fallback for ' + path + ': ' + error.message);
+    await page.screenshot({ path, fullPage: false, animations: 'disabled', timeout: 30000 });
+  }
+}
+
 async function check(name, fn) {
   await fn();
   checks.push(name);
   if (visualMode) {
     const index = String(checks.length).padStart(2, '0');
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || 'check';
-    await page.screenshot({ path: `${artifactDir}/screenshots/${index}-${slug}.png`, fullPage: true });
+    await captureVisualScreenshot(`${artifactDir}/screenshots/${index}-${slug}.png`, true);
   }
   console.log('PASS ' + name);
 }
@@ -312,7 +321,7 @@ try {
   await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#pageCrumb')?.textContent?.length > 0);
   checks.push('Preview app opens directly without login');
-  if (visualMode) await page.screenshot({ path: `${artifactDir}/screenshots/00-preview-app-open.png`, fullPage: true });
+  if (visualMode) await captureVisualScreenshot(`${artifactDir}/screenshots/00-preview-app-open.png`, false);
 
   await check('Persistent 300-record demo dataset is present across all sections', async () => {
     const seeded = await seedPersistentDemoData();
@@ -413,7 +422,7 @@ try {
       return groups.sort((a,b) => a.top - b.top).map(x => x.count);
     });
     assert.deepEqual(rows, [2, 3], 'Expected 2 KPI cards on the first row and 3 on the second; got ' + rows.join(','));
-    if (visualMode) await page.screenshot({ path: artifactDir + '/screenshots/dashboard-mobile-390.png', fullPage: true });
+    if (visualMode) await captureVisualScreenshot(artifactDir + '/screenshots/dashboard-mobile-390.png', false);
     await page.setViewportSize({ width: 1600, height: 1100 });
     await page.evaluate(() => go('dashboard'));
   });
@@ -697,8 +706,8 @@ try {
   if (errors.length) throw new Error('Browser/runtime errors:\n' + errors.join('\n'));
   console.log(JSON.stringify({ status: 'passed', runTag, checks, errors }, null, 2));
 } catch (error) {
-  await page.screenshot({ path: 'playwright-failure.png', fullPage: true }).catch(() => {});
-  if (visualMode) await page.screenshot({ path: `${artifactDir}/screenshots/failure.png`, fullPage: true }).catch(() => {});
+  await captureVisualScreenshot('playwright-failure.png', false).catch(() => {});
+  if (visualMode) await captureVisualScreenshot(`${artifactDir}/screenshots/failure.png`, false).catch(() => {});
   console.error(JSON.stringify({ status: 'failed', runTag, checks, errors, message: error.stack || String(error) }, null, 2));
   process.exitCode = 1;
 } finally {
