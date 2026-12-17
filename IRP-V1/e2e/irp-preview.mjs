@@ -99,6 +99,180 @@ async function cleanupTestData(prefix) {
     console.warn('E2E cleanup warning for ' + prefix + ': ' + e.message);
   }
 }
+
+/*
+ * Persistent preview dataset: exactly 300 linked DEMO_ records across all operational areas.
+ * These records are intentionally excluded from cleanupTestData(runTag) and remain in the preview DB.
+ */
+async function seedPersistentDemoData() {
+  const get = async path => {
+    const r = await context.request.get(baseURL + path);
+    if (!r.ok()) throw new Error('GET ' + path + ' ' + r.status());
+    return r.json();
+  };
+  const post = async (path, body, expected = [200, 201]) => {
+    const r = await context.request.post(baseURL + path, { data: body });
+    if (!expected.includes(r.status()))
+      throw new Error('POST ' + path + ' returned ' + r.status() + ': ' + (await r.text()).slice(0, 500));
+    return r.json().catch(() => null);
+  };
+  const prefix = 'DEMO_';
+  const date = '2026-10-01';
+  let contractors = await get('/api/contractors');
+  for (let i = 1; i <= 3; i++) {
+    const name = prefix + 'پیمانکار_' + String(i).padStart(2, '0');
+    if (!contractors.some(x => x.name === name)) {
+      await post('/api/contractors', { name, address: 'محدوده معدن - داده آزمایشی', phone: '09120000000' });
+      contractors = await get('/api/contractors');
+    }
+  }
+  const demoContractors = contractors.filter(x => x.name.startsWith(prefix)).slice(0, 3);
+  assert.equal(demoContractors.length, 3, 'Expected exactly three DEMO_ contractors');
+
+  let pellas = await get('/api/pellas');
+  for (let i = 1; i <= 5; i++) {
+    const name = prefix + 'پله_' + String(i).padStart(2, '0');
+    if (!pellas.some(x => x.name === name)) {
+      await post('/api/pellas', { name });
+      pellas = await get('/api/pellas');
+    }
+  }
+  const demoPellas = pellas.filter(x => x.name.startsWith(prefix)).slice(0, 5);
+  assert.equal(demoPellas.length, 5, 'Expected exactly five DEMO_ pellas');
+
+  let categories = await get('/api/base-categories');
+  for (let i = 1; i <= 5; i++) {
+    const name = prefix + 'دسته_' + String(i).padStart(2, '0');
+    if (!categories.some(x => x.name === name)) {
+      await post('/api/base-categories', { name });
+      categories = await get('/api/base-categories');
+    }
+  }
+  const demoCategories = categories.filter(x => x.name.startsWith(prefix)).slice(0, 5);
+  assert.equal(demoCategories.length, 5, 'Expected exactly five DEMO_ categories');
+
+  let devices = await get('/api/devices');
+  const deviceSpecs = Array.from({ length: 12 }, (_, i) => ({
+    code: prefix + 'D' + String(i + 1).padStart(2, '0'),
+    name: ['کامیون ۱۰ چرخ', 'کامیون کمپرسی', 'کامیون معدن', 'بیل مکانیکی ۳۲۰', 'بیل مکانیکی ۴۰۰', 'لودر ۹۵۰'][i % 6],
+    type: i < 6 ? 'کامیون' : i < 9 ? 'بیل' : 'لودر',
+    workRole: i < 6 ? 'بارگیرنده' : 'بارکننده',
+    contractorId: demoContractors[i % demoContractors.length].id,
+    identityMode: 'name',
+    ownerName: prefix + 'مالک_' + String((i % 3) + 1)
+  }));
+  for (const spec of deviceSpecs) {
+    if (!devices.some(x => x.code === spec.code)) {
+      await post('/api/devices', spec);
+      devices = await get('/api/devices');
+    }
+  }
+  const demoDevices = devices.filter(x => x.code.startsWith(prefix)).sort((a,b) => a.code.localeCompare(b.code));
+  assert.equal(demoDevices.length, 12, 'Expected exactly twelve DEMO_ devices');
+
+  let mappings = await get('/api/base-mappings');
+  for (let i = 0; i < 5; i++) {
+    const cargoType = prefix + 'نوع_بار_' + String(i + 1).padStart(2, '0');
+    if (!mappings.some(x => x.cargoType === cargoType)) {
+      await post('/api/base-mappings', {
+        cargoType,
+        pella: demoPellas[i].name,
+        baseName: prefix + 'مبنا_' + String(i + 1).padStart(2, '0'),
+        baseCategoryId: demoCategories[i].id
+      });
+      mappings = await get('/api/base-mappings');
+    }
+  }
+  const demoMappings = mappings.filter(x => x.cargoType.startsWith(prefix));
+  assert.equal(demoMappings.length, 5, 'Expected exactly five DEMO_ base mappings');
+
+  let rates = await get('/api/rates');
+  const rateSpecs = [
+    { effectiveDate: date, deviceCode: '', rateType: 'وزنی', amount: 731234 },
+    ...demoDevices.slice(0, 4).map((d, i) => ({
+      effectiveDate: date, deviceCode: d.code, rateType: 'وزنی', amount: 810000 + i * 25000
+    }))
+  ];
+  for (const spec of rateSpecs) {
+    if (!rates.some(x => x.effectiveDate === spec.effectiveDate && x.deviceCode === spec.deviceCode && x.rateType === spec.rateType && Number(x.amount) === spec.amount)) {
+      await post('/api/rates', spec);
+      rates = await get('/api/rates');
+    }
+  }
+  const demoRates = rates.filter(x =>
+    x.deviceCode.startsWith(prefix) ||
+    (x.deviceCode === '' && x.effectiveDate === date && Number(x.amount) === 731234)
+  );
+  assert.equal(demoRates.length, 5, 'Expected exactly five DEMO_ rates including the marked general rate');
+
+  let weights = await get('/api/operations/weight');
+  for (let i = 0; i < 180; i++) {
+    const device = demoDevices[i % demoDevices.length];
+    const sourceReference = 'DEMO_SEED_W_' + String(i + 1).padStart(4, '0');
+    if (!weights.some(x => x.sourceReference === sourceReference)) {
+      const day = String((i % 30) + 1).padStart(2, '0');
+      await post('/api/operations/weight', {
+        operationDate: '2026-11-' + day,
+        deviceCode: device.code,
+        baseName: '',
+        baseCategoryName: demoCategories[i % demoCategories.length].name,
+        workGroup: ['استخراج', 'بارگیری', 'حمل', 'دپو'][i % 4],
+        weight: 18 + (i % 23),
+        services: 1 + (i % 3),
+        sourceReference
+      });
+    }
+  }
+  weights = await get('/api/operations/weight');
+  const demoWeights = weights.filter(x => String(x.sourceReference || '').startsWith('DEMO_SEED_W_'));
+  assert.equal(demoWeights.length, 180, 'Expected exactly 180 persistent DEMO_ weight operations');
+
+  let hours = await get('/api/operations/hours');
+  for (let i = 0; i < 40; i++) {
+    const deviceIndex = i % 10;
+    const day = String(3 + Math.floor(i / 10) * 6).padStart(2, '0');
+    const device = demoDevices[deviceIndex];
+    const operationDate = '2026-11-' + day;
+    if (!hours.some(x => x.deviceCode === device.code && x.operationDate === operationDate)) {
+      await post('/api/operations/hours', {
+        operationDate, deviceCode: device.code,
+        regularHours: 8 + (i % 3), overtimeHours: i % 2
+      });
+    }
+  }
+  hours = await get('/api/operations/hours');
+  const demoHours = hours.filter(x => x.deviceCode.startsWith(prefix));
+  assert.equal(demoHours.length, 40, 'Expected exactly 40 persistent DEMO_ hours records');
+
+  let fuel = await get('/api/operations/fuel');
+  for (let i = 0; i < 45; i++) {
+    const deviceIndex = i < 44 ? Math.floor(i / 4) : 11;
+    const cycle = i < 44 ? i % 4 : 0;
+    const day = String(4 + cycle * 7).padStart(2, '0');
+    const device = demoDevices[deviceIndex];
+    const operationDate = '2026-11-' + day;
+    if (!fuel.some(x => x.deviceCode === device.code && x.operationDate === operationDate)) {
+      await post('/api/operations/fuel', {
+        operationDate, deviceCode: device.code,
+        purchase: 180 + (i % 7) * 15, consumption: 95 + (i % 9) * 8
+      });
+    }
+  }
+  fuel = await get('/api/operations/fuel');
+  const demoFuel = fuel.filter(x => x.deviceCode.startsWith(prefix));
+  assert.equal(demoFuel.length, 45, 'Expected exactly 45 persistent DEMO_ fuel records');
+
+  const counts = {
+    contractors: demoContractors.length, pellas: demoPellas.length,
+    baseCategories: demoCategories.length, baseMappings: demoMappings.length,
+    devices: demoDevices.length, rates: demoRates.length,
+    weight: demoWeights.length, hours: demoHours.length, fuel: demoFuel.length
+  };
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  assert.equal(total, 300, 'Persistent demo dataset must contain exactly 300 records');
+  return { prefix, counts, total };
+}
+
 async function setDate(selector, value) {
   await page.locator(selector).evaluate((el, iso) => {
     const key = el.dataset.dateValue;
@@ -122,6 +296,91 @@ try {
   await page.waitForFunction(() => document.querySelector('#pageCrumb')?.textContent?.length > 0);
   checks.push('Preview app opens directly without login');
   if (visualMode) await page.screenshot({ path: `${artifactDir}/screenshots/00-preview-app-open.png`, fullPage: true });
+
+  await check('Persistent 300-record demo dataset is present across all sections', async () => {
+    const seeded = await seedPersistentDemoData();
+    assert.equal(seeded.total, 300);
+    console.log(JSON.stringify({ persistentDemoSeed: seeded }));
+  });
+
+  await check('Settings hub labels and general settings load correctly', async () => {
+    await go('settings');
+    const labels = await page.locator('.settings-card-copy b').allTextContents();
+    assert.deepEqual(labels, ['عمومی و محاسبات', 'حساب و امنیت', 'ظاهر و تجربه کاربری', 'به‌روزرسانی']);
+    await page.locator('.settings-card-main').filter({ hasText: 'عمومی و محاسبات' }).click();
+    await page.locator('#settingsDetailGeneral').waitFor({ state: 'visible' });
+    const settings = await (await context.request.get(baseURL + '/api/settings')).json();
+    await page.waitForFunction(name => document.querySelector('#settingCompanyName')?.value === name, settings.companyName);
+    assert.equal(await page.locator('#settingCalendar').inputValue(), settings.calendarType);
+    assert.equal(await page.locator('#settingWeightUnit').inputValue(), settings.weightUnit);
+    assert.equal(await page.locator('#settingCurrency').inputValue(), settings.currencyUnit);
+    assert.equal(Number(await page.locator('#settingRetention').inputValue()), Number(settings.retentionPercent));
+    await page.locator('.settings-back').click();
+    await page.locator('#settingsHomeView').waitFor({ state: 'visible' });
+  });
+
+  await check('Appearance settings persist across reload and can be restored', async () => {
+    await go('settings');
+    await page.locator('.settings-card-main').filter({ hasText: 'ظاهر و تجربه کاربری' }).click();
+    await page.locator('#settingsDetailAppearance').waitFor({ state: 'visible' });
+    const original = await page.evaluate(() => ({ mode: appearanceState.mode, skin: appearanceState.skin }));
+    await page.locator('[data-theme-mode="dark"]').click();
+    await page.locator('[data-skin-choice="emerald"]').click();
+    assert.equal(await page.locator('html').getAttribute('data-skin'), 'emerald');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
+    assert.equal(await page.locator('html').getAttribute('data-skin'), 'emerald', 'Selected skin did not persist');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark', 'Selected theme did not persist');
+    await page.evaluate(value => restoreAppearanceState(value), original);
+  });
+
+  await check('Dashboard renders with seeded data and remains safe when its root is absent', async () => {
+    await page.evaluate(() => go('dashboard'));
+    await page.waitForFunction(() => document.querySelectorAll('#page-dashboard .arya-kpi').length === 5);
+    await page.evaluate(() => loadExecutiveDashboard(false));
+    await page.waitForFunction(() => {
+      const value = document.querySelector('#dkWeight')?.textContent?.trim() || '';
+      return value !== '' && value !== '۰' && value !== '0';
+    }, null, { timeout: 20000 });
+    const values = await page.evaluate(() => ({
+      services: document.querySelector('#dkServices')?.textContent,
+      weight: document.querySelector('#dkWeight')?.textContent,
+      hours: document.querySelector('#dkHours')?.textContent,
+      fuel: document.querySelector('#dkFuel')?.textContent,
+      amount: document.querySelector('#dkAmount')?.textContent
+    }));
+    assert.ok(Object.values(values).every(value => value && value !== '۰' && value !== '0'), 'One or more dashboard KPIs are empty: ' + JSON.stringify(values));
+    await page.evaluate(() => {
+      const root = document.querySelector('#page-dashboard');
+      root.removeAttribute('id');
+      try {
+        toggleDashboardMotion(true);
+        animateDashboardNumber('dkServices', 12, fmt);
+      } finally {
+        root.id = 'page-dashboard';
+      }
+    });
+    console.log(JSON.stringify({ dashboardKpis: values }));
+  });
+
+  await check('Mobile dashboard KPI cards use balanced two-plus-three rows', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => go('dashboard'));
+    const rows = await page.locator('#page-dashboard .arya-kpi').evaluateAll(nodes => {
+      const groups = [];
+      for (const node of nodes) {
+        const top = Math.round(node.getBoundingClientRect().top);
+        let group = groups.find(x => Math.abs(x.top - top) <= 3);
+        if (!group) { group = { top, count: 0 }; groups.push(group); }
+        group.count++;
+      }
+      return groups.sort((a,b) => a.top - b.top).map(x => x.count);
+    });
+    assert.deepEqual(rows, [2, 3], 'Expected 2 KPI cards on the first row and 3 on the second; got ' + rows.join(','));
+    if (visualMode) await page.screenshot({ path: artifactDir + '/screenshots/dashboard-mobile-390.png', fullPage: true });
+    await page.setViewportSize({ width: 1600, height: 1100 });
+    await page.evaluate(() => go('dashboard'));
+  });
 
   const pellaName = runTag + '_Pella';
   const pellaEdited = pellaName + '_EDIT';
