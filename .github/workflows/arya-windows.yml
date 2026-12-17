@@ -63,7 +63,7 @@ jobs:
         run: dotnet publish IRP-V1/src/IRP.OnlineSetup/IRP.OnlineSetup.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.${{ github.run_number }} --output artifacts/online-setup
       - name: Stage online installer release asset
         shell: pwsh
-        run: Copy-Item artifacts/online-setup/AryaOnlineSetup.exe Arya-Online-Setup-Windows-x64.exe
+        run: Copy-Item artifacts/online-setup/AryaOnlineSetup.exe "Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe"
       - name: Download WebView2 runtime bootstrapper
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
@@ -116,7 +116,7 @@ jobs:
           DefaultDirName={autopf}\AryaContractorManagement
           DefaultGroupName=Arya
           OutputDir=.
-          OutputBaseFilename=Arya-Setup-Windows-x64
+          OutputBaseFilename=Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}
           ArchitecturesAllowed=x64
           ArchitecturesInstallIn64BitMode=x64
           PrivilegesRequired=admin
@@ -307,19 +307,20 @@ jobs:
       - name: Build minimal file-level delta package
         shell: pwsh
         run: |
-          $installer = "Arya-Setup-Windows-x64.exe"
+          $version = "1.0.${{ github.run_number }}"
+          $installer = "Arya-Setup-Windows-x64-v$version.exe"
           $installerHash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           $installerSize = (Get-Item $installer).Length
           $fullArchive = "Arya-Offline-Windows-x64.zip"
-          $deltaArchive = "Arya-Delta-Windows-x64.exe"
+          $deltaArchive = "Arya-Delta-Windows-x64-v$version.exe"
           $deltaFromVersion = ""
           $isDelta = $false
           $deltaHash = $installerHash
           $deltaSize = $installerSize
           try {
             $previous = Invoke-RestMethod -Uri "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest" -Headers @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Arya-Release-Builder" }
-            $previousInstaller = $previous.assets | Where-Object { $_.name -eq "Arya-Setup-Windows-x64.exe" } | Select-Object -First 1
-            $previousDeltaInstaller = $previous.assets | Where-Object { $_.name -eq "Arya-Delta-Windows-x64.exe" } | Select-Object -First 1
+            $previousInstaller = $previous.assets | Where-Object { $_.name -match "^Arya-Setup-Windows-x64-v(.+)\.exe$" } | Select-Object -First 1
+            $previousDeltaInstaller = $previous.assets | Where-Object { $_.name -match "^Arya-Delta-Windows-x64-v(.+)\.exe$" } | Select-Object -First 1
             # One-time migration: legacy clients expect ZIP deltas, so this transition release must use the full EXE.
             if ($null -ne $previousInstaller -and $null -ne $previousDeltaInstaller -and $previous.tag_name -match "^arya-windows-v(.+)$") {
               $deltaFromVersion = $Matches[1]
@@ -367,7 +368,7 @@ jobs:
               $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
               $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
               $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
-              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
+              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}', 'OutputBaseFilename=Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}')
               $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
               $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
               if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
@@ -399,8 +400,8 @@ jobs:
         shell: pwsh
         run: |
           $tag = "arya-windows-v1.0.${{ github.run_number }}"
-          $installer = "Arya-Setup-Windows-x64.exe"
-          $deltaAsset = "Arya-Delta-Windows-x64.exe"
+          $installer = "Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $deltaAsset = "Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe"
           $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
           $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
           $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
@@ -427,9 +428,9 @@ jobs:
         with:
           name: Arya-Windows-Installer
           path: |
-            Arya-Setup-Windows-x64.exe
-            Arya-Delta-Windows-x64.exe
-            Arya-Online-Setup-Windows-x64.exe
+            Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
             arya-update.json
           if-no-files-found: error
           retention-days: 30
@@ -467,7 +468,7 @@ jobs:
           make_latest: true
           generate_release_notes: true
           files: |
-            release-assets/Arya-Setup-Windows-x64.exe
-            release-assets/Arya-Delta-Windows-x64.exe
-            release-assets/Arya-Online-Setup-Windows-x64.exe
+            release-assets/Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
             release-assets/arya-update.json
