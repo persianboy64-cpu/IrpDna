@@ -194,6 +194,9 @@ internal static class DiagnosticCloudUploader
             return;
         }
 
+        if (propertyName is not null && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Number)
+            writer.WritePropertyName(propertyName);
+
         switch (value.ValueKind)
         {
             case JsonValueKind.Object:
@@ -216,8 +219,7 @@ internal static class DiagnosticCloudUploader
                 if (propertyName is null) writer.WriteStringValue(text); else writer.WriteString(propertyName, text);
                 break;
             case JsonValueKind.Number:
-                if (propertyName is null) value.WriteTo(writer); else writer.WritePropertyName(propertyName); 
-                if (propertyName is not null) value.WriteTo(writer);
+                value.WriteTo(writer);
                 break;
             case JsonValueKind.True:
                 if (propertyName is null) writer.WriteBooleanValue(true); else writer.WriteBoolean(propertyName, true);
