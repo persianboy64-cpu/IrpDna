@@ -177,6 +177,7 @@ try
         setup.ArgumentList.Add("/SUPPRESSMSGBOXES");
         setup.ArgumentList.Add("/NORESTART");
         setup.ArgumentList.Add("/CLOSEAPPLICATIONS");
+        if (restartWithLan) setup.ArgumentList.Add("/LANMODE");
         _ = Process.Start(setup) ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
         return 0;
     }
