@@ -2,6 +2,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -1091,6 +1093,46 @@ static async Task<bool> ContractorAllowsOperationAsync(IrpDb db, Contractor cont
         .OrderByDescending(x => x.EffectiveFrom).ThenByDescending(x => x.Id).FirstOrDefaultAsync();
     return status?.IsActive ?? false;
 }
+
+app.MapPost("/diagnostics/ingest", (DiagnosticIngestBatch batch, HttpContext context, ILogger<Program> logger) =>
+{
+    var remote = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    if (!DiagnosticIngestLimiter.TryAcquire(remote))
+        return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+    if (batch.Events is null || batch.Events.Count is < 1 or > 50 ||
+        string.IsNullOrWhiteSpace(batch.SessionId) || batch.SessionId.Length > 80 ||
+        string.IsNullOrWhiteSpace(batch.Version) || batch.Version.Length > 40)
+        return Results.BadRequest(new { message = "Invalid diagnostic batch." });
+
+    var safeEvents = new List<object>(batch.Events.Count);
+    foreach (var item in batch.Events)
+    {
+        if (string.IsNullOrWhiteSpace(item.EventName) || item.EventName.Length > 120 ||
+            item.Level is not ("info" or "warning" or "error" or "critical"))
+            continue;
+        var safeDetails = DiagnosticPayloadSanitizer.Sanitize(item.Details);
+        safeEvents.Add(new
+        {
+            atUtc = item.AtUtc,
+            eventName = item.EventName,
+            level = item.Level,
+            details = safeDetails
+        });
+    }
+    if (safeEvents.Count == 0) return Results.BadRequest(new { message = "No valid diagnostic events." });
+
+    var payload = JsonSerializer.Serialize(new
+    {
+        source = "arya-desktop",
+        sessionId = batch.SessionId,
+        version = batch.Version,
+        receivedAtUtc = DateTimeOffset.UtcNow,
+        events = safeEvents
+    });
+    logger.LogWarning("ARYA_CLIENT_DIAGNOSTICS {DiagnosticPayload}", payload);
+    return Results.Accepted(value: new { accepted = safeEvents.Count });
+}).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(262144));
+
 app.Run();
 
 public partial class Program { }
@@ -1130,4 +1172,66 @@ internal static class IrpDiagnostics
         retainedSamples = Samples.Count,
         capacity = Capacity
     };
+}
+
+
+public sealed record DiagnosticIngestBatch(string SessionId, string Version, List<DiagnosticIngestEvent>? Events);
+public sealed record DiagnosticIngestEvent(DateTimeOffset AtUtc, string EventName, string Level, JsonElement? Details);
+
+internal static class DiagnosticIngestLimiter
+{
+    private static readonly ConcurrentDictionary<string, (DateTime WindowStart, int Count)> Windows = new();
+    public static bool TryAcquire(string key)
+    {
+        var now = DateTime.UtcNow;
+        while (true)
+        {
+            var current = Windows.GetOrAdd(key, _ => (now, 0));
+            var next = now - current.WindowStart >= TimeSpan.FromMinutes(1)
+                ? (now, 1)
+                : (current.WindowStart, current.Count + 1);
+            if (next.Item2 > 30) return false;
+            if (Windows.TryUpdate(key, next, current)) return true;
+        }
+    }
+}
+
+internal static class DiagnosticPayloadSanitizer
+{
+    private static readonly HashSet<string> Blocked = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "password", "token", "secret", "authorization", "cookie", "email", "phone", "mobile",
+        "iban", "account", "nationalId", "address", "form", "value", "requestBody", "responseBody"
+    };
+
+    public static object? Sanitize(JsonElement? element)
+    {
+        if (element is null) return null;
+        try { return Clean(element.Value, 0); } catch { return "[omitted]"; }
+    }
+
+    private static object? Clean(JsonElement value, int depth)
+    {
+        if (depth > 6) return "[depth-limit]";
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var obj = new Dictionary<string, object?>();
+                foreach (var p in value.EnumerateObject())
+                    obj[p.Name] = Blocked.Contains(p.Name) ? "[redacted]" : Clean(p.Value, depth + 1);
+                return obj;
+            case JsonValueKind.Array:
+                return value.EnumerateArray().Take(30).Select(x => Clean(x, depth + 1)).ToArray();
+            case JsonValueKind.String:
+                var text = value.GetString() ?? "";
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[email]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
+                return text.Length > 1200 ? text[..1200] : text;
+            case JsonValueKind.Number: return value.GetDouble();
+            case JsonValueKind.True: return true;
+            case JsonValueKind.False: return false;
+            default: return null;
+        }
+    }
 }
