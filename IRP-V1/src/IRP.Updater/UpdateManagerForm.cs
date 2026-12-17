@@ -21,7 +21,7 @@ internal sealed class UpdateManagerForm : Form
     private readonly Button _close = new() { Text = "بستن", AutoSize = true, Height = 38 };
     private readonly string _cacheDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AryaContractorManagement", "Updates");
+        "AryaContractorManagement", "Data", "Updates");
     private UpdateManifest? _manifest;
     private string _selectedUrl = "";
     private string _selectedHash = "";
@@ -212,7 +212,8 @@ internal sealed class UpdateManagerForm : Form
                 throw new InvalidDataException("نشانی یا شناسه صحت بسته به‌روزرسانی معتبر نیست.");
 
             Directory.CreateDirectory(_cacheDirectory);
-            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + _manifest.Version + ".exe";
+            var safeVersion = string.Concat(_manifest.Version.Where(char.IsLetterOrDigit));
+            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + ".exe";
             _selectedFile = Path.Combine(_cacheDirectory, fileName);
             if (await IsCachedFileValidAsync(_selectedFile))
             {
@@ -355,8 +356,6 @@ internal sealed class UpdateManagerForm : Form
         _busy = busy;
         _check.Enabled = !busy;
         _browse.Enabled = !busy;
-        _download.Enabled = !busy && _download.Enabled;
-        _install.Enabled = !busy && _install.Enabled;
         if (message is not null) _status.Text = message;
         UseWaitCursor = busy;
     }
