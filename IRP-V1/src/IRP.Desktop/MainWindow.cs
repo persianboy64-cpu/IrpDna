@@ -419,12 +419,23 @@ public sealed class MainWindow : Form
             }
 
             CreateRollbackSnapshot();
-            var start = new ProcessStartInfo(installerPath) { UseShellExecute = true, WorkingDirectory = updateDirectory };
-            start.ArgumentList.Add("/SILENT");
-            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
-            start.ArgumentList.Add("/NORESTART");
-            start.ArgumentList.Add("/CLOSEAPPLICATIONS");
-            _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده آریا اجرا نشد.");
+            var updaterPath = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
+            if (!File.Exists(updaterPath))
+                throw new FileNotFoundException("موتور به‌روزرسانی مستقل در کنار برنامه پیدا نشد.", updaterPath);
+
+            var start = new ProcessStartInfo(updaterPath)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add(installerPath);
+            start.ArgumentList.Add(AppContext.BaseDirectory);
+            start.ArgumentList.Add(expectedHash);
+            start.ArgumentList.Add("--installer");
+            if (_lanMode) start.ArgumentList.Add("--lan");
+            if (silent) start.ArgumentList.Add("--silent");
+            _ = Process.Start(start) ?? throw new InvalidOperationException("موتور به‌روزرسانی آریا اجرا نشد.");
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
             _updateDetails.Text = "نصب‌کننده نسخه " + version + " آماده و اجرا شد";
