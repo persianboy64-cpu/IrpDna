@@ -124,6 +124,7 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
             _web.CoreWebView2.NavigationStarting += (_, e) =>
             {
+                DiagnosticService.Record("webview.navigation.start", new { uri = SafeUri(e.Uri) });
                 if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeMailto || uri.Scheme == "tel"))
                 {
