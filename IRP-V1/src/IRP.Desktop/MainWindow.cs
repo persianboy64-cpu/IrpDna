@@ -609,7 +609,13 @@ if ($LASTEXITCODE -le 7) {
             var root = document.RootElement;
             if (!root.TryGetProperty("type", out var typeElement)) return;
             var type = typeElement.GetString();
-            if (type == "arya-update-settings")
+            if (type == "arya-diagnostic")
+            {
+                var name = root.TryGetProperty("name", out var eventName) ? eventName.GetString() : "unknown";
+                var details = root.TryGetProperty("details", out var eventDetails) ? eventDetails.Clone() : default;
+                DiagnosticService.Record("web." + (name ?? "unknown"), details.ValueKind == JsonValueKind.Undefined ? null : details);
+            }
+            else if (type == "arya-update-settings")
             {
                 _updatePreferences.Enabled = root.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean();
                 _updatePreferences.StartTime = root.TryGetProperty("startTime", out var start) ? start.GetString() ?? "02:00" : "02:00";
