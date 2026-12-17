@@ -811,6 +811,12 @@ if(window.chrome?.webview){
   $('updateAutoEnabled').checked=!!data.enabled;$('updateStartTime').value=data.startTime||'02:00';$('updateEndTime').value=data.endTime||'05:00';$('updateIntervalMinutes').value=String(data.intervalMinutes||60);
   const state=$('desktopUpdateState');if(state)state.textContent=data.enabled?'به‌روزرسانی خودکار فعال است.':'به‌روزرسانی خودکار غیرفعال است.';
  });
+ window.chrome.webview.addEventListener('message',event=>{
+  if(event.data?.type!=='arya-cancel-update-preparation')return;
+  aryaPreparingForUpdate=false;
+  if(document.body)document.body.inert=false;
+  delete document.documentElement.dataset.updatePreparing;
+ });
  window.chrome.webview.addEventListener('message',async event=>{
   if(event.data?.type!=='arya-prepare-update')return;
   aryaPreparingForUpdate=true;
