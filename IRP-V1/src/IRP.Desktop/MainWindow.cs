@@ -8,6 +8,8 @@ using System.Reflection;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text;
+using System.IO.Pipes;
 
 namespace AryaContractorManagement;
 
@@ -27,6 +29,9 @@ public sealed class MainWindow : Form
     private UpdatePreferences _updatePreferences = new();
     private DateTime _nextAutomaticCheckAt = DateTime.MinValue;
     private bool _pendingUpdateReady;
+    private TaskCompletionSource<bool>? _updatePreparationCompletion;
+    private int _updatePreparationRunning;
+    private const string UpdatePreparationPipeName = "Arya.Update.Prepare";
     private readonly string _dataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "AryaContractorManagement", "Data");
@@ -44,11 +49,11 @@ public sealed class MainWindow : Form
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1024, 700);
         StartPosition = FormStartPosition.CenterScreen;
-        RightToLeft = RightToLeft.No;
+        RightToLeft = RightToLeft.Yes;
         BackColor = Color.FromArgb(16, 28, 51);
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
 
-        var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White };
+        var strip = new StatusStrip { SizingGrip = false, BackColor = Color.FromArgb(16, 28, 51), ForeColor = Color.White, RightToLeft = RightToLeft.Yes };
         _status.ForeColor = Color.White;
         strip.Items.Add(_status);
         strip.Items.Add(_updateProgress);
@@ -68,6 +73,7 @@ public sealed class MainWindow : Form
         _updateTimer.Tick += async (_, _) => await RunScheduledUpdateCheckAsync();
         Load += async (_, _) => { DiagnosticService.Record("window.load"); await InitializeOfflineAsync(); };
         FormClosed += (_, _) => { _updateTimer.Stop(); StopLocalServer(); };
+        _ = ListenForUpdatePreparationAsync();
     }
 
     private async Task InitializeOfflineAsync()
@@ -127,6 +133,28 @@ public sealed class MainWindow : Form
             _web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _web.CoreWebView2.Settings.IsZoomControlEnabled = true;
             _web.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            _web.CoreWebView2.ScriptDialogOpening += (_, e) =>
+            {
+                const string caption = "سامانه آریا";
+                if (e.Kind == CoreWebView2ScriptDialogKind.Alert)
+                {
+                    FormMessageBox.Show(this, e.Message, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    e.Accept();
+                }
+                else if (e.Kind == CoreWebView2ScriptDialogKind.Confirm)
+                {
+                    if (FormMessageBox.Show(this, e.Message, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        e.Accept();
+                }
+                else if (e.Kind == CoreWebView2ScriptDialogKind.Prompt)
+                {
+                    if (FormMessageBox.Prompt(this, e.Message, caption, e.DefaultText, out var value))
+                    {
+                        e.ResultText = value;
+                        e.Accept();
+                    }
+                }
+            };
             await _web.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(DiagnosticScript);
             DiagnosticService.Record("webview.initialized", new { runtime = _web.CoreWebView2.Environment.BrowserVersionString });
             _web.CoreWebView2.WebMessageReceived += (_, e) => HandleWebMessage(e.WebMessageAsJson);
@@ -169,7 +197,7 @@ public sealed class MainWindow : Form
                 var message = addresses.Count == 0
                     ? "نشانی IPv4 شبکه پیدا نشد."
                     : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));
-                BeginInvoke(new Action(() => MessageBox.Show(this,
+                BeginInvoke(new Action(() => FormMessageBox.Show(this,
                     "میزبان شبکه آریا فعال شد. دستگاه‌های متصل به همین شبکه می‌توانند از نشانی زیر وارد شوند.\n\n"
                     + message + "\n\nپورت 5187 باید در فایروال مجاز باشد.",
                     "حالت شبکه محلی", MessageBoxButtons.OK, MessageBoxIcon.Information)));
@@ -181,7 +209,7 @@ public sealed class MainWindow : Form
         {
             DiagnosticService.Exception("startup", ex);
             _status.Text = "راه‌اندازی نسخه آفلاین ناموفق بود.";
-            MessageBox.Show(
+            FormMessageBox.Show(
                 "برنامه نتوانست سرویس و پایگاه‌داده محلی را راه‌اندازی کند.\n\n" + ex.Message,
                 "سامانه آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
@@ -218,7 +246,7 @@ public sealed class MainWindow : Form
             {
                 _status.Text = "نسخه آریا به‌روز است.";
                 if (showNoUpdate)
-                    MessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + current.ToString(3),
+                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + FormMessageBox.PersianDigits(current.ToString(3)),
                         "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -243,15 +271,54 @@ public sealed class MainWindow : Form
                 !IsSha256(selectedHash))
                 throw new InvalidDataException("نشانی یا شناسه صحت فایل به‌روزرسانی معتبر نیست.");
 
+            // Reuse a completed download from the shared Updates folder before offering a new transfer.
+            var updateDirectory = Path.Combine(_dataDirectory, "Updates");
+            var safeVersion = string.Concat(latest.ToString(3).Where(char.IsLetterOrDigit));
+            var cachedName = useDelta ? "Arya-Delta-" + safeVersion + ".exe" : "Arya-Setup-" + safeVersion + ".exe";
+            var cachedInstaller = Path.Combine(updateDirectory, cachedName);
+            var cachedIsValid = false;
+            var completedPartial = cachedInstaller + ".download";
+            if (!File.Exists(cachedInstaller) && File.Exists(completedPartial))
+            {
+                var partialInfo = new FileInfo(completedPartial);
+                if (selectedSize <= 0 || partialInfo.Length == selectedSize)
+                {
+                    await using var partialStream = File.OpenRead(completedPartial);
+                    var partialHash = Convert.ToHexString(await SHA256.HashDataAsync(partialStream));
+                    if (string.Equals(partialHash, selectedHash, StringComparison.OrdinalIgnoreCase))
+                        File.Move(completedPartial, cachedInstaller, overwrite: true);
+                    else
+                    {
+                        try { File.Delete(completedPartial); } catch { }
+                    }
+                }
+            }
+            if (File.Exists(cachedInstaller))
+            {
+                var cachedInfo = new FileInfo(cachedInstaller);
+                if (selectedSize <= 0 || cachedInfo.Length == selectedSize)
+                {
+                    await using var cachedStream = File.OpenRead(cachedInstaller);
+                    var cachedHash = Convert.ToHexString(await SHA256.HashDataAsync(cachedStream));
+                    cachedIsValid = string.Equals(cachedHash, selectedHash, StringComparison.OrdinalIgnoreCase);
+                }
+                if (!cachedIsValid)
+                {
+                    try { File.Delete(cachedInstaller); } catch { }
+                }
+            }
+
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            var answer = MessageBox.Show(this,
-                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + current.ToString(3)
+            var answer = FormMessageBox.Show(this,
+                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + FormMessageBox.PersianDigits(current.ToString(3))
                 + "\nنسخه جدید: " + latest.ToString(3)
                 + "\nروش دریافت: " + updateKind
                 + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
                 + "\n\nتغییرات:\n" + notes
-                + "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت شود؟",
+                + (cachedIsValid
+                    ? "\n\nفایل کامل این نسخه قبلاً دریافت شده است؛ صحت آن بررسی و تأیید شد و دانلود مجدد لازم نیست.\n\nاکنون نصب شود؟"
+                    : "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت و نصب شود؟"),
                 "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
             if (answer != DialogResult.Yes)
             {
@@ -266,7 +333,7 @@ public sealed class MainWindow : Form
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) MessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
+            if (showNoUpdate) FormMessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         catch (TaskCanceledException)
@@ -288,7 +355,7 @@ public sealed class MainWindow : Form
             _updateDownloadCts?.Dispose();
             _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
-            if (showNoUpdate) MessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
+            if (showNoUpdate) FormMessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
@@ -459,24 +526,29 @@ public sealed class MainWindow : Form
                 }
             }
 
-            var logPath = Path.Combine(updateDirectory, "installer-" + safeVersion + ".log");
-            var start = new ProcessStartInfo(installerPath)
+            var updaterPath = Path.Combine(AppContext.BaseDirectory, "AryaUpdater.exe");
+            if (!File.Exists(updaterPath))
+                throw new FileNotFoundException("ابزار مستقل مدیریت نصب در پوشه برنامه پیدا نشد.", updaterPath);
+            var start = new ProcessStartInfo(updaterPath)
             {
                 UseShellExecute = true,
-                WorkingDirectory = updateDirectory
+                WorkingDirectory = AppContext.BaseDirectory
             };
-            start.ArgumentList.Add("/SILENT");
-            start.ArgumentList.Add("/SUPPRESSMSGBOXES");
-            start.ArgumentList.Add("/NORESTART");
-            start.ArgumentList.Add("/CLOSEAPPLICATIONS");
-            start.ArgumentList.Add("/LOG=" + logPath);
-            if (_lanMode) start.ArgumentList.Add("/LANMODE");
-            _ = Process.Start(start) ?? throw new InvalidOperationException("نصب‌کننده مستقل آریا اجرا نشد.");
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add(installerPath);
+            start.ArgumentList.Add(AppContext.BaseDirectory);
+            start.ArgumentList.Add(expectedHash);
+            start.ArgumentList.Add("--installer");
+            if (silent) start.ArgumentList.Add("--silent");
+            if (_lanMode) start.ArgumentList.Add("--lan");
+            _ = Process.Start(start) ?? throw new InvalidOperationException("ابزار مستقل به‌روزرسانی اجرا نشد.");
 
             _pendingUpdateReady = true;
             _updateProgress.Visible = false;
             _updateDetails.Text = "نصب‌کننده مستقل نسخه " + version + " اجرا شد";
-            _status.Text = "نصب‌کننده مستقل، بستن برنامه و نصب نسخه جدید را مدیریت می‌کند.";
+            _status.Text = "نصب‌کننده مستقل اجرا شد؛ بررسی آمادگی، مهلت پاسخ و بستن ایمن آریا بر عهده نصب‌کننده است.";
+            // The updater owns the PREPARE/READY handshake and requests shutdown only
+            // after it has accepted READY and is ready to continue installation.
         }
         catch
         {
@@ -584,7 +656,7 @@ if ($LASTEXITCODE -le 7) {
     {
         if (!Directory.Exists(RollbackDirectory)) return;
         var version = File.Exists(RollbackVersionPath) ? File.ReadAllText(RollbackVersionPath).Trim() : "قبلی";
-        var answer = MessageBox.Show(this,
+        var answer = FormMessageBox.Show(this,
             "نسخه فعلی آریا بسته می‌شود و نسخه پایدار " + version + " از نسخه پشتیبان محلی بازگردانی خواهد شد.\\n\\nاطلاعات پایگاه‌داده و داده‌های کاربر حفظ می‌شوند. ادامه می‌دهید؟",
             "بازگشت به نسخه پایدار", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (answer != DialogResult.Yes) return;
@@ -629,6 +701,122 @@ if ($LASTEXITCODE -le 7) {
         _nextAutomaticCheckAt = DateTime.Now.AddSeconds(5);
     }
 
+    private async Task ListenForUpdatePreparationAsync()
+    {
+        while (!IsDisposed)
+        {
+            try
+            {
+                await using var pipe = new NamedPipeServerStream(
+                    UpdatePreparationPipeName, PipeDirection.InOut, 1,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await pipe.WaitForConnectionAsync();
+                using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+                var command = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                if (!string.Equals(command, "PREPARE", StringComparison.Ordinal))
+                {
+                    await writer.WriteLineAsync("REJECT: فرمان نامعتبر");
+                    continue;
+                }
+
+                var ready = await RequestWebViewPreparationAsync();
+                await writer.WriteLineAsync(ready ? "READY" : "REJECT: ذخیره‌سازی یا آماده‌سازی کامل نشد");
+                if (ready)
+                {
+                    var nextCommand = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(75));
+                    if (string.Equals(nextCommand, "CLOSE", StringComparison.Ordinal))
+                    {
+                        if (!IsDisposed && IsHandleCreated)
+                            BeginInvoke(new Action(Close));
+                    }
+                    else
+                    {
+                        CancelWebViewPreparation();
+                    }
+                }
+            }
+            catch (ObjectDisposedException) { return; }
+            catch (InvalidOperationException) when (IsDisposed) { return; }
+            catch (Exception ex)
+            {
+                DiagnosticService.Record("update.prepare-pipe.error", new { error = ex.Message });
+                await Task.Delay(500);
+            }
+        }
+    }
+
+    private async Task<bool> RequestWebViewPreparationAsync()
+    {
+        if (InvokeRequired)
+        {
+            var marshalled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            BeginInvoke(new Action(async () =>
+            {
+                try { marshalled.TrySetResult(await RequestWebViewPreparationAsync()); }
+                catch (Exception ex) { marshalled.TrySetException(ex); }
+            }));
+            return await marshalled.Task;
+        }
+        if (Interlocked.Exchange(ref _updatePreparationRunning, 1) != 0)
+            return false;
+        try
+        {
+            if (_web.CoreWebView2 is null || _web.IsDisposed) return false;
+            _updateTimer.Stop();
+            _status.Text = "در حال ذخیره و تکمیل عملیات جاری برای به‌روزرسانی...";
+            _updatePreparationCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "arya-prepare-update" }));
+            var completed = await _updatePreparationCompletion.Task.WaitAsync(TimeSpan.FromSeconds(55));
+            if (!completed)
+            {
+                _updateTimer.Start();
+                _status.Text = "آماده‌سازی کامل نشد؛ برنامه باز می‌ماند و نصب آغاز نمی‌شود.";
+                return false;
+            }
+            _pendingUpdateReady = true;
+            _status.Text = "همه عملیات ذخیره‌سازی تکمیل شد؛ آریا آماده بسته‌شدن است.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _updateTimer.Start();
+            _status.Text = "آماده‌سازی برای به‌روزرسانی ناموفق بود؛ برنامه باز می‌ماند.";
+            DiagnosticService.Record("update.prepare.failed", new { error = ex.Message });
+            return false;
+        }
+        finally
+        {
+            _updatePreparationCompletion = null;
+            Interlocked.Exchange(ref _updatePreparationRunning, 0);
+        }
+    }
+
+    private void CancelWebViewPreparation()
+    {
+        if (InvokeRequired)
+        {
+            if (!IsDisposed && IsHandleCreated)
+                BeginInvoke(new Action(CancelWebViewPreparation));
+            return;
+        }
+
+        try
+        {
+            if (_web.CoreWebView2 is not null && !_web.IsDisposed)
+                _web.CoreWebView2.PostWebMessageAsJson(
+                    JsonSerializer.Serialize(new { type = "arya-cancel-update-preparation" }));
+        }
+        catch (Exception ex)
+        {
+            DiagnosticService.Record("update.prepare.cancel.failed", new { error = ex.Message });
+        }
+
+        _pendingUpdateReady = false;
+        _updateTimer.Start();
+        _status.Text = "درخواست به‌روزرسانی لغو شد؛ آریا باز می‌ماند و قابل استفاده است.";
+    }
+
     private void HandleWebMessage(string json)
     {
         try
@@ -655,6 +843,13 @@ if ($LASTEXITCODE -le 7) {
             else if (type == "arya-check-updates")
             {
                 _ = CheckForUpdatesAsync(showNoUpdate: true, automatic: false);
+            }
+            else if (type == "arya-update-ready")
+            {
+                var ok = root.TryGetProperty("ok", out var ready) && ready.GetBoolean();
+                _updatePreparationCompletion?.TrySetResult(ok);
+                if (!ok && root.TryGetProperty("error", out var error))
+                    _status.Text = "آماده‌سازی برای به‌روزرسانی ناموفق بود: " + error.GetString();
             }
         }
         catch (Exception ex)
@@ -794,26 +989,49 @@ if ($LASTEXITCODE -le 7) {
 
     private void StopLocalServer()
     {
+        var server = _server;
+        if (server is null) return;
+
         try
         {
-            if (_server is { HasExited: false }) _server.Kill(entireProcessTree: true);
-            _server?.Dispose();
+            if (!server.HasExited)
+            {
+                server.Kill(entireProcessTree: true);
+                if (!server.WaitForExit(15000))
+                {
+                    DiagnosticService.Record("local-server.shutdown.timeout",
+                        new { pid = server.Id, timeoutMs = 15000 }, "error");
+                    return;
+                }
+            }
+
+            DiagnosticService.Record("local-server.shutdown.completed",
+                new { pid = server.Id, exitCode = server.ExitCode });
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticService.Record("local-server.shutdown.error",
+                new { error = ex.ToString() }, "error");
+        }
+        finally
+        {
+            server.Dispose();
+            _server = null;
+        }
     }
 
     private void ShowDiagnostics()
     {
         try
         {
-            var consentChoice = MessageBox.Show(this,
+            var consentChoice = FormMessageBox.Show(this,
                 "وضعیت ارسال گزارش فنی به سرور: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
                 "\n\nYes: فعال‌کردن ارسال ابری\nNo: غیرفعال‌کردن ارسال ابری\nCancel: ادامه به مرکز گزارش‌ها",
                 "تنظیم حریم خصوصی خطایابی", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
             if (consentChoice == DialogResult.Yes || consentChoice == DialogResult.No)
             {
                 DiagnosticService.SaveCloudConsent(consentChoice == DialogResult.Yes);
-                MessageBox.Show(this, consentChoice == DialogResult.Yes
+                FormMessageBox.Show(this, consentChoice == DialogResult.Yes
                     ? "ارسال گزارش‌های فنی فعال شد."
                     : "ارسال ابری غیرفعال شد؛ گزارش محلی همچنان ثبت می‌شود.",
                     "مرکز خطایابی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -821,7 +1039,7 @@ if ($LASTEXITCODE -le 7) {
             }
 
             var summary = JsonSerializer.Serialize(DiagnosticService.GetSummary(), new JsonSerializerOptions { WriteIndented = true });
-            var choice = MessageBox.Show(this,
+            var choice = FormMessageBox.Show(this,
                 "گزارش محلی در این مسیر ذخیره می‌شود:\n" + DiagnosticService.DirectoryPath +
                 "\n\nارسال ابری: " + (DiagnosticService.CloudEnabled ? "فعال" : "غیرفعال") +
                 "\n\nYes: ساخت بسته گزارش قابل تحلیل\nNo: بازکردن پوشه گزارش‌ها\nCancel: بستن",

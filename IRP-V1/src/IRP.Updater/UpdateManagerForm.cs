@@ -1,0 +1,438 @@
+using Microsoft.Win32;
+using System.Diagnostics;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows.Forms;
+using System.IO.Pipes;
+using System.Text;
+
+internal sealed class UpdateManagerForm : Form
+{
+    private const string ManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private readonly TextBox _installPath = new() { ReadOnly = true, Dock = DockStyle.Fill };
+    private readonly Label _current = new() { AutoSize = true, Text = "نسخه نصب‌شده: در حال شناسایی..." };
+    private readonly Label _latest = new() { AutoSize = true, Text = "نسخه جدید: هنوز بررسی نشده است." };
+    private readonly Label _status = new() { AutoSize = true, Text = "برای دریافت آخرین نسخه، بررسی به‌روزرسانی را انتخاب کنید." };
+    private readonly ProgressBar _progress = new() { Dock = DockStyle.Fill, Height = 22, Minimum = 0, Maximum = 1000 };
+    private readonly Button _check = new() { Text = "بررسی به‌روزرسانی", AutoSize = true, Height = 38 };
+    private readonly Button _download = new() { Text = "دانلود به‌روزرسانی", AutoSize = true, Height = 38, Enabled = false };
+    private readonly Button _install = new() { Text = "اجرای نصب به‌روزرسانی", AutoSize = true, Height = 38, Enabled = false };
+    private readonly Button _browse = new() { Text = "انتخاب پوشه نصب", AutoSize = true, Height = 34 };
+    private readonly Button _close = new() { Text = "بستن", AutoSize = true, Height = 38 };
+    private readonly string _cacheDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Data", "Updates");
+    private UpdateManifest? _manifest;
+    private string _selectedUrl = "";
+    private string _selectedHash = "";
+    private long _selectedSize;
+    private string _selectedFile = "";
+    private bool _isDelta;
+    private bool _busy;
+
+    public UpdateManagerForm()
+    {
+        Text = "مدیریت مستقل به‌روزرسانی آریا";
+        Width = 650;
+        Height = 330;
+        MinimumSize = new Size(590, 300);
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        RightToLeft = RightToLeft.Yes;
+        RightToLeftLayout = true;
+        Font = new Font("Segoe UI", 9.5f);
+        Icon = SystemIcons.Application;
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(18), ColumnCount = 1, RowCount = 6,
+            RightToLeft = RightToLeft.Yes, AutoSize = false
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        root.Controls.Add(_current, 0, 0);
+        root.Controls.Add(_latest, 0, 1);
+
+        var pathPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RightToLeft = RightToLeft.Yes };
+        pathPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        pathPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        pathPanel.Controls.Add(_installPath, 0, 0);
+        pathPanel.Controls.Add(_browse, 1, 0);
+        root.Controls.Add(pathPanel, 0, 2);
+        root.Controls.Add(_status, 0, 3);
+        root.Controls.Add(_progress, 0, 4);
+
+        var buttons = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false, RightToLeft = RightToLeft.Yes
+        };
+        buttons.Controls.Add(_check);
+        buttons.Controls.Add(_download);
+        buttons.Controls.Add(_install);
+        buttons.Controls.Add(_close);
+        root.Controls.Add(buttons, 0, 5);
+        Controls.Add(root);
+
+        _check.Click += async (_, _) => await CheckUpdatesAsync();
+        _download.Click += async (_, _) => await DownloadAsync();
+        _install.Click += async (_, _) => await StartInstallationAsync();
+        _browse.Click += (_, _) => BrowseInstallDirectory();
+        _close.Click += (_, _) => Close();
+        Shown += (_, _) => DetectInstallDirectory();
+    }
+
+    private Version CurrentVersion
+    {
+        get
+        {
+            var executable = Path.Combine(_installPath.Text, "AryaContractorManagement.exe");
+            if (File.Exists(executable))
+            {
+                var version = System.Reflection.AssemblyName.GetAssemblyName(executable).Version;
+                if (version is not null) return version;
+            }
+            return new Version(0, 0, 0, 0);
+        }
+    }
+
+    private void DetectInstallDirectory()
+    {
+        var candidates = new List<string>();
+        foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
+        {
+            try
+            {
+                using var root = hive.OpenSubKey(@"SoftwareAryaContractorManagement");
+                var path = root?.GetValue("InstallLocation") as string;
+                if (!string.IsNullOrWhiteSpace(path)) candidates.Add(path);
+            }
+            catch { }
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using var viewRoot = RegistryKey.OpenBaseKey(hive == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view);
+                    using var uninstall = viewRoot.OpenSubKey(@"SoftwareMicrosoftWindowsCurrentVersionUninstall");
+                    if (uninstall is null) continue;
+                    foreach (var name in uninstall.GetSubKeyNames())
+                    {
+                        using var item = uninstall.OpenSubKey(name);
+                        var display = item?.GetValue("DisplayName") as string;
+                        if (display?.Contains("Arya", StringComparison.OrdinalIgnoreCase) != true) continue;
+                        var location = item?.GetValue("InstallLocation") as string;
+                        if (!string.IsNullOrWhiteSpace(location)) candidates.Add(location);
+                    }
+                }
+                catch { }
+            }
+        }
+        var found = candidates.FirstOrDefault(IsValidInstallDirectory);
+        if (!string.IsNullOrWhiteSpace(found)) _installPath.Text = Path.GetFullPath(found);
+        RefreshCurrentVersion();
+    }
+
+    private static bool IsValidInstallDirectory(string path) =>
+        File.Exists(Path.Combine(path, "AryaContractorManagement.exe")) &&
+        File.Exists(Path.Combine(path, "LocalServer", "IRP.Api.exe"));
+
+    private void BrowseInstallDirectory()
+    {
+        using var picker = new FolderBrowserDialog
+        {
+            Description = "پوشه‌ای را انتخاب کنید که فایل اصلی آریا در آن نصب شده است.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false,
+            SelectedPath = Directory.Exists(_installPath.Text) ? _installPath.Text : ""
+        };
+        if (picker.ShowDialog(this) != DialogResult.OK) return;
+        if (!IsValidInstallDirectory(picker.SelectedPath))
+        {
+            PersianFormMessageBox.Show("پوشه انتخاب‌شده، مسیر نصب معتبر آریا نیست.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        _installPath.Text = Path.GetFullPath(picker.SelectedPath);
+        RefreshCurrentVersion();
+        ResetSelection();
+    }
+
+    private void RefreshCurrentVersion()
+    {
+        var version = CurrentVersion;
+        _current.Text = version.Major == 0 && version.Minor == 0
+            ? "نسخه نصب‌شده: شناسایی نشد"
+            : "نسخه نصب‌شده: " + PersianDigits(version.ToString(3));
+        if (string.IsNullOrWhiteSpace(_installPath.Text))
+            _status.Text = "پوشه نصب آریا شناسایی نشد؛ آن را انتخاب کنید.";
+    }
+
+    private async Task CheckUpdatesAsync()
+    {
+        if (_busy) return;
+        if (!IsValidInstallDirectory(_installPath.Text))
+        {
+            PersianFormMessageBox.Show("ابتدا پوشه نصب آریا را انتخاب کنید.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        SetBusy(true, "در حال دریافت اطلاعات آخرین نسخه...");
+        ResetSelection();
+        try
+        {
+            using var response = await Http.GetAsync(ManifestUrl, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            _manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>()
+                ?? throw new InvalidDataException("اطلاعات نسخه جدید قابل خواندن نیست.");
+            if (!Version.TryParse(NormalizeVersion(_manifest.Version), out var latest))
+                throw new InvalidDataException("شماره نسخه منتشرشده معتبر نیست.");
+            var current = CurrentVersion;
+            _latest.Text = "آخرین نسخه منتشرشده: " + PersianDigits(latest.ToString(3));
+            if (latest <= current)
+            {
+                _status.Text = "این نصب از آخرین نسخه جدیدتر یا هم‌نسخه است.";
+                PersianFormMessageBox.Show("نسخه نصب‌شده به‌روز است.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var baseMatches = _manifest.GetDeltaFromVersions().Any(x =>
+                Version.TryParse(NormalizeVersion(x), out var baseVersion) && baseVersion == current) ||
+                (Version.TryParse(NormalizeVersion(_manifest.DeltaFromVersion), out var legacy) && legacy == current);
+            _isDelta = _manifest.IsDelta && baseMatches;
+            _selectedUrl = _isDelta ? _manifest.DownloadUrl :
+                (!string.IsNullOrWhiteSpace(_manifest.FullDownloadUrl) ? _manifest.FullDownloadUrl : _manifest.DownloadUrl);
+            _selectedHash = _isDelta ? _manifest.Sha256 :
+                (!string.IsNullOrWhiteSpace(_manifest.FullSha256) ? _manifest.FullSha256 : _manifest.Sha256);
+            _selectedSize = _isDelta ? _manifest.SizeBytes :
+                (_manifest.FullSizeBytes > 0 ? _manifest.FullSizeBytes : _manifest.SizeBytes);
+            if (!Uri.TryCreate(_selectedUrl, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps || uri.Host != "github.com" ||
+                !IsSha256(_selectedHash))
+                throw new InvalidDataException("نشانی یا شناسه صحت بسته به‌روزرسانی معتبر نیست.");
+
+            Directory.CreateDirectory(_cacheDirectory);
+            var safeVersion = string.Concat(_manifest.Version.Where(char.IsLetterOrDigit));
+            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + ".exe";
+            _selectedFile = Path.Combine(_cacheDirectory, fileName);
+            if (!await IsCachedFileValidAsync(_selectedFile))
+            {
+                // A crash may happen after the last byte is written but before the
+                // temporary download is renamed. Verify and promote that complete file.
+                var completedPartial = _selectedFile + ".download";
+                if (File.Exists(completedPartial))
+                {
+                    var partialInfo = new FileInfo(completedPartial);
+                    var partialMatchesSize = _selectedSize <= 0 || partialInfo.Length == _selectedSize;
+                    if (partialMatchesSize)
+                    {
+                        await using var partialStream = File.OpenRead(completedPartial);
+                        var partialHash = Convert.ToHexString(await SHA256.HashDataAsync(partialStream));
+                        if (string.Equals(partialHash, _selectedHash, StringComparison.OrdinalIgnoreCase))
+                            File.Move(completedPartial, _selectedFile, true);
+                        else
+                            try { File.Delete(completedPartial); } catch { }
+                    }
+                    else
+                        try { File.Delete(completedPartial); } catch { }
+                }
+            }
+            if (await IsCachedFileValidAsync(_selectedFile))
+            {
+                _status.Text = "فایل کامل این نسخه از قبل دریافت شده و صحت آن تأیید شد؛ آماده نصب است.";
+                _install.Enabled = true;
+                _download.Enabled = false;
+            }
+            else
+            {
+                _status.Text = (_isDelta ? "بسته کم‌حجم تغییرات" : "نصاب کامل") +
+                    " آماده دریافت است. حجم: " + FormatBytes(_selectedSize);
+                _download.Enabled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "بررسی نسخه ناموفق بود.";
+            PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.\\n\\n" + ex.Message, Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_selectedFile)) return;
+        SetBusy(true, "در حال دریافت بسته به‌روزرسانی...");
+        _progress.Value = 0;
+        try
+        {
+            if (await IsCachedFileValidAsync(_selectedFile))
+            {
+                _status.Text = "فایل کامل قبلی پیدا شد و صحت آن تأیید شد؛ دانلود مجدد لازم نیست.";
+            }
+            else
+            {
+                var partial = _selectedFile + ".download";
+                try { if (File.Exists(partial)) File.Delete(partial); } catch { }
+                using var response = await Http.GetAsync(_selectedUrl, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                var total = _selectedSize > 0 ? _selectedSize : response.Content.Headers.ContentLength ?? 0;
+                await using var input = await response.Content.ReadAsStreamAsync();
+                await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
+                var buffer = new byte[131072];
+                long received = 0;
+                while (true)
+                {
+                    var count = await input.ReadAsync(buffer);
+                    if (count == 0) break;
+                    await output.WriteAsync(buffer.AsMemory(0, count));
+                    received += count;
+                    if (total > 0) _progress.Value = (int)Math.Clamp(received * 1000 / total, 0, 1000);
+                    _status.Text = "دریافت‌شده: " + FormatBytes(received) +
+                        (total > 0 ? " از " + FormatBytes(total) : "");
+                }
+                await output.FlushAsync();
+                if (_selectedSize > 0 && new FileInfo(partial).Length != _selectedSize)
+                    throw new EndOfStreamException("حجم فایل دریافتی کامل نیست؛ فایل ناقص برای نصب پذیرفته نشد.");
+                await using var stream = File.OpenRead(partial);
+                var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+                if (!string.Equals(hash, _selectedHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("صحت فایل دریافتی تأیید نشد؛ نصب انجام نمی‌شود.");
+                File.Move(partial, _selectedFile, true);
+            }
+            _progress.Value = 1000;
+            _status.Text = "دریافت و بررسی صحت فایل کامل شد؛ آماده اجرا است.";
+            _install.Enabled = true;
+            _download.Enabled = false;
+        }
+        catch (Exception ex)
+        {
+            _status.Text = "دریافت کامل نشد؛ اجرای فایل ناقص مجاز نیست.";
+            PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.\\n\\n" + ex.Message, Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async Task<bool> IsCachedFileValidAsync(string path)
+    {
+        if (!File.Exists(path)) return false;
+        var info = new FileInfo(path);
+        if (_selectedSize > 0 && info.Length != _selectedSize) return false;
+        await using var stream = File.OpenRead(path);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+        return string.Equals(hash, _selectedHash, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task StartInstallationAsync()
+    {
+        if (_busy || !File.Exists(_selectedFile) || !IsValidInstallDirectory(_installPath.Text)) return;
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            start.ArgumentList.Add("0");
+            start.ArgumentList.Add(_selectedFile);
+            start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
+            start.ArgumentList.Add(_selectedHash);
+            start.ArgumentList.Add("--installer");
+            _install.Enabled = false;
+            _status.Text = "نصب‌کننده مستقل در حال اجراست؛ بررسی آمادگی، مهلت پاسخ و در صورت نیاز توقف اجباری را خود نصب‌کننده مدیریت می‌کند.";
+            _ = Process.Start(start) ?? throw new InvalidOperationException("فرایند نصب به‌روزرسانی اجرا نشد.");
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _install.Enabled = File.Exists(_selectedFile);
+            _status.Text = "آماده‌سازی یا اجرای نصب انجام نشد؛ آریا بسته نمی‌شود.";
+            PersianFormMessageBox.Show("اجرای نصب‌کننده ناموفق بود.\n\n" + ex.Message, Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ResetSelection()
+    {
+        _manifest = null;
+        _selectedUrl = _selectedHash = _selectedFile = "";
+        _selectedSize = 0;
+        _download.Enabled = false;
+        _install.Enabled = false;
+    }
+
+    private void SetBusy(bool busy, string? message = null)
+    {
+        _busy = busy;
+        _check.Enabled = !busy;
+        _browse.Enabled = !busy;
+        if (message is not null) _status.Text = message;
+        UseWaitCursor = busy;
+    }
+
+    private static string NormalizeVersion(string value)
+    {
+        var parts = (value ?? "").Split('.');
+        return parts.Length == 3 ? value + ".0" : value;
+    }
+
+    private static bool IsSha256(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    private static string PersianDigits(string value)
+    {
+        const string western = "0123456789";
+        const string persian = "۰۱۲۳۴۵۶۷۸۹";
+        return string.Create(value.Length, value, (buffer, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                var index = western.IndexOf(source[i]);
+                buffer[i] = index >= 0 ? persian[index] : source[i];
+            }
+        });
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
+        return PersianDigits(size.ToString("0.0")) + " " + units[unit];
+    }
+
+    private sealed class UpdateManifest
+    {
+        public string Version { get; set; } = "";
+        public string DownloadUrl { get; set; } = "";
+        public string Sha256 { get; set; } = "";
+        public long SizeBytes { get; set; }
+        public bool IsDelta { get; set; }
+        public string DeltaFromVersion { get; set; } = "";
+        public JsonElement DeltaFromVersions { get; set; }
+        public string FullDownloadUrl { get; set; } = "";
+        public string FullSha256 { get; set; } = "";
+        public long FullSizeBytes { get; set; }
+
+        public IReadOnlyList<string> GetDeltaFromVersions()
+        {
+            if (DeltaFromVersions.ValueKind == JsonValueKind.String)
+            {
+                var value = DeltaFromVersions.GetString();
+                return string.IsNullOrWhiteSpace(value) ? [] : [value];
+            }
+            if (DeltaFromVersions.ValueKind == JsonValueKind.Array)
+                return DeltaFromVersions.EnumerateArray()
+                    .Where(x => x.ValueKind == JsonValueKind.String)
+                    .Select(x => x.GetString()!)
+                    .Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+            return [];
+        }
+    }
+}

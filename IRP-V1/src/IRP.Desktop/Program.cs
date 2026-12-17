@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,10 +9,15 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        var persianCulture = CultureInfo.GetCultureInfo("fa-IR");
+        CultureInfo.DefaultThreadCurrentCulture = persianCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = persianCulture;
+        Thread.CurrentThread.CurrentCulture = persianCulture;
+        Thread.CurrentThread.CurrentUICulture = persianCulture;
         using var singleInstance = new Mutex(initiallyOwned: true, name: @"Local\AryaContractorManagement.SingleInstance", createdNew: out var isFirstInstance);
         if (!isFirstInstance)
         {
-            MessageBox.Show(
+            FormMessageBox.Show(
                 "یک نسخه از نرم‌افزار آریا در حال اجراست. برای جلوگیری از تداخل اطلاعات، فقط همان نسخه فعال قابل استفاده است.",
                 "آریا در حال اجراست",
                 MessageBoxButtons.OK,

@@ -5,63 +5,14 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Windows.Forms;
+using System.IO.Pipes;
+using System.Text;
+
+ApplicationConfiguration.Initialize();
 
 if (args.Length < 4)
 {
-    using var archivePicker = new OpenFileDialog
-    {
-        Title = "انتخاب فایل به‌روزرسانی آریا",
-        Filter = "نصب‌کننده آریا (*.exe)|*.exe|بسته به‌روزرسانی قدیمی (*.zip)|*.zip|همه فایل‌ها (*.*)|*.*",
-        CheckFileExists = true,
-        Multiselect = false
-    };
-    if (archivePicker.ShowDialog() != DialogResult.OK) return 0;
-
-    using var folderPicker = new FolderBrowserDialog
-    {
-        Description = "پوشه‌ای را انتخاب کنید که فایل AryaContractorManagement.exe در آن قرار دارد.",
-        UseDescriptionForTitle = true,
-        ShowNewFolderButton = false
-    };
-    if (folderPicker.ShowDialog() != DialogResult.OK) return 0;
-
-    var selectedInstallDirectory = Path.GetFullPath(folderPicker.SelectedPath);
-    if (!File.Exists(Path.Combine(selectedInstallDirectory, "AryaContractorManagement.exe")) ||
-        !File.Exists(Path.Combine(selectedInstallDirectory, "LocalServer", "IRP.Api.exe")))
-    {
-        MessageBox.Show("پوشه انتخاب‌شده، پوشه نصب معتبر آریا نیست.", "به‌روزرسانی آریا",
-            MessageBoxButtons.OK, MessageBoxIcon.Error);
-        return 2;
-    }
-
-    var selectedArchive = Path.GetFullPath(archivePicker.FileName);
-    var selectedInstallerMode = string.Equals(Path.GetExtension(selectedArchive), ".exe", StringComparison.OrdinalIgnoreCase);
-    string selectedHash;
-    await using (var selectedStream = File.OpenRead(selectedArchive))
-        selectedHash = Convert.ToHexString(await SHA256.HashDataAsync(selectedStream));
-
-    var running = Process.GetProcessesByName("AryaContractorManagement");
-    if (running.Length > 0)
-    {
-        var choice = MessageBox.Show(
-            "برای نصب مستقل به‌روزرسانی، آریا باید بسته شود. پس از تأیید، ابزار منتظر بسته‌شدن برنامه می‌ماند. ادامه می‌دهید؟",
-            "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-        if (choice != DialogResult.Yes) return 0;
-    }
-
-    var self = Environment.ProcessPath
-        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
-    var relaunch = new ProcessStartInfo(self)
-    {
-        UseShellExecute = true,
-        WorkingDirectory = Path.GetDirectoryName(self)!
-    };
-    relaunch.ArgumentList.Add("0");
-    relaunch.ArgumentList.Add(selectedArchive);
-    relaunch.ArgumentList.Add(selectedInstallDirectory);
-    relaunch.ArgumentList.Add(selectedHash);
-    if (selectedInstallerMode) relaunch.ArgumentList.Add("--installer");
-    Process.Start(relaunch);
+    Application.Run(new UpdateManagerForm());
     return 0;
 }
 
@@ -69,31 +20,41 @@ if (args.Length < 4)
 // to replace AryaUpdater.exe while this process is applying the update.
 if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
 {
-    var currentUpdater = Environment.ProcessPath
-        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
-    var stagingRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AryaContractorManagement", "Updater",
-        Guid.NewGuid().ToString("N"));
-    Directory.CreateDirectory(stagingRoot);
-    var stagedUpdater = Path.Combine(stagingRoot, "AryaUpdater.exe");
-    File.Copy(currentUpdater, stagedUpdater, overwrite: false);
-
-    var stagedStart = new ProcessStartInfo(stagedUpdater)
+    try
     {
-        UseShellExecute = true,
-        WorkingDirectory = stagingRoot
-    };
-    foreach (var argument in args) stagedStart.ArgumentList.Add(argument);
-    stagedStart.ArgumentList.Add("--staged-updater");
-    _ = Process.Start(stagedStart)
-        ?? throw new InvalidOperationException("نسخه مستقل ابزار به‌روزرسانی اجرا نشد.");
-    return 0;
+        LaunchStagedUpdater(args);
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        var choice = PersianFormMessageBox.Show(
+            "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\n\n" + ex.Message +
+            "\n\nمی‌توانید با توقف اجباری فرایندهای آریا، آماده‌سازی نصب‌کننده را دوباره امتحان کنید.",
+            "آماده‌سازی نصب‌کننده آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و تلاش مجدد", "لغو");
+        if (choice != DialogResult.Yes) return 4;
+
+        try
+        {
+            if (!int.TryParse(args[0], out var startupParentPid))
+                throw new InvalidDataException("شناسه فرایند آریا برای توقف اجباری معتبر نیست.");
+            await ForceStopAryaProcessesAsync(Path.GetFullPath(args[2]), startupParentPid);
+            LaunchStagedUpdater(args);
+            return 0;
+        }
+        catch (Exception retryError)
+        {
+            PersianFormMessageBox.Show(
+                "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\n\n" + retryError.Message,
+                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
 }
 
 if (!int.TryParse(args[0], out var parentPid))
 {
-    MessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+    PersianFormMessageBox.Show("شناسه برنامه اصلی معتبر نیست.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 2;
 }
 
@@ -102,7 +63,7 @@ var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
 var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
-var silent = args.Contains("--silent", StringComparer.OrdinalIgnoreCase);
+var forceStopRetry = args.Contains("--force-stop-retry", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
     "AryaContractorManagement", "Updates");
@@ -127,37 +88,20 @@ try
                 WorkingDirectory = Path.GetDirectoryName(executable)!
             };
             foreach (var argument in args) elevated.ArgumentList.Add(argument);
-            Process.Start(elevated);
+            _ = Process.Start(elevated)
+                ?? throw new InvalidOperationException("اجرای نسخه دارای دسترسی مدیر آغاز نشد.");
             return 0;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            MessageBox.Show("برای نصب به‌روزرسانی در پوشه محافظت‌شده ویندوز، تأیید دسترسی مدیر لازم است. به‌روزرسانی نصب نشد.",
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return 3;
+            throw new InvalidOperationException(
+                "درخواست دسترسی مدیر برای نوشتن در پوشه نصب لغو شد؛ نصب‌کننده اجازه تغییر فایل‌ها را ندارد.", ex);
         }
     }
 
     Directory.CreateDirectory(workRoot);
 
-    if (parentPid > 0)
-    {
-        try
-        {
-            using var parent = Process.GetProcessById(parentPid);
-            parent.WaitForExit();
-        }
-        catch (ArgumentException) { }
-    }
-    else
-    {
-        foreach (var app in Process.GetProcessesByName("AryaContractorManagement"))
-        {
-            try { await app.WaitForExitAsync(); }
-            finally { app.Dispose(); }
-        }
-    }
-
+    // Validate the downloaded package before asking Arya to close.
     await using (var stream = File.OpenRead(archivePath))
     {
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
@@ -170,6 +114,9 @@ try
         if (!string.Equals(Path.GetExtension(archivePath), ".exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("فایل انتخاب‌شده نصب‌کننده معتبر ویندوز نیست.");
 
+        var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
+        if (!shutdownResult) return 4;
+
         var setup = new ProcessStartInfo(archivePath)
         {
             WorkingDirectory = Path.GetDirectoryName(archivePath)!,
@@ -179,7 +126,13 @@ try
         setup.ArgumentList.Add("/SUPPRESSMSGBOXES");
         setup.ArgumentList.Add("/NORESTART");
         setup.ArgumentList.Add("/CLOSEAPPLICATIONS");
-        _ = Process.Start(setup) ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
+        setup.ArgumentList.Add("/LOG=" + Path.Combine(workRoot, "installer-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".log"));
+        if (restartWithLan) setup.ArgumentList.Add("/LANMODE");
+        using var setupProcess = Process.Start(setup)
+            ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
+        await setupProcess.WaitForExitAsync();
+        if (setupProcess.ExitCode != 0)
+            throw new InvalidOperationException("نصب‌کننده ویندوز با کد خروج " + setupProcess.ExitCode + " متوقف شد. گزارش نصب در پوشه Updates ذخیره شده است.");
         return 0;
     }
 
@@ -230,6 +183,14 @@ try
         !File.Exists(Path.Combine(installDirectory, "AryaContractorManagement.exe")))
         throw new InvalidDataException("فایل اجرایی اصلی در بسته یا نسخه نصب‌شده پیدا نشد.");
 
+    var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
+    if (!packageReady)
+    {
+        try { Directory.Delete(stageDirectory, recursive: true); } catch { }
+        try { Directory.Delete(backupDirectory, recursive: true); } catch { }
+        return 4;
+    }
+
     foreach (var relative in filesToInstall)
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -268,6 +229,7 @@ try
 }
 catch (Exception ex)
 {
+    var rollbackErrors = new List<string>();
     foreach (var relative in touchedFiles.AsEnumerable().Reverse())
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -283,36 +245,328 @@ catch (Exception ex)
                 File.Copy(backup, destination, overwrite: true);
             }
         }
-        catch { }
+        catch (Exception rollbackError)
+        {
+            rollbackErrors.Add(relative + ": " + rollbackError.Message);
+        }
     }
 
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
-    if (silent)
+
+    var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
+    try
     {
-        try
+        Directory.CreateDirectory(workRoot);
+        File.WriteAllText(logPath, ex.ToString());
+    }
+    catch { }
+
+    if (!forceStopRetry)
+    {
+        var choice = PersianFormMessageBox.Show(
+            "به‌روزرسانی با مانع روبه‌رو شد:\n\n" + ex.Message +
+            (rollbackErrors.Count > 0
+                ? "\n\nبازگردانی کامل نسخه قبلی هم با مانع روبه‌رو شد:\n" + string.Join("\n", rollbackErrors)
+                : "\n\nفایل‌های تغییرکرده با موفقیت به وضعیت قبلی بازگردانی شدند.") +
+            "\n\nگزارش فنی: " + logPath +
+            "\n\nاگر مانع ناشی از فرایند یا قفل فایل باشد، توقف اجباری و تلاش مجدد ممکن است مشکل را حل کند.",
+            "مانع در به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و تلاش مجدد", "لغو");
+
+        if (choice == DialogResult.Yes)
         {
-            var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
-            Directory.CreateDirectory(workRoot);
-            File.WriteAllText(logPath, ex.ToString());
+            try
+            {
+                await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+
+                // If a file lock prevented rollback, retry restoring the old files
+                // after the Arya process tree has been stopped.
+                if (rollbackErrors.Count > 0)
+                {
+                    var restoreErrors = new List<string>();
+                    foreach (var relative in touchedFiles.AsEnumerable().Reverse())
+                    {
+                        var destination = SafeCombine(installDirectory, relative);
+                        var backup = SafeCombine(backupDirectory, relative);
+                        try
+                        {
+                            if (File.Exists(destination)) File.Delete(destination);
+                            else if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
+                            if (File.Exists(backup))
+                            {
+                                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                                File.Copy(backup, destination, overwrite: true);
+                            }
+                        }
+                        catch (Exception restoreError)
+                        {
+                            restoreErrors.Add(relative + ": " + restoreError.Message);
+                        }
+                    }
+
+                    if (restoreErrors.Count > 0)
+                        throw new IOException("پس از توقف اجباری نیز بازگردانی نسخه قبلی کامل نشد: " +
+                            string.Join(" | ", restoreErrors));
+                }
+
+                var executable = Environment.ProcessPath
+                    ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+                var retry = new ProcessStartInfo(executable)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(executable)!
+                };
+                retry.ArgumentList.Add("0");
+                retry.ArgumentList.Add(archivePath);
+                retry.ArgumentList.Add(installDirectory);
+                retry.ArgumentList.Add(expectedHash);
+                retry.ArgumentList.Add("--staged-updater");
+                retry.ArgumentList.Add("--force-stop-retry");
+                if (installerMode) retry.ArgumentList.Add("--installer");
+                if (restartWithLan) retry.ArgumentList.Add("--lan");
+                _ = Process.Start(retry)
+                    ?? throw new InvalidOperationException("اجرای تلاش مجدد نصب‌کننده ناموفق بود.");
+                return 0;
+            }
+            catch (Exception retryError)
+            {
+                PersianFormMessageBox.Show(
+                    "توقف اجباری یا اجرای تلاش مجدد ناموفق بود.\n\n" + retryError.Message +
+                    "\n\nنسخه فعلی تا حد امکان بازگردانی شده است.",
+                    "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
         }
-        catch { }
     }
-    else
-    {
-        MessageBox.Show("به‌روزرسانی نصب نشد و فایل‌های قبلی تا حد امکان بازگردانی شدند.\n\n" + ex.Message,
-            "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
-    }
+
+    PersianFormMessageBox.Show(
+        "به‌روزرسانی انجام نشد.\n\nعلت: " + ex.Message +
+        "\n\nنسخه فعلی تا حد امکان بازگردانی شده است. گزارش فنی: " + logPath,
+        "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
     return 1;
+}
+
+static void LaunchStagedUpdater(string[] arguments)
+{
+    var currentUpdater = Environment.ProcessPath
+        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+    var stagingRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Updater",
+        Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(stagingRoot);
+    var stagedUpdater = Path.Combine(stagingRoot, "AryaUpdater.exe");
+    File.Copy(currentUpdater, stagedUpdater, overwrite: false);
+
+    var stagedStart = new ProcessStartInfo(stagedUpdater)
+    {
+        UseShellExecute = true,
+        WorkingDirectory = stagingRoot
+    };
+    foreach (var argument in arguments) stagedStart.ArgumentList.Add(argument);
+    stagedStart.ArgumentList.Add("--staged-updater");
+    _ = Process.Start(stagedStart)
+        ?? throw new InvalidOperationException("نسخه مستقل ابزار به‌روزرسانی اجرا نشد.");
 }
 
 void BackupBeforeChange(string relative, string destination)
 {
     if (touchedFiles.Contains(relative, StringComparer.OrdinalIgnoreCase)) return;
+    if (File.Exists(destination))
+    {
+        var backup = SafeCombine(backupDirectory, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        File.Copy(destination, backup, overwrite: true);
+    }
     touchedFiles.Add(relative);
-    if (!File.Exists(destination)) return;
-    var backup = SafeCombine(backupDirectory, relative);
-    Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-    File.Copy(destination, backup, overwrite: true);
+}
+
+static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
+{
+    var appProcesses = GetAryaProcesses(installDirectory, parentPid);
+    var hasAppProcesses = appProcesses.Count > 0;
+    foreach (var process in appProcesses) process.Dispose();
+    if (!hasAppProcesses) return true;
+
+    var ready = false;
+    var requestSent = false;
+    string? failureReason = null;
+    using (var pipe = new NamedPipeClientStream(".", "Arya.Update.Prepare", PipeDirection.InOut, PipeOptions.Asynchronous))
+    {
+        try
+        {
+            using (var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                await pipe.ConnectAsync(connectTimeout.Token);
+
+            using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);
+            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            await writer.WriteLineAsync("PREPARE");
+            requestSent = true;
+
+            // The full one-minute response window starts only after PREPARE is sent.
+            using var readyTimeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            var response = await reader.ReadLineAsync(readyTimeout.Token);
+            if (string.Equals(response, "READY", StringComparison.Ordinal))
+            {
+                ready = true;
+                await writer.WriteLineAsync("CLOSE");
+            }
+            else
+            {
+                failureReason = response?.StartsWith("REJECT:", StringComparison.Ordinal) == true
+                    ? response.Substring("REJECT:".Length).Trim()
+                    : "آریا در مهلت مقرر آمادگی خود را تأیید نکرد.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            failureReason = requestSent
+                ? "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد."
+                : "نصب‌کننده نتوانست به سرویس ارتباط داخلی آریا متصل شود.";
+        }
+        catch (TimeoutException)
+        {
+            failureReason = "پس از ارسال درخواست، آریا تا یک دقیقه پاسخ آمادگی برای نصب را ارسال نکرد.";
+        }
+        catch (IOException ex)
+        {
+            failureReason = "ارتباط با آریا برای دریافت تأیید آمادگی برقرار نشد: " + ex.Message;
+        }
+    }
+
+    if (!ready)
+    {
+        var force = PersianFormMessageBox.Show(
+            (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
+            "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، اگر از وضعیت ذخیره اطلاعات مطمئن نیستید، لغو را انتخاب کنید.",
+            "آماده‌سازی آریا برای به‌روزرسانی", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            "فورس استاپ و ادامه نصب", "لغو");
+        if (force != DialogResult.Yes) return false;
+        await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+        return true;
+    }
+
+    if (await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(30)))
+        return true;
+
+    var forceAfterReady = PersianFormMessageBox.Show(
+        "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد. اگر نصب را ادامه دهید، فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته می‌شوند.",
+        "بسته‌شدن آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+        "فورس استاپ و ادامه نصب", "لغو");
+    if (forceAfterReady != DialogResult.Yes) return false;
+
+    await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+    return true;
+}
+
+static async Task<bool> WaitForAryaExitAsync(string installDirectory, int parentPid, TimeSpan timeout)
+{
+    var deadline = DateTime.UtcNow + timeout;
+    while (DateTime.UtcNow < deadline)
+    {
+        if (!HasAryaProcesses(installDirectory, parentPid)) return true;
+        await Task.Delay(250);
+    }
+    return !HasAryaProcesses(installDirectory, parentPid);
+}
+
+static bool HasAryaProcesses(string installDirectory, int parentPid)
+{
+    var processes = GetAryaProcesses(installDirectory, parentPid);
+    var hasProcesses = processes.Count > 0;
+    foreach (var process in processes) process.Dispose();
+    return hasProcesses;
+}
+
+static async Task ForceStopAryaProcessesAsync(string installDirectory, int parentPid)
+{
+    foreach (var process in GetAryaProcesses(installDirectory, parentPid))
+    {
+        using (process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                throw new InvalidOperationException("توقف اجباری یکی از فرایندهای آریا ناموفق بود: " + ex.Message);
+            }
+        }
+    }
+
+    if (!await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(20)))
+        throw new TimeoutException("با وجود درخواست توقف اجباری، همه فرایندهای آریا بسته نشدند؛ نصب برای جلوگیری از خرابی فایل‌ها متوقف شد.");
+}
+
+static List<Process> GetAryaProcesses(string installDirectory, int parentPid)
+{
+    var root = Path.GetFullPath(installDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+    var mainExecutable = Path.Combine(installDirectory, "AryaContractorManagement.exe");
+    var results = new Dictionary<int, Process>();
+
+    foreach (var name in new[] { "AryaContractorManagement", "IRP.Api" })
+    {
+        foreach (var process in Process.GetProcessesByName(name))
+        {
+            try
+            {
+                var executable = process.MainModule?.FileName;
+                if (string.IsNullOrWhiteSpace(executable))
+                {
+                    var processId = process.Id;
+                    var processName = process.ProcessName;
+                    process.Dispose();
+                    throw new InvalidOperationException(
+                        "مسیر اجرایی فرایند " + processName + " (شناسه " + processId +
+                        ") قابل شناسایی نیست؛ نصب‌کننده نمی‌تواند با اطمینان تشخیص دهد که این فرایند متعلق به آریا است.");
+                }
+                var fullPath = Path.GetFullPath(executable);
+                if (fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(fullPath, mainExecutable, StringComparison.OrdinalIgnoreCase))
+                    results[process.Id] = process;
+                else
+                    process.Dispose();
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                var processId = process.Id;
+                var processName = process.ProcessName;
+                process.Dispose();
+                throw new InvalidOperationException(
+                    "نصب‌کننده اجازه بررسی مالکیت فرایند " + processName + " (شناسه " + processId +
+                    ") را ندارد؛ برای جلوگیری از بستن برنامه‌های دیگر، نصب متوقف شد.", ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var processId = process.Id;
+                var processName = process.ProcessName;
+                process.Dispose();
+                throw new InvalidOperationException(
+                    "وضعیت فرایند " + processName + " (شناسه " + processId + ") قابل بررسی نیست.", ex);
+            }
+        }
+    }
+
+    if (parentPid > 0 && !results.ContainsKey(parentPid))
+    {
+        try
+        {
+            var parent = Process.GetProcessById(parentPid);
+            var executable = parent.MainModule?.FileName;
+            if (!string.IsNullOrWhiteSpace(executable) &&
+                string.Equals(Path.GetFullPath(executable), mainExecutable, StringComparison.OrdinalIgnoreCase))
+                results[parent.Id] = parent;
+            else
+                parent.Dispose();
+        }
+        catch (ArgumentException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    return results.Values.ToList();
 }
 
 static bool IsAdministrator()
