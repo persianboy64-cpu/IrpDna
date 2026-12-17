@@ -65,7 +65,7 @@ public sealed class MainWindow : Form
         strip.Dock = DockStyle.Bottom;
 
         _updateTimer.Tick += async (_, _) => await RunScheduledUpdateCheckAsync();
-        Load += async (_, _) => await InitializeOfflineAsync();
+        Load += async (_, _) => { DiagnosticService.Record("window.load"); await InitializeOfflineAsync(); };
         FormClosed += (_, _) => { _updateTimer.Stop(); StopLocalServer(); };
     }
 
