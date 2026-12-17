@@ -8,8 +8,59 @@ using System.Windows.Forms;
 
 if (args.Length < 4)
 {
-    MessageBox.Show("پارامترهای به‌روزرسانی ناقص است.", "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
-    return 2;
+    using var archivePicker = new OpenFileDialog
+    {
+        Title = "انتخاب فایل به‌روزرسانی آریا",
+        Filter = "بسته به‌روزرسانی آریا (*.zip)|*.zip|همه فایل‌ها (*.*)|*.*",
+        CheckFileExists = true,
+        Multiselect = false
+    };
+    if (archivePicker.ShowDialog() != DialogResult.OK) return 0;
+
+    using var folderPicker = new FolderBrowserDialog
+    {
+        Description = "پوشه‌ای را انتخاب کنید که فایل AryaContractorManagement.exe در آن قرار دارد.",
+        UseDescriptionForTitle = true,
+        ShowNewFolderButton = false
+    };
+    if (folderPicker.ShowDialog() != DialogResult.OK) return 0;
+
+    var selectedInstallDirectory = Path.GetFullPath(folderPicker.SelectedPath);
+    if (!File.Exists(Path.Combine(selectedInstallDirectory, "AryaContractorManagement.exe")) ||
+        !File.Exists(Path.Combine(selectedInstallDirectory, "LocalServer", "IRP.Api.exe")))
+    {
+        MessageBox.Show("پوشه انتخاب‌شده، پوشه نصب معتبر آریا نیست.", "به‌روزرسانی آریا",
+            MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return 2;
+    }
+
+    var selectedArchive = Path.GetFullPath(archivePicker.FileName);
+    string selectedHash;
+    await using (var selectedStream = File.OpenRead(selectedArchive))
+        selectedHash = Convert.ToHexString(await SHA256.HashDataAsync(selectedStream));
+
+    var running = Process.GetProcessesByName("AryaContractorManagement");
+    if (running.Length > 0)
+    {
+        var choice = MessageBox.Show(
+            "برای نصب مستقل به‌روزرسانی، آریا باید بسته شود. پس از تأیید، ابزار منتظر بسته‌شدن برنامه می‌ماند. ادامه می‌دهید؟",
+            "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        if (choice != DialogResult.Yes) return 0;
+    }
+
+    var self = Environment.ProcessPath
+        ?? throw new InvalidOperationException("مسیر ابزار به‌روزرسانی مشخص نیست.");
+    var relaunch = new ProcessStartInfo(self)
+    {
+        UseShellExecute = true,
+        WorkingDirectory = Path.GetDirectoryName(self)!
+    };
+    relaunch.ArgumentList.Add("0");
+    relaunch.ArgumentList.Add(selectedArchive);
+    relaunch.ArgumentList.Add(selectedInstallDirectory);
+    relaunch.ArgumentList.Add(selectedHash);
+    Process.Start(relaunch);
+    return 0;
 }
 
 if (!int.TryParse(args[0], out var parentPid))
@@ -60,12 +111,23 @@ try
 
     Directory.CreateDirectory(workRoot);
 
-    try
+    if (parentPid > 0)
     {
-        using var parent = Process.GetProcessById(parentPid);
-        parent.WaitForExit();
+        try
+        {
+            using var parent = Process.GetProcessById(parentPid);
+            parent.WaitForExit();
+        }
+        catch (ArgumentException) { }
     }
-    catch (ArgumentException) { }
+    else
+    {
+        foreach (var app in Process.GetProcessesByName("AryaContractorManagement"))
+        {
+            try { await app.WaitForExitAsync(); }
+            finally { app.Dispose(); }
+        }
+    }
 
     await using (var stream = File.OpenRead(archivePath))
     {
