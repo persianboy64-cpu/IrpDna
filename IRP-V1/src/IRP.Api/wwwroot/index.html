@@ -1395,7 +1395,7 @@ async function exportContractorMonthlyXlsx(){
   if($('reportFrom')?.value)q.set('from',$('reportFrom').value);
   if($('reportTo')?.value)q.set('to',$('reportTo').value);
   const blob=await api('/api/reports/contractor-monthly-xlsx'+(q.size?'?'+q:''));
-  downloadBlob(blob,'Arya-Contractor-Monthly-Report.xlsx');
+  downloadBlob(blob,'گزارش-ماهانه-پیمانکار.xlsx');
  }catch(e){toast(e.message)}
 }
 async function loadBaseCategoryReport(){try{const q=new URLSearchParams();if($('reportFrom')?.value)q.set('from',$('reportFrom').value);if($('reportTo')?.value)q.set('to',$('reportTo').value);const rows=await api('/api/reports/base-categories'+(q.size?'?'+q:''));$('baseCategoryReportRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.category||'بدون دسته‌بندی')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtMoney(x.amount)+'</td><td>'+fmt(x.rows)+'</td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
@@ -1460,7 +1460,7 @@ async function finalizeScaleImport(){
  }catch(e){toast(e.message)}
  finally{btn.disabled=false;btn.textContent='بازسازی دیتابیس و ثبت خلاصه'}
 }
-async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'Arya-Scale-Import-Template.xlsx')}catch(e){toast(e.message)}}
+async function downloadTemplate(){try{const b=await api('/api/import/weight-template-xlsx');downloadBlob(b,'قالب-ورود-باسکول.xlsx')}catch(e){toast(e.message)}}
 function downloadBlob(b,name){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function importXlsx(){const f=$('xlsxFile').files[0];if(!f){toast('ابتدا فایل صفحه‌گسترده را انتخاب کنید.');return}try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/weight-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error((x.errors||[x.message||'خطا در ورود فایل']).join(' | '));toast('ثبت گروهی موفق؛ تعداد ردیف: '+fmt(x.imported)+' | وزن: '+fmt(x.totalWeight));$('xlsxFile').value='';await loadSummary()}catch(e){toast(e.message)}}
 (async function startApp(){
