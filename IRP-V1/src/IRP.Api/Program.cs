@@ -927,25 +927,7 @@ api.MapPost("/pellas", async (PellaInput input, IrpDb db) => {
         return (IResult)Results.Created($"/api/pellas/{x.Id}", x);
     });
 });
-    var name = input.Name?.Trim();
-    if (string.IsNullOrWhiteSpace(name) || name.Length > 100) return Results.BadRequest("نام پله الزامی است.");
-    // Serialize concurrent creates by normalized name so expected duplicates return 409 without a database exception.
-    await using var transaction = await db.Database.BeginTransactionAsync();
-    if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true) {
-        var lockKey = name.ToUpperInvariant();
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({lockKey})::bigint)");
-    }
-    if (await db.Pellas.AnyAsync(x => x.Name.ToUpper() == name.ToUpper())) return Results.Conflict("این پله قبلاً ثبت شده است.");
-    var x = new Pella { Name = name };
-    db.Pellas.Add(x);
-    try {
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
-    } catch (DbUpdateException) {
-        return Results.Conflict("این پله قبلاً ثبت شده است.");
-    }
-    return Results.Created($"/api/pellas/{x.Id}", x);
-});
+
 api.MapPut("/pellas/{id:int}", async (int id, PellaInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>100)return Results.BadRequest("نام پله معتبر نیست.");if(await db.Pellas.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این پله قبلاً ثبت شده است.");var oldName=x.Name;
     var linkedMappings=await db.BaseMappings.Where(m=>m.Pella==oldName).ToListAsync();
     foreach(var mapping in linkedMappings){var newKey=ScaleMatchKey(mapping.CargoType,name);if(await db.BaseMappings.AnyAsync(m=>m.Id!=mapping.Id&&m.MatchKey==newKey))return Results.Conflict("تغییر نام پله باعث تداخل در نگاشت نوع بار و پله می‌شود.");mapping.Pella=name;mapping.MatchKey=newKey;mapping.UpdatedAtUtc=DateTime.UtcNow;}
