@@ -92,6 +92,8 @@ jobs:
           @'
           #define MyAppVersion "1.0.${{ github.run_number }}"
           #define SourceDir "package"
+          #define IsDeltaBuild "no"
+          #define BaseVersion ""
           [Setup]
           AppId={{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}}
           AppName=Arya Contractor Management
@@ -130,6 +132,24 @@ jobs:
             InstallBackupReady: Boolean;
             InstallCompleted: Boolean;
             BackupDirectory: String;
+
+          function InitializeSetup(): Boolean;
+          var
+            InstalledVersion: String;
+          begin
+            Result := True;
+            if '{#IsDeltaBuild}' = 'yes' then
+            begin
+              InstalledVersion := '';
+              if not RegQueryStringValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}_is1', 'DisplayVersion', InstalledVersion) then
+                RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}_is1', 'DisplayVersion', InstalledVersion);
+              if InstalledVersion <> '{#BaseVersion}' then
+              begin
+                MsgBox('This delta installer requires version {#BaseVersion}. Detected: ' + InstalledVersion + '. Please install the full setup package instead.', mbError, MB_OK);
+                Result := False;
+              end;
+            end;
+          end;
 
           procedure CopyDirectoryRecursive(SourceDir, DestDir: String);
           var
@@ -191,7 +211,8 @@ jobs:
               DelTree(OldDir, True, True, True);
 
             PreviousVersion := 'unknown';
-            RegQueryStringValue(HKLM64, 'Software\Arya\ContractorManagement', 'Version', PreviousVersion);
+            if not RegQueryStringValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}_is1', 'DisplayVersion', PreviousVersion) then
+              RegQueryStringValue(HKLM64, 'Software\Arya\ContractorManagement', 'Version', PreviousVersion);
             if not SaveStringToFile(AddBackslash(Root) + 'PreviousStable.version', PreviousVersion, False) then
               RaiseException('Cannot save the previous version number.');
 
@@ -326,7 +347,8 @@ jobs:
               }
               # Preserve installer-managed files such as Inno Setup uninstaller metadata.
               $deleted = @()
-              $deltaScript = (Get-Content "AryaSetup.iss" -Raw).Replace('#define SourceDir "package"', '#define SourceDir "delta-package"').Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
+              $deltaDefines = '#define SourceDir "delta-package"' + "`n" + '#define IsDeltaBuild "yes"' + "`n" + '#define BaseVersion "' + $deltaFromVersion + '"'
+              $deltaScript = (Get-Content "AryaSetup.iss" -Raw).Replace('#define SourceDir "package"' + "`n" + '#define IsDeltaBuild "no"' + "`n" + '#define BaseVersion ""', $deltaDefines).Replace('OutputBaseFilename=Arya-Setup-Windows-x64', 'OutputBaseFilename=Arya-Delta-Windows-x64')
               $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
               $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
               if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
