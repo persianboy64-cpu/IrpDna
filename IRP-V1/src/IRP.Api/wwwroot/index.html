@@ -1695,4 +1695,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 @media(max-width:390px){.settings-home-card{min-height:120px}}
 </style>
+<style id="settings-remove-duplicate-detail-title">
+/* The detail header already displays the section title and description. */
+.settings-detail-panel>h2.settings-group-title:first-child{display:none!important}
+</style>
 </body></html>
