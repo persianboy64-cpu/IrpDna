@@ -35,7 +35,7 @@ if (args.Length < 4)
     }
 
     var selectedArchive = Path.GetFullPath(archivePicker.FileName);
-    var installerMode = string.Equals(Path.GetExtension(selectedArchive), ".exe", StringComparison.OrdinalIgnoreCase);
+    var selectedInstallerMode = string.Equals(Path.GetExtension(selectedArchive), ".exe", StringComparison.OrdinalIgnoreCase);
     string selectedHash;
     await using (var selectedStream = File.OpenRead(selectedArchive))
         selectedHash = Convert.ToHexString(await SHA256.HashDataAsync(selectedStream));
@@ -60,7 +60,7 @@ if (args.Length < 4)
     relaunch.ArgumentList.Add(selectedArchive);
     relaunch.ArgumentList.Add(selectedInstallDirectory);
     relaunch.ArgumentList.Add(selectedHash);
-    if (installerMode) relaunch.ArgumentList.Add("--installer");
+    if (selectedInstallerMode) relaunch.ArgumentList.Add("--installer");
     Process.Start(relaunch);
     return 0;
 }
