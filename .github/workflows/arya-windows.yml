@@ -132,18 +132,18 @@ jobs:
             SourcePath, DestPath: String;
           begin
             if not ForceDirectories(DestDir) then
-              RaiseException("Cannot create backup directory: " + DestDir);
-            if FindFirst(AddBackslash(SourceDir) + "*", FindRec) then
+              RaiseException('Cannot create backup directory: ' + DestDir);
+            if FindFirst(AddBackslash(SourceDir) + '*', FindRec) then
             try
               repeat
-                if (FindRec.Name <> ".") and (FindRec.Name <> "..") then
+                if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
                 begin
                   SourcePath := AddBackslash(SourceDir) + FindRec.Name;
                   DestPath := AddBackslash(DestDir) + FindRec.Name;
                   if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
                     CopyDirectoryRecursive(SourcePath, DestPath)
                   else if not FileCopy(SourcePath, DestPath, False) then
-                    RaiseException("Cannot back up file: " + SourcePath);
+                    RaiseException('Cannot back up file: ' + SourcePath);
                 end;
               until not FindNext(FindRec);
             finally
@@ -155,57 +155,59 @@ jobs:
           var
             Root, RollbackDir, TempDir, OldDir, DataDir, DbPath, DbBackupDir, PreviousVersion: String;
           begin
-            if not DirExists(ExpandConstant("{app}")) then
+            if not DirExists(ExpandConstant('{app}')) then
               exit;
 
-            Root := ExpandConstant("{localappdata}\AryaContractorManagement\Updates");
+            Root := ExpandConstant('{localappdata}\AryaContractorManagement\Updates');
             if not ForceDirectories(Root) then
-              RaiseException("Cannot create update backup directory.");
+              RaiseException('Cannot create update backup directory.');
 
-            RollbackDir := AddBackslash(Root) + "PreviousStable";
-            TempDir := RollbackDir + ".new-" + GetDateTimeString("yyyymmddhhnnss", "-", ":");
-            OldDir := RollbackDir + ".old";
+            RollbackDir := AddBackslash(Root) + 'PreviousStable';
+            TempDir := RollbackDir + '.new-' + GetDateTimeString('yyyymmddhhnnss', '-', ':') + '-' + IntToStr(GetTickCount);
+            OldDir := RollbackDir + '.old';
             if DirExists(TempDir) then
               DelTree(TempDir, True, True, True);
             if not ForceDirectories(TempDir) then
-              RaiseException("Cannot create temporary rollback directory.");
+              RaiseException('Cannot create temporary rollback directory.');
 
-            CopyDirectoryRecursive(ExpandConstant("{app}"), TempDir);
+            CopyDirectoryRecursive(ExpandConstant('{app}'), TempDir);
             if DirExists(OldDir) then
               DelTree(OldDir, True, True, True);
-            if DirExists(RollbackDir) and not RenameFile(RollbackDir, OldDir) then
-              RaiseException("Cannot rotate the previous rollback snapshot.");
+            if DirExists(RollbackDir) then
+              if not RenameFile(RollbackDir, OldDir) then
+                RaiseException('Cannot rotate the previous rollback snapshot.');
             if not RenameFile(TempDir, RollbackDir) then
             begin
               if DirExists(OldDir) then RenameFile(OldDir, RollbackDir);
-              RaiseException("Cannot activate the new rollback snapshot.");
+              RaiseException('Cannot activate the new rollback snapshot.');
             end;
             if DirExists(OldDir) then
               DelTree(OldDir, True, True, True);
 
-            PreviousVersion := "unknown";
-            RegQueryStringValue(HKLM64, "Software\Arya\ContractorManagement", "Version", PreviousVersion);
-            SaveStringToFile(AddBackslash(Root) + "PreviousStable.version", PreviousVersion, False);
+            PreviousVersion := 'unknown';
+            RegQueryStringValue(HKLM64, 'Software\Arya\ContractorManagement', 'Version', PreviousVersion);
+            if not SaveStringToFile(AddBackslash(Root) + 'PreviousStable.version', PreviousVersion, False) then
+              RaiseException('Cannot save the previous version number.');
 
-            DataDir := ExpandConstant("{localappdata}\AryaContractorManagement\Data");
-            DbPath := AddBackslash(DataDir) + "arya.db";
+            DataDir := ExpandConstant('{localappdata}\AryaContractorManagement\Data');
+            DbPath := AddBackslash(DataDir) + 'arya.db';
             if FileExists(DbPath) then
             begin
-              DbBackupDir := AddBackslash(Root) + "Database-" + GetDateTimeString("yyyymmddhhnnss", "-", ":");
+              DbBackupDir := AddBackslash(Root) + 'Database-' + GetDateTimeString('yyyymmddhhnnss', '-', ':');
               if not ForceDirectories(DbBackupDir) then
-                RaiseException("Cannot create database backup directory.");
-              if not FileCopy(DbPath, AddBackslash(DbBackupDir) + "arya.db", False) then
-                RaiseException("Cannot back up the SQLite database.");
-              if FileExists(DbPath + "-wal") and not FileCopy(DbPath + "-wal", AddBackslash(DbBackupDir) + "arya.db-wal", False) then
-                RaiseException("Cannot back up the SQLite write-ahead log.");
-              if FileExists(DbPath + "-shm") and not FileCopy(DbPath + "-shm", AddBackslash(DbBackupDir) + "arya.db-shm", False) then
-                RaiseException("Cannot back up the SQLite shared-memory file.");
+                RaiseException('Cannot create database backup directory.');
+              if not FileCopy(DbPath, AddBackslash(DbBackupDir) + 'arya.db', False) then
+                RaiseException('Cannot back up the SQLite database.');
+              if FileExists(DbPath + '-wal') and not FileCopy(DbPath + '-wal', AddBackslash(DbBackupDir) + 'arya.db-wal', False) then
+                RaiseException('Cannot back up the SQLite write-ahead log.');
+              if FileExists(DbPath + '-shm') and not FileCopy(DbPath + '-shm', AddBackslash(DbBackupDir) + 'arya.db-shm', False) then
+                RaiseException('Cannot back up the SQLite shared-memory file.');
             end;
           end;
 
           function IsExtractOnly(): Boolean;
           begin
-            Result := Pos("/EXTRACTONLY", Uppercase(GetCmdTail)) > 0;
+            Result := Pos('/EXTRACTONLY', Uppercase(GetCmdTail)) > 0;
           end;
 
           function ShouldLaunchApp(): Boolean;
@@ -215,10 +217,10 @@ jobs:
 
           function GetLaunchParameters(Param: String): String;
           begin
-            if Pos("/LANMODE", Uppercase(GetCmdTail)) > 0 then
-              Result := "--lan"
+            if Pos('/LANMODE', Uppercase(GetCmdTail)) > 0 then
+              Result := '--lan'
             else
-              Result := "";
+              Result := '';
           end;
 
           procedure CurStepChanged(CurStep: TSetupStep);
@@ -309,7 +311,7 @@ jobs:
             $isDelta = $false
             $deltaFromVersion = ""
           }
-          if (-not $isDelta) { Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
+          if (-not $isDelta) { $deltaFromVersion = ""; Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
           "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
           "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
           "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
