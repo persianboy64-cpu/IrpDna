@@ -16,7 +16,7 @@ public sealed class MainWindow : Form
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...") { Spring = true };
     private readonly ToolStripStatusLabel _updateDetails = new("") { AutoSize = true };
-    private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 150, Minimum = 0, Maximum = 1000, Visible = false };
+    private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 30000 };
     private UpdatePreferences _updatePreferences = new();
     private DateTime _nextAutomaticCheckAt = DateTime.MinValue;
