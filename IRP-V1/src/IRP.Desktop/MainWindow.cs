@@ -193,8 +193,8 @@ public sealed class MainWindow : Form
                        line.Contains("Unhandled exception", StringComparison.OrdinalIgnoreCase)
             ? "error"
             : line.StartsWith("warn:", StringComparison.OrdinalIgnoreCase) ? "warning" : "info";
-        var category = System.Text.RegularExpressions.Regex.Match(line, @"^(?:fail|warn|info|dbug):\\s+([^\\[]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value.Trim();
-        var exceptionType = System.Text.RegularExpressions.Regex.Match(line, @"\\b([A-Za-z_][A-Za-z0-9_.]*(?:Exception|Error))\\b").Groups[1].Value;
+        var category = System.Text.RegularExpressions.Regex.Match(line, @"^(?:fail|warn|info|dbug):\s+([^\[]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Groups[1].Value.Trim();
+        var exceptionType = System.Text.RegularExpressions.Regex.Match(line, @"\b([A-Za-z_][A-Za-z0-9_.]*(?:Exception|Error))\b").Groups[1].Value;
         if (severity == "error" || severity == "warning" || !string.IsNullOrWhiteSpace(exceptionType))
             DiagnosticService.Record("local-server.log", new { stream, severity, category, exceptionType },
                 severity == "error" ? "error" : "warning");
