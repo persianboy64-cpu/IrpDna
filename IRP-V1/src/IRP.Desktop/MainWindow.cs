@@ -726,8 +726,19 @@ if ($LASTEXITCODE -le 7) {
 
                 var ready = await RequestWebViewPreparationAsync();
                 await writer.WriteLineAsync(ready ? "READY" : "REJECT: ذخیره‌سازی یا آماده‌سازی کامل نشد");
-                if (ready && !IsDisposed && IsHandleCreated)
-                    BeginInvoke(new Action(Close));
+                if (ready)
+                {
+                    var nextCommand = await reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(75));
+                    if (string.Equals(nextCommand, "CLOSE", StringComparison.Ordinal))
+                    {
+                        if (!IsDisposed && IsHandleCreated)
+                            BeginInvoke(new Action(Close));
+                    }
+                    else
+                    {
+                        CancelWebViewPreparation();
+                    }
+                }
             }
             catch (ObjectDisposedException) { return; }
             catch (InvalidOperationException) when (IsDisposed) { return; }
