@@ -19,6 +19,7 @@ public sealed class MainWindow : Form
     private readonly ToolStripButton _cancelUpdate = new("✕") { ToolTipText = "لغو دانلود به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _rollbackUpdate = new("بازگشت به نسخه پایدار قبلی") { ToolTipText = "بازگردانی نسخه قبلی آریا به‌صورت آفلاین", Visible = false };
+    private readonly ToolStripButton _diagnosticsButton = new("گزارش خطایابی") { ToolTipText = "مشاهده و خروجی گزارش خطایابی" };
     private CancellationTokenSource? _updateDownloadCts;
     private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
