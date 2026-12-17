@@ -52,6 +52,10 @@ jobs:
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
       - name: Publish Windows desktop
         run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=1.0.${{ github.run_number }} --output artifacts/desktop
+      - name: Restore standalone update manager
+        run: dotnet restore IRP-V1/src/IRP.Updater/IRP.Updater.csproj
+      - name: Publish standalone update manager
+        run: dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.0.${{ github.run_number }} --output artifacts/updater
       - name: Download WebView2 runtime bootstrapper
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
@@ -60,6 +64,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force package/LocalServer | Out-Null
           Copy-Item artifacts/desktop/* package/
+          Copy-Item artifacts/updater/AryaUpdater.exe package/AryaUpdater.exe
           Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse
           New-Item -ItemType Directory -Force package/Prerequisites | Out-Null
           Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/Prerequisites/
