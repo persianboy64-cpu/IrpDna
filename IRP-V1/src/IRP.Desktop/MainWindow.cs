@@ -522,11 +522,14 @@ if ($LASTEXITCODE -le 7) {
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         if (!string.IsNullOrWhiteSpace(desktop) && Directory.Exists(desktop))
         {
-            var commandPath = Path.Combine(desktop, "بازگشت به نسخه پایدار آریا.cmd");
+            var launcherPath = Path.Combine(desktop, "بازگشت به نسخه پایدار آریا.vbs");
             var install = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-            var command = "@echo off\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" +
-                scriptPath + "\" \"" + install + "\" \"" + RollbackDirectory + "\"\r\n";
-            File.WriteAllText(commandPath, command);
+            var arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath +
+                "\" \"" + install + "\" \"" + RollbackDirectory + "\"";
+            var vbs = "Set shell = CreateObject(\"Shell.Application\")\r\n" +
+                "shell.ShellExecute \"powershell.exe\", \"" + arguments.Replace("\"", "\"\"") +
+                "\", \"\", \"runas\", 1\r\n";
+            File.WriteAllText(launcherPath, vbs);
         }
     }
 
@@ -542,8 +545,8 @@ if ($LASTEXITCODE -le 7) {
         var scriptPath = Path.Combine(Path.GetDirectoryName(RollbackDirectory)!, "rollback-previous.ps1");
         var start = new ProcessStartInfo("powershell.exe")
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
+            UseShellExecute = true,
+            Verb = "runas",
             WorkingDirectory = Path.GetDirectoryName(scriptPath)!
         };
         start.ArgumentList.Add("-NoProfile");
