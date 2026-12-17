@@ -44,7 +44,7 @@ try
             {
                 UseShellExecute = true,
                 Verb = "runas",
-                WorkingDirectory = workRoot
+                WorkingDirectory = Path.GetDirectoryName(executable)!
             };
             foreach (var argument in args) elevated.ArgumentList.Add(argument);
             Process.Start(elevated);
