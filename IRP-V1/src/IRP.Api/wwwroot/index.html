@@ -205,6 +205,26 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .settings-back{display:inline-flex;align-items:center;gap:7px}.settings-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .settings-detail-panel[hidden],#settingsDetailView[hidden],#settingsHomeView[hidden]{display:none!important}
 .settings-detail-panel .settings-group-title{scroll-margin-top:90px}
+
+/* Full-screen settings hub with explicit exit and preference-aware view transitions. */
+#page-settings.active{position:fixed;inset:0;z-index:3000;display:block;width:100vw;height:100vh;height:100dvh;min-height:100dvh;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(12px,2.2vw,30px);background:var(--bg)}
+#page-settings.active #settingsHomeView,#page-settings.active #settingsDetailView{width:100%;max-width:1280px;margin:0 auto}
+.settings-home-head{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1280px;margin:0 auto 24px;padding:4px 2px 18px;border-bottom:1px solid var(--line)}
+.settings-home-head h1{margin:0 0 6px;font-size:23px}.settings-home-head p{margin:0;color:var(--muted);font-size:12px}
+.settings-close{flex:0 0 auto;min-height:40px;padding:0 15px;border-radius:11px;gap:8px}
+.settings-close span{font-size:21px;line-height:1}
+.settings-detail-header{justify-content:space-between;flex-wrap:wrap}
+.settings-detail-header>div{flex:1;min-width:180px}
+.settings-view-enter{animation:settingsViewEnter var(--ui-motion-duration,240ms) cubic-bezier(.2,.7,.2,1) both}
+@keyframes settingsViewEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+:root[data-motion="fade"] .settings-view-enter{animation-name:settingsViewFade}
+:root[data-motion="zoom"] .settings-view-enter{animation-name:settingsViewZoom}
+:root[data-motion="none"] .settings-view-enter{animation:none}
+@keyframes settingsViewFade{from{opacity:0}to{opacity:1}}
+@keyframes settingsViewZoom{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+@media(max-width:760px){#page-settings.active{padding:12px}.settings-home-head{align-items:flex-start;gap:10px;margin-bottom:16px}.settings-home-head h1{font-size:19px}.settings-home-head p{font-size:10px}.settings-close{min-height:36px;padding:0 10px}.settings-detail-header{align-items:center;flex-direction:row;gap:8px}.settings-detail-header>div{order:3;flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){.settings-view-enter{animation:none!important}}
+
 @media(max-width:760px){.settings-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.settings-home-card{min-height:160px;border-radius:15px}.settings-card-main{padding:18px 15px 18px 55px;gap:8px}.settings-card-icon{width:58px;height:58px;border-radius:16px}.settings-card-icon svg{width:35px;height:35px}.settings-card-main b{font-size:13px}.settings-card-main small{font-size:10px}.settings-card-action{left:9px;top:9px;width:38px;height:38px;border-radius:12px}.settings-card-action svg{width:20px;height:20px}.settings-detail-header{align-items:flex-start;flex-direction:column;gap:10px}}
 @media(max-width:390px){.settings-home-grid{grid-template-columns:1fr}.settings-home-card{min-height:145px}}
 .irp-form-base{position:relative}.irp-form-base .form-grid{align-items:end}.irp-form-base .form-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.irp-form-base .irp-form-submit{min-width:150px}.data-grid{width:100%;border-collapse:separate;border-spacing:0}.data-grid th{white-space:nowrap;position:sticky;top:0;z-index:1}.grid-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:4px 2px}.grid-sort:hover{color:var(--primary)}.data-grid tbody tr:hover{background:var(--surface-2,rgba(100,120,150,.07))}.data-grid td{vertical-align:middle}
@@ -560,6 +580,10 @@ button,input,select,textarea{font-family:var(--ui-font)}
   </section>
   <section class="page" id="page-settings">
    <div id="settingsHomeView">
+    <div class="settings-home-head">
+     <div><h1>تنظیمات آریا</h1><p>مدیریت ظاهر، حساب کاربری و تنظیمات سامانه</p></div>
+     <button id="settingsCloseHome" class="btn ghost settings-close" type="button" onclick="closeSettings()" aria-label="بستن تنظیمات"><span aria-hidden="true">×</span> بستن</button>
+    </div>
     <div class="settings-home-grid" aria-label="تنظیمات">
      <article class="settings-home-card">
       <button class="settings-card-main" type="button" onclick="openSettingsDetail('general')" aria-label="تنظیمات عمومی و محاسبات" title="تنظیمات عمومی و محاسبات"><span class="settings-card-icon"><svg viewBox="0 0 48 48"><path d="M8 12h32M8 24h32M8 36h32"/><circle cx="18" cy="12" r="4"/><circle cx="31" cy="24" r="4"/><circle cx="15" cy="36" r="4"/></svg></span><span class="settings-card-copy"><b>عمومی و محاسبات</b><small>مشخصات شرکت، تقویم و واحدهای محاسباتی</small></span></button>
@@ -580,7 +604,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
     </div>
    </div>
    <div id="settingsDetailView" hidden>
-    <div class="settings-detail-header"><button type="button" class="btn ghost settings-back" onclick="backToSettingsMenu()"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> بازگشت</button><div><h1 id="settingsDetailTitle">تنظیمات</h1><p id="settingsDetailDescription">مدیریت تنظیمات انتخاب‌شده</p></div></div>
+    <div class="settings-detail-header"><button type="button" class="btn ghost settings-back" onclick="backToSettingsMenu()"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg> بازگشت</button><div><h1 id="settingsDetailTitle">تنظیمات</h1><p id="settingsDetailDescription">مدیریت تنظیمات انتخاب‌شده</p><button id="settingsCloseDetail" class="btn ghost settings-close" type="button" onclick="closeSettings()" aria-label="بستن تنظیمات"><span aria-hidden="true">×</span> بستن</button></div></div>
     <div id="settingsDetailGeneral" class="settings-detail-panel" hidden><h2 class="settings-group-title" id="settings-general">عمومی و محاسبات</h2>
    <div class="panel" id="companySettingsPanel">
     <form id="settingsForm">
@@ -1096,7 +1120,9 @@ function openMenu(){const side=$('sidebar');side.classList.add('open');$('menuBa
 function closeMenu(){const side=$('sidebar');if(!side.classList.contains('open'))return;side.classList.remove('open');$('menuBackdrop').classList.remove('show');$('mobileMenuButton').setAttribute('aria-expanded','false');document.body.classList.remove('menu-open')}
 window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+let settingsReturnPage='dashboard';
+function closeSettings(){const target=settingsReturnPage&&settingsReturnPage!=='settings'?'dashboard'===settingsReturnPage?settingsReturnPage:settingsReturnPage:'dashboard';go(target)}
+function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}const activePage=document.querySelector('.page.active')?.id?.replace('page-','');if(page==='settings'&&activePage&&activePage!=='settings')settingsReturnPage=activePage;if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1105,14 +1131,18 @@ function openSettingsDetail(key){
  document.querySelectorAll('.settings-detail-panel').forEach(x=>x.hidden=true);
  const panel=$('settingsDetail'+key.charAt(0).toUpperCase()+key.slice(1));if(panel)panel.hidden=false;
  $('settingsDetailTitle').textContent=meta[0];$('settingsDetailDescription').textContent=meta[1];
- $('settingsDetailView').scrollIntoView({behavior:'smooth',block:'start'});
+ const view=$('settingsDetailView');view.classList.remove('settings-view-enter');void view.offsetWidth;
+ if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)view.classList.add('settings-view-enter');
+ view.scrollIntoView({behavior:uiPreferences.animation==='none'?'auto':'smooth',block:'start'});
  if(key==='general')loadSettings();
  if(key==='security'&&currentUserRole==='Admin')loadUsers();
 }
 function backToSettingsMenu(){
  $('settingsDetailView').hidden=true;$('settingsHomeView').hidden=false;
  document.querySelectorAll('.settings-detail-panel').forEach(x=>x.hidden=true);
- $('settingsHomeView').scrollIntoView({behavior:'smooth',block:'start'});
+ const home=$('settingsHomeView');home.classList.remove('settings-view-enter');void home.offsetWidth;
+ if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)home.classList.add('settings-view-enter');
+ home.scrollIntoView({behavior:uiPreferences.animation==='none'?'auto':'smooth',block:'start'});
 }
 function settingsQuickAction(event,key){
  event?.stopPropagation?.();
