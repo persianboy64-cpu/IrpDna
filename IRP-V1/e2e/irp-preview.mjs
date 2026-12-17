@@ -54,6 +54,12 @@ async function check(name, fn) {
   }
   console.log('PASS ' + name);
 }
+async function chooseEnhancedSelect(id, optionText) {
+  const wrapper = page.locator('#' + id).locator('xpath=..');
+  await wrapper.locator('.search-select-input').click();
+  await wrapper.locator('.search-select-option').filter({ hasText: optionText }).click();
+}
+
 async function canClickInViewport(locator) {
   return locator.evaluate(el => {
     const r = el.getBoundingClientRect();
@@ -456,10 +462,10 @@ try {
     }));
     await page.locator('[data-theme-mode="dark"]').click();
     await page.locator('[data-skin-choice="emerald"]').click();
-    await page.locator('#uiFontFamily').selectOption('Arial,sans-serif');
-    await page.locator('#uiFontSize').selectOption('16');
-    await page.locator('#uiAnimationStyle').selectOption('fade');
-    await page.locator('#uiAnimationSpeed').selectOption('380');
+    await chooseEnhancedSelect('uiFontFamily', 'فونت ساده');
+    await chooseEnhancedSelect('uiFontSize', '۱۶');
+    await chooseEnhancedSelect('uiAnimationStyle', 'محو شدن');
+    await chooseEnhancedSelect('uiAnimationSpeed', '۳۸۰');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#shell').waitFor({ state: 'visible', timeout: 30000 });
     const saved = await page.evaluate(() => ({
