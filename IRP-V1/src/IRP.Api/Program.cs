@@ -696,7 +696,7 @@ api.MapDelete("/operations/weight/{id:long}", async (long id, IrpDb db, ClaimsPr
 });
 api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) => {
     var q=db.HourOperations.AsNoTracking();if(from is not null)q=q.Where(x=>x.OperationDate>=from);if(to is not null)q=q.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))q=q.Where(x=>x.DeviceCode==deviceCode);
-    return await q.OrderByDescending(x=>x.OperationDate).ThenByDescending(x=>x.Id).Take(500).ToListAsync();
+    return await q.OrderByDescending(x=>x.OperationDate).ThenByDescending(x=>x.Id).ToListAsync();
 });
 api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
@@ -737,7 +737,6 @@ api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? devi
         ) AS q
         WHERE q."OperationDate" >= COALESCE({from}, q."OperationDate")
         ORDER BY q."OperationDate" DESC, q."Id" DESC
-        LIMIT 500
         """).ToListAsync();
 });
 api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db, ClaimsPrincipal principal) =>
@@ -809,7 +808,7 @@ api.MapGet("/operations/weight", async (DateOnly? from, DateOnly? to, string? de
     if (from is not null) q = q.Where(x => x.OperationDate >= from);
     if (to is not null) q = q.Where(x => x.OperationDate <= to);
     if (!string.IsNullOrWhiteSpace(deviceCode)) q = q.Where(x => x.DeviceCode == deviceCode);
-    return await q.OrderByDescending(x => x.OperationDate).ThenByDescending(x => x.Id).Take(500).ToListAsync();
+    return await q.OrderByDescending(x => x.OperationDate).ThenByDescending(x => x.Id).ToListAsync();
 });
 api.MapPost("/operations/hours", async (HoursInput input, IrpDb db, ClaimsPrincipal principal) => {
     var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode && x.IsActive);
