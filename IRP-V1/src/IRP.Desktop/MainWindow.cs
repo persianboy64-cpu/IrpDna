@@ -16,6 +16,10 @@ public sealed class MainWindow : Form
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly ToolStripStatusLabel _status = new("در حال راه‌اندازی نسخه آفلاین آریا...") { Spring = true };
     private readonly ToolStripStatusLabel _updateDetails = new("") { AutoSize = true };
+    private readonly ToolStripButton _cancelUpdate = new("✕") { ToolTipText = "لغو دانلود به‌روزرسانی", Visible = false };
+    private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
+    private CancellationTokenSource? _updateDownloadCts;
+    private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 30000 };
     private UpdatePreferences _updatePreferences = new();
@@ -46,6 +50,10 @@ public sealed class MainWindow : Form
         strip.Items.Add(_status);
         strip.Items.Add(_updateProgress);
         strip.Items.Add(_updateDetails);
+        strip.Items.Add(_stopUpdate);
+        strip.Items.Add(_cancelUpdate);
+        _cancelUpdate.Click += (_, _) => CancelUpdateDownload();
+        _stopUpdate.Click += (_, _) => CancelUpdateDownload();
         Controls.Add(_web);
         Controls.Add(strip);
         strip.Dock = DockStyle.Bottom;
