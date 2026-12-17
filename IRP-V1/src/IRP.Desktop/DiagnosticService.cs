@@ -115,6 +115,7 @@ internal static class DiagnosticService
         {
             area,
             type = exception.GetType().FullName,
+            message = DiagnosticCloudUploader.SanitizeText(exception.Message, 800),
             stackTrace = exception.StackTrace
         }, level);
 
@@ -237,6 +238,16 @@ internal static class DiagnosticCloudUploader
         finally { Volatile.Write(ref _sending, 0); }
     }
 
+    internal static string SanitizeText(string? value, int maxLength = 1200)
+    {
+        var text = value ?? "";
+        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[email]", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
+        if (text.Length > maxLength) text = text[..maxLength];
+        return text;
+    }
+
     private static JsonElement? Sanitize(object? details)
     {
         if (details is null) return null;
@@ -260,7 +271,7 @@ internal static class DiagnosticCloudUploader
     private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)
     {
         if (propertyName is not null && Regex.IsMatch(propertyName,
-            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|message|reason|inner|url|uri)", RegexOptions.IgnoreCase))
+            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri)", RegexOptions.IgnoreCase))
         {
             writer.WriteString(propertyName, "[redacted]");
             return;
@@ -283,11 +294,7 @@ internal static class DiagnosticCloudUploader
                 writer.WriteEndArray();
                 break;
             case JsonValueKind.String:
-                var text = value.GetString() ?? "";
-                text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[email]", RegexOptions.IgnoreCase);
-                text = Regex.Replace(text, @"(?i)(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
-                text = Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
-                if (text.Length > 1200) text = text[..1200];
+                var text = SanitizeText(value.GetString(), 1200);
                 if (propertyName is null) writer.WriteStringValue(text); else writer.WriteString(propertyName, text);
                 break;
             case JsonValueKind.Number:
