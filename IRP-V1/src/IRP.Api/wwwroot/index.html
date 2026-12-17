@@ -697,19 +697,6 @@ function applyAppearance(){
  document.querySelectorAll('[data-skin-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.skinChoice===appearanceState.skin)));
  const help=document.getElementById('themeModeHelp');if(help){const labels={light:'رابط کاربری همیشه با زمینه روشن نمایش داده می‌شود.',dark:'رابط کاربری همیشه با زمینه تاریک نمایش داده می‌شود.',system:'ظاهر برنامه با تنظیم روشن یا تاریک سیستم‌عامل شما هماهنگ می‌شود.',auto:'برنامه بر اساس ساعت محلی دستگاه، از ۷ صبح تا ۷ شب روشن و در ساعات دیگر تاریک می‌شود.'};help.textContent=labels[appearanceState.mode]}
 }
-function updateTopbarThemeButton(){
- const button=document.getElementById('topbarThemeButton');if(!button)return;
- const modes={
-  light:{label:'روشن',icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'},
-  dark:{label:'تاریک',icon:'<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/>'},
-  system:{label:'پیروی از سیستم',icon:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>'},
-  auto:{label:'خودکار',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/>'}
- };
- const current=modes[appearanceState.mode]||modes.system;
- button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+current.icon+'</svg>';
- button.setAttribute('aria-label','حالت نمایش: '+current.label+'؛ برای تغییر کلیک کنید');
- button.title='حالت نمایش: '+current.label+'؛ برای تغییر کلیک کنید';
-}
 function loadUiPreferences(){try{const saved=JSON.parse(localStorage.getItem('irp_ui_preferences')||'{}');uiPreferences={...uiDefaults,...saved}}catch{uiPreferences={...uiDefaults}}applyUiPreferences(true)}
 function applyUiPreferences(syncControls=true){const root=document.documentElement;root.style.setProperty('--ui-font',uiPreferences.font);root.style.setProperty('--ui-font-size',uiPreferences.fontSize+'px');root.style.setProperty('--ui-motion-duration',uiPreferences.speed+'ms');root.dataset.motion=uiPreferences.animation;if(syncControls){if($('uiFontFamily'))$('uiFontFamily').value=uiPreferences.font;if($('uiFontSize'))$('uiFontSize').value=String(uiPreferences.fontSize);if($('uiAnimationStyle'))$('uiAnimationStyle').value=uiPreferences.animation;if($('uiAnimationSpeed'))$('uiAnimationSpeed').value=String(uiPreferences.speed)}}
 function readUiPreferences(){return {font:$('uiFontFamily').value,fontSize:Number($('uiFontSize').value),animation:$('uiAnimationStyle').value,speed:Number($('uiAnimationSpeed').value)}}
@@ -1355,7 +1342,7 @@ function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase()
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
-async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);setDataOptions('dashPella','همه پله‌ها',activePellas,x=>x.name,x=>x.name);$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
+async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
 function resetPellaForm(){editingPellaId=null;$('pellaForm').reset();$('savePellaBtn').textContent='ثبت پله';$('cancelPellaEdit').style.display='none'}
 function editPella(id){const x=pellas.find(y=>y.id===id);if(!x)return;editingPellaId=id;$('pellaName').value=x.name;$('savePellaBtn').textContent='ذخیره تغییرات';$('cancelPellaEdit').style.display=''}
 async function setPellaStatus(id,isActive){try{await api('/api/pellas/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadPellas();toast(isActive?'پله فعال شد.':'پله غیرفعال شد؛ سوابق قبلی بدون تغییر می‌مانند.')}catch(e){toast(e.message)}}
