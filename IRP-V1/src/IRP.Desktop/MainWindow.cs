@@ -332,6 +332,11 @@ public sealed class MainWindow : Form
         BeginInvoke(new Action(Close));
     }
 
+    private void CancelUpdateDownload()
+    {
+        _updateDownloadCts?.Cancel();
+    }
+
     private string UpdatePreferencesPath => Path.Combine(_dataDirectory, "update-preferences.json");
 
     private UpdatePreferences LoadUpdatePreferences()
