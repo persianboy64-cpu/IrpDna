@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net.Http.Json;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace AryaContractorManagement;
 
@@ -21,6 +24,7 @@ internal static class DiagnosticService
     public static void Start()
     {
         Directory.CreateDirectory(Root);
+        DiagnosticCloudUploader.Start(SessionId, Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown");
         Record("application.start", new
         {
             sessionId = SessionId,
@@ -55,6 +59,7 @@ internal static class DiagnosticService
                     path = Path.Combine(Root, "arya-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + ".jsonl");
                 File.AppendAllText(path, entry + Environment.NewLine, new UTF8Encoding(false));
             }
+            DiagnosticCloudUploader.Enqueue(name, level, details);
         }
         catch { /* Diagnostics must never crash the application. */ }
     }
@@ -105,4 +110,130 @@ internal static class DiagnosticService
         }
         catch { }
     }
+}
+
+internal static class DiagnosticCloudUploader
+{
+    private const string Endpoint = "https://irp-v1-preview.onrender.com/diagnostics/ingest";
+    private const int QueueLimit = 2000;
+    private static readonly ConcurrentQueue<CloudDiagnosticEvent> Queue = new();
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static Timer? _timer;
+    private static string _sessionId = "";
+    private static string _version = "";
+    private static int _sending;
+
+    public static void Start(string sessionId, string version)
+    {
+        _sessionId = sessionId;
+        _version = version;
+        _timer ??= new Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
+    }
+
+    public static void Enqueue(string name, string level, object? details)
+    {
+        try
+        {
+            var safeDetails = Sanitize(details);
+            while (Queue.Count >= QueueLimit) Queue.TryDequeue(out _);
+            Queue.Enqueue(new CloudDiagnosticEvent(DateTimeOffset.UtcNow, name, level, safeDetails));
+        }
+        catch { }
+    }
+
+    private static async Task FlushAsync()
+    {
+        if (Interlocked.Exchange(ref _sending, 1) != 0) return;
+        try
+        {
+            var batch = new List<CloudDiagnosticEvent>(50);
+            while (batch.Count < 50 && Queue.TryDequeue(out var item)) batch.Add(item);
+            if (batch.Count == 0) return;
+
+            try
+            {
+                using var response = await Http.PostAsJsonAsync(Endpoint,
+                    new CloudDiagnosticBatch(_sessionId, _version, batch), JsonOptions);
+                if (!response.IsSuccessStatusCode)
+                    foreach (var item in batch) Queue.Enqueue(item);
+            }
+            catch
+            {
+                foreach (var item in batch) Queue.Enqueue(item);
+            }
+        }
+        catch { }
+        finally { Volatile.Write(ref _sending, 0); }
+    }
+
+    private static JsonElement? Sanitize(object? details)
+    {
+        if (details is null) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(details));
+            return CleanElement(doc.RootElement);
+        }
+        catch { return null; }
+    }
+
+    private static JsonElement CleanElement(JsonElement element)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+            WriteSafe(writer, element, null);
+        using var result = JsonDocument.Parse(stream.ToArray());
+        return result.RootElement.Clone();
+    }
+
+    private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)
+    {
+        if (propertyName is not null && Regex.IsMatch(propertyName,
+            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value)", RegexOptions.IgnoreCase))
+        {
+            writer.WriteString(propertyName, "[redacted]");
+            return;
+        }
+
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in value.EnumerateObject())
+                    WriteSafe(writer, property.Value, property.Name);
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray()) WriteSafe(writer, item, null);
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.String:
+                var text = value.GetString() ?? "";
+                text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[email]", RegexOptions.IgnoreCase);
+                text = Regex.Replace(text, @"(?i)(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+                text = Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
+                if (text.Length > 1200) text = text[..1200];
+                if (propertyName is null) writer.WriteStringValue(text); else writer.WriteString(propertyName, text);
+                break;
+            case JsonValueKind.Number:
+                if (propertyName is null) value.WriteTo(writer); else writer.WritePropertyName(propertyName); 
+                if (propertyName is not null) value.WriteTo(writer);
+                break;
+            case JsonValueKind.True:
+                if (propertyName is null) writer.WriteBooleanValue(true); else writer.WriteBoolean(propertyName, true);
+                break;
+            case JsonValueKind.False:
+                if (propertyName is null) writer.WriteBooleanValue(false); else writer.WriteBoolean(propertyName, false);
+                break;
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
+                if (propertyName is null) writer.WriteNullValue(); else writer.WriteNull(propertyName);
+                break;
+        }
+    }
+
+    private sealed record CloudDiagnosticBatch(string SessionId, string Version, IReadOnlyList<CloudDiagnosticEvent> Events);
+    private sealed record CloudDiagnosticEvent(DateTimeOffset AtUtc, string EventName, string Level, JsonElement? Details);
 }
