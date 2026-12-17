@@ -180,7 +180,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .arya-shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;min-height:110px}.arya-shortcuts button{display:grid;justify-items:center;align-content:center;gap:5px;padding:8px 5px;text-align:center;border:1px solid var(--line);border-radius:9px;background:linear-gradient(145deg,var(--surface-2),var(--surface));color:var(--ink);font-size:8px;transition:transform .2s,box-shadow .2s}.arya-shortcuts button:hover{transform:translateY(-3px);box-shadow:0 5px 12px #18355322}.arya-shortcuts i{font-style:normal;font-size:21px;color:var(--primary)}.arya-note{font-size:9px;color:var(--muted);padding:3px 4px 12px}
 #page-dashboard.motion-off *,#page-dashboard.motion-off *:before,#page-dashboard.motion-off *:after{animation:none!important;transition:none!important}
 @keyframes aryaPulse{50%{box-shadow:0 0 0 7px #48e19a08;opacity:.7}}@keyframes aryaDraw{to{stroke-dashoffset:0}}@keyframes aryaGrow{from{transform:scaleY(.04)}to{transform:scaleY(1)}}@keyframes aryaPop{from{opacity:0;transform:scale(.82) rotate(-12deg)}to{opacity:1;transform:scale(1) rotate(0)}}@keyframes aryaCount{from{opacity:.35;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:1300px){.arya-dashboard-shell{grid-template-columns:195px minmax(0,1fr)}.arya-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.arya-panel.s3{grid-column:span 6}.arya-panel.s4,.arya-panel.s5{grid-column:span 6}.arya-panel.s6{grid-column:span 12}}
+@media(max-width:1000px){.arya-dashboard-shell{grid-template-columns:195px minmax(0,1fr)}.arya-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.arya-panel.s3{grid-column:span 6}.arya-panel.s4,.arya-panel.s5{grid-column:span 6}.arya-panel.s6{grid-column:span 12}}
 @media(max-width:900px){.arya-dashboard-shell{grid-template-columns:minmax(0,1fr)}.arya-dashboard-side{grid-column:1;grid-row:2;position:static}.arya-dashboard-main{grid-column:1;grid-row:1}.arya-filter-stack{grid-template-columns:repeat(2,minmax(0,1fr))}.arya-filter-stack .btn{align-self:end}.arya-side-art{display:none}.arya-panel.s3,.arya-panel.s4,.arya-panel.s5,.arya-panel.s6{grid-column:span 6}}
 @media(max-width:620px){.content:has(#page-dashboard.active){padding:8px}.arya-hero{min-height:112px;padding:12px}.arya-hero-copy h1{font-size:17px}.arya-hero-copy p{font-size:8px}.arya-hero-copy span{font-size:8px}.arya-date{min-width:95px;padding:6px;grid-template-columns:1fr 25px}.arya-date b{font-size:10px}.arya-date>span{font-size:7px}.arya-refresh{width:25px;height:25px;font-size:20px}.arya-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.arya-kpi{min-height:75px;padding:8px;gap:6px}.arya-kpi i{width:30px;height:30px;flex-basis:30px;font-size:17px}.arya-kpi strong{font-size:17px}.arya-kpi span,.arya-kpi small{font-size:8px}.arya-panel.s3,.arya-panel.s4,.arya-panel.s5,.arya-panel.s6{grid-column:span 12}.arya-grid{gap:7px}.arya-filter-stack{grid-template-columns:repeat(2,minmax(0,1fr))}.arya-shortcuts{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){#page-dashboard *{animation:none!important;transition:none!important}}
@@ -244,6 +244,28 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .top-icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .top-icon-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:760px){.top-actions .top-icon-btn{width:34px;height:34px;min-width:34px}.top-actions .top-icon-btn svg{width:18px;height:18px}.top-actions{gap:6px}}
+
+/* Dashboard reference lock: desktop canvas follows the supplied 1536x1024 composition. */
+@media(min-width:1001px){
+ .layout:has(#page-dashboard.active){display:block;min-height:100vh}
+ .layout:has(#page-dashboard.active)>.sidebar{display:none}
+ .layout:has(#page-dashboard.active)>.main>.topbar{display:none}
+ .layout:has(#page-dashboard.active)>.main{width:100%;min-height:100vh}
+ .content:has(#page-dashboard.active){padding:8px 12px 12px}
+ .arya-dashboard-shell{grid-template-columns:218px minmax(0,1fr);gap:10px}
+ .arya-dashboard-side{position:relative;top:auto}
+ .arya-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .arya-panel.s3{grid-column:span 3}
+ .arya-panel.s4{grid-column:span 4}
+ .arya-panel.s5{grid-column:span 5}
+ .arya-panel.s6{grid-column:span 6}
+}
+.arya-gauge .gauge-fill{display:none}
+.arya-dashboard-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;padding:12px 22px;min-height:48px;color:#eaf4ff;background:linear-gradient(100deg,#071f43,#0d4778,#071f43);border-radius:8px;font-size:10px;box-shadow:0 3px 12px #0a274a35}
+.arya-dashboard-footer b{font-size:11px;color:#fff}
+@media(max-width:1000px){.arya-dashboard-footer{font-size:9px;padding:10px 12px}}
+@media(max-width:900px){.layout:has(#page-dashboard.active){display:grid;grid-template-columns:1fr}.layout:has(#page-dashboard.active)>.sidebar{display:flex}.layout:has(#page-dashboard.active)>.main>.topbar{display:flex}}
+
 </style>
 </head>
 <body>
@@ -338,8 +360,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="arya-kpis">
   <article class="arya-kpi blue"><i>♟</i><div><span>تعداد کل بارگیری</span><strong id="dkServices">۰</strong><small class="arya-kpi-change" id="dkServicesChange">نسبت به بازه قبل</small></div></article>
   <article class="arya-kpi teal"><i>▣</i><div><span id="dashWeightLabel">وزن کل بارگیری (تن)</span><strong id="dkWeight">۰</strong><small class="arya-kpi-change" id="dkWeightChange">نسبت به بازه قبل</small></div></article>
-  <article class="arya-kpi green"><i>⛽</i><div><span>مصرف سوخت (لیتر)</span><strong id="dkFuel">۰</strong><small class="arya-kpi-change" id="dkFuelChange">نسبت به بازه قبل</small></div></article>
   <article class="arya-kpi indigo"><i>◷</i><div><span>ساعت کارکرد دستگاه‌ها</span><strong id="dkHours">۰</strong><small class="arya-kpi-change" id="dkHoursChange">نسبت به بازه قبل</small></div></article>
+  <article class="arya-kpi green"><i>⛽</i><div><span>مصرف سوخت (لیتر)</span><strong id="dkFuel">۰</strong><small class="arya-kpi-change" id="dkFuelChange">نسبت به بازه قبل</small></div></article>
   <article class="arya-kpi purple"><i>▤</i><div><span>جمع کل هزینه‌ها</span><strong id="dkAmount">۰</strong><small class="arya-kpi-change" id="dkAmountChange">نسبت به بازه قبل</small></div></article>
  </div>
  <div class="arya-grid">
@@ -350,7 +372,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="arya-grid">
   <article class="arya-panel s4"><header><b>خلاصه عملکرد پیمانکاران</b><button onclick="go('reports')">گزارش کامل ←</button></header><div class="table-wrap"><table class="arya-table"><thead><tr><th>پیمانکار</th><th>تعداد کار</th><th>وزن (تن)</th><th>مبلغ کار (میلیون ریال)</th></tr></thead><tbody id="dashContractors"><tr><td colspan="3">در حال دریافت…</td></tr></tbody></table></div></article>
   <article class="arya-panel s5"><header><b>عملکرد روزانه بارگیری</b><span>۳۰ روز اخیر · انتخاب روز برای جزئیات</span></header><div id="dashDaily" class="arya-daily"></div></article>
-  <article class="arya-panel s3"><header><b>مصرف سوخت</b><span>لیتر</span></header><div class="arya-fuel"><div class="arya-gauge"><svg viewBox="0 0 180 110" aria-label="نشانگر مصرف سوخت"><path class="gauge-track" d="M15 95A75 75 0 0 1 165 95"/><path class="gauge-fill" id="dashGaugeFill" d="M15 95A75 75 0 0 1 165 95"/><path class="gauge-needle" id="dashGaugeNeedle" d="M90 95 15 95"/></svg><strong id="dashFuelValue">۰</strong><small>لیتر مصرف</small></div><div class="arya-fuel-stats"><p>خرید <b id="dashFuelPurchase">۰</b></p><p>مصرف <b id="dashFuelConsumption">۰</b></p><p>مانده <b id="dashFuelBalance">۰</b></p></div></div></article>
+  <article class="arya-panel s3"><header><b>مصرف سوخت</b><span>لیتر</span></header><div class="arya-fuel"><div class="arya-gauge"><svg viewBox="0 0 180 110" aria-label="نشانگر مصرف سوخت"><path d="M15 95A75 75 0 0 1 34 52" fill="none" stroke="#16a765" stroke-width="17"/><path d="M34 52A75 75 0 0 1 72 24" fill="none" stroke="#8dc63f" stroke-width="17"/><path d="M72 24A75 75 0 0 1 111 24" fill="none" stroke="#f2c52e" stroke-width="17"/><path d="M111 24A75 75 0 0 1 146 52" fill="none" stroke="#ef8a24" stroke-width="17"/><path d="M146 52A75 75 0 0 1 165 95" fill="none" stroke="#d93632" stroke-width="17"/><path class="gauge-fill" id="dashGaugeFill" d="M15 95A75 75 0 0 1 165 95"/><path class="gauge-needle" id="dashGaugeNeedle" d="M90 95 15 95"/></svg><strong id="dashFuelValue">۰</strong><small>لیتر مصرف</small></div><div class="arya-fuel-stats"><p>خرید <b id="dashFuelPurchase">۰</b></p><p>مصرف <b id="dashFuelConsumption">۰</b></p><p>مانده <b id="dashFuelBalance">۰</b></p></div></div></article>
  </div>
  <div class="arya-grid">
   <article class="arya-panel s4"><header><b>شاخص‌های کلیدی</b><span>وضعیت ثبت‌شده</span></header><div class="arya-health"><button type="button" onclick="go('devices')"><strong id="dashActiveDevices">۰</strong><span>دستگاه فعال</span></button><button type="button" onclick="go('contractors')"><strong id="dashActiveContractors">۰</strong><span>پیمانکار فعال</span></button><button type="button" onclick="go('records')"><strong id="dashOperationRows">۰</strong><span>ردیف عملیات</span></button></div></article>
@@ -374,6 +396,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
  <div class="arya-side-art"><svg viewBox="0 0 220 112" aria-hidden="true"><path d="M15 86h170l-14 13H25z" fill="#243f58"/><path d="M38 81h60l28-38 28-17" fill="none" stroke="#e8a52c" stroke-width="10" stroke-linecap="round"/><path d="m126 43 30 7 26-18 20 9" fill="none" stroke="#e8a52c" stroke-width="8" stroke-linecap="round"/><circle cx="58" cy="100" r="10" fill="#172d43"/><circle cx="160" cy="100" r="10" fill="#172d43"/></svg><b>مدیریت هوشمند عملیات معدن</b><small>آمار دقیق، تصمیم‌گیری سریع</small></div>
 </aside>
 </div>
+<footer class="arya-dashboard-footer"><span>معدن نمونه | داشبورد مدیریتی · نسخه ۱.۰</span><b>مدیریت هوشمند، بهره‌وری بیشتر</b></footer>
 <div class="hidden" aria-hidden="true"><div id="weightChart"></div><span id="kWeight"></span><span id="kServices"></span><span id="kHours"></span><span id="kDevices"></span><span id="kGross"></span><span id="kRetention"></span><span id="kNet"></span><span id="kOvertime"></span><span id="kRetentionLabel"></span><span id="weightKpiLabel"></span><span id="reportWeightLabel"></span><span id="scopeNote"></span></div>
 </section>
 <section class="page" id="page-weight">
