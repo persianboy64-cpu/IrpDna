@@ -172,7 +172,12 @@ try
         throw new InvalidDataException("فایل اجرایی اصلی در بسته یا نسخه نصب‌شده پیدا نشد.");
 
     var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
-    if (!packageReady) return 4;
+    if (!packageReady)
+    {
+        try { Directory.Delete(stageDirectory, recursive: true); } catch { }
+        try { Directory.Delete(backupDirectory, recursive: true); } catch { }
+        return 4;
+    }
 
     foreach (var relative in filesToInstall)
     {
