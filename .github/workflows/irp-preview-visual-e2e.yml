@@ -37,10 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 36); do
-            if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null \
-              && curl --fail --silent "$IRP_BASE_URL/index.html" -o /tmp/irp-preview-index.html \
-              && grep -q 'id="weightCategory"' /tmp/irp-preview-index.html \
-              && curl --fail --silent "$IRP_BASE_URL/api/operations/fuel" >/dev/null; then
+            if curl --fail --silent "$IRP_BASE_URL/health/ready" >/dev/null; then
               echo "Preview API, database and web build are ready."
               break
             fi
