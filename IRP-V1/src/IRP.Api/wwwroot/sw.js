@@ -299,7 +299,7 @@ self.addEventListener('message', event => {
     event.waitUntil((async () => {
       const queued = await queueAll();
       const failed = await failedAll();
-      event.source?.postMessage({
+      const status = {
         type: 'OFFLINE_QUEUE_STATUS',
         queued: queued.length,
         failed: failed.length,
@@ -307,7 +307,9 @@ self.addEventListener('message', event => {
           id: item.id, method: item.method, url: item.url,
           failedAt: item.failedAt, status: item.lastStatus, message: item.lastError
         }))
-      });
+      };
+      event.ports?.[0]?.postMessage(status);
+      event.source?.postMessage(status);
     })());
   }
   if (data.type === 'CLEAR_USER_CACHE') {
