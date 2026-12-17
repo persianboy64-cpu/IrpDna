@@ -386,7 +386,30 @@ button,input,select,textarea{font-family:var(--ui-font)}
   </section>
   <section class="page" id="page-records">
    <div class="page-title"><div><h1>سوابق جامع عملیات</h1><p>ثبت‌ها و تمام ویرایش‌ها به ترتیب زمان انجام ثبت؛ با جست‌وجو، فیلتر و مرتب‌سازی</p></div><button class="btn ghost" onclick="loadUnifiedHistory(true)">↻ به‌روزرسانی</button></div>
-   <div class="panel"><p>در این بخش، تاریخچهٔ تغییرات همهٔ عملیات شامل ثبت، ویرایش و حذف نگهداری می‌شود.</p></div>
+   <div class="panel">
+    <div class="toolbar" style="flex-wrap:wrap">
+     <input id="historySearch" placeholder="جست‌وجو در دستگاه، کاربر و جزئیات..." oninput="filterUnifiedHistory()" style="min-width:220px;flex:1">
+     <select id="historyType" onchange="filterUnifiedHistory()"><option value="">همه انواع عملیات</option><option value="weight">عملیات وزنی</option><option value="hours">ساعات کارکرد</option><option value="fuel">سوخت</option></select>
+     <select id="historyAction" onchange="filterUnifiedHistory()"><option value="">همه رویدادها</option><option value="create">ثبت جدید</option><option value="update">ویرایش</option><option value="delete">حذف</option><option value="legacy">سوابق قبلی</option></select>
+     <span class="date-control"><input type="text" id="historyFromDisplay" class="date-display" data-date-key="historyFrom" readonly placeholder="از تاریخ ثبت"><input type="hidden" id="historyFrom" data-date-value="historyFrom"></span>
+     <span class="date-control"><input type="text" id="historyToDisplay" class="date-display" data-date-key="historyTo" readonly placeholder="تا تاریخ ثبت"><input type="hidden" id="historyTo" data-date-value="historyTo"></span>
+     <button class="btn" onclick="filterUnifiedHistory()">اعمال فیلتر</button>
+     <button class="btn ghost" onclick="resetUnifiedHistoryFilters()">پاک‌کردن فیلتر</button>
+    </div>
+    <div class="panel-head"><span id="historyCount">در حال دریافت سوابق...</span><span id="historyPageInfo"></span></div>
+    <div class="table-wrap"><table class="data-grid" id="historyGrid">
+     <thead><tr>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('id')">ترتیب ثبت ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('occurredAtUtc')">زمان ثبت ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('entityType')">نوع عملیات ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('action')">رویداد ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('operationDate')">تاریخ عملیات ↕</button></th>
+      <th><button class="grid-sort" onclick="sortUnifiedHistory('deviceCode')">دستگاه ↕</button></th>
+      <th>جزئیات</th><th>ثبت‌کننده</th><th>تغییرات</th>
+     </tr></thead><tbody id="historyRows"><tr><td colspan="9" class="empty">برای دریافت سوابق، به‌روزرسانی را انتخاب کنید.</td></tr></tbody>
+    </table></div>
+    <div class="toolbar" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" id="historyPrev" onclick="changeUnifiedHistoryPage(-1)">قبلی</button><span id="historyPageLabel"></span><button class="btn ghost" id="historyNext" onclick="changeUnifiedHistoryPage(1)">بعدی</button></div>
+   </div>
   </section>
   <section class="page" id="page-devices">
    <div class="page-title"><div><h1>مدیریت دستگاه‌ها</h1><p>تعریف و مشاهده ناوگان عملیاتی</p></div><button class="btn" onclick="quickAdd('devices')">＋ افزودن دستگاه</button></div>
