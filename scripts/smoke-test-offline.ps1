@@ -91,12 +91,24 @@ try {
     if (!$operatorOperationAllowed) { throw "Operator role should be allowed to submit operational entries." }
 
     $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
-        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; baseName = "Smoke Base"; workGroup = "Test"; weight = 2; services = 1
+        operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
+        baseName = "Smoke Base"; workGroup = "Test"; cargoType = "کلینکر";
+        origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 2; services = 1
     }
-    if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
+    if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a valid weight operation with the new fields." }
 
+    $hourV2 = Invoke-Api POST "/api/operations/hours" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
+        startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات"
+    }
+    if ($hourV2.StatusCode -ne 201 -or !($hourV2.Content | ConvertFrom-Json).isApproved) { throw "New hours fields were not persisted." }
+
+    $fuelPurchase = Invoke-Api POST "/api/fuel/purchases" $managerToken @{
+        operationDate = "2026-12-09"; fuelType = "سوخت دولتی از شرکت نفت"; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
+    }
+    if ($fuelPurchase.StatusCode -ne 201) { throw "Manager could not add fuel to the central tank." }
     $fuelOperation = Invoke-Api POST "/api/operations/fuel" $operatorToken @{
-        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; purchase = 100; consumption = 10
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; fuelType = "سوخت دولتی از شرکت نفت"; purchase = 0; consumption = 10
     }
     if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
     $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
@@ -104,6 +116,14 @@ try {
     if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
         throw "Fuel balance query did not return the expected filtered balance."
     }
+    $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
+    if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3) { throw "Default fuel types were not seeded." }
+    $financeSummary = Invoke-Api GET "/api/finance/summary" $managerToken
+    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 100000) { throw "Fuel purchase was not recorded in finance expenses." }
+    $incomeEntry = Invoke-Api POST "/api/finance/transactions" $managerToken @{
+        transactionDate = "2026-12-09"; direction = "income"; category = "Smoke income"; amount = 250000; party = "SMOKE"
+    }
+    if ($incomeEntry.StatusCode -ne 201) { throw "Finance income entry failed." }
 
     $operatorMasterDataDenied = $false
     try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
@@ -146,6 +166,7 @@ try {
     $backupJson = Get-Content $backupPath -Raw | ConvertFrom-Json
     if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
     if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
+    if (!$backupJson.fuelTypes -or !$backupJson.fuelPurchases -or !$backupJson.financialTransactions) { throw "Backup omitted fuel inventory or finance data." }
 
     # Verify the exact authentication-bypass mode used by the pre-release Windows desktop.
     if ($process -and !$process.HasExited) {

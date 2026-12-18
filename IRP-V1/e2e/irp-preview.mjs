@@ -127,6 +127,8 @@ async function cleanupTestData(prefix) {
     for (const x of await get('/api/operations/weight')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/weight/' + x.id);
     for (const x of await get('/api/operations/hours')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/hours/' + x.id);
     for (const x of await get('/api/operations/fuel')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/fuel/' + x.id);
+    for (const x of await get('/api/fuel/purchases')) if (String(x.supplier || '').startsWith(prefix) || String(x.invoiceNumber || '').startsWith(prefix)) await del('/api/fuel/purchases/' + x.id);
+    for (const x of await get('/api/finance/transactions')) if (String(x.reference || '').startsWith(prefix)) await del('/api/finance/transactions/' + x.id);
     for (const x of await get('/api/base-mappings')) if (String(x.cargoType || '').startsWith(prefix)) await del('/api/base-mappings/' + x.id);
     for (const x of await get('/api/rates')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/rates/' + x.id);
     for (const x of await get('/api/devices')) if (String(x.code || '').startsWith(prefix)) await del('/api/devices/' + x.id);
@@ -299,6 +301,13 @@ async function seedPersistentDemoData() {
   const demoHours = hours.filter(x => String(x.deviceCode || '').startsWith(prefix));
   assert.equal(demoHours.length, 40, 'Expected exactly 40 persistent DEMO_ hours records');
 
+  let fuelPurchases = await get('/api/fuel/purchases');
+  if (!fuelPurchases.some(x => x.supplier === 'DEMO_SEED')) {
+    await post('/api/fuel/purchases', {
+      operationDate: '2026-11-01', fuelType: 'سوخت دولتی از شرکت نفت',
+      quantity: 100000, unitPrice: 0, supplier: 'DEMO_SEED', invoiceNumber: 'DEMO_SEED_TANK'
+    });
+  }
   let fuel = await get('/api/operations/fuel');
   for (let i = 0; i < 45; i++) {
     const deviceIndex = i < 44 ? Math.floor(i / 4) : 11;
@@ -309,7 +318,7 @@ async function seedPersistentDemoData() {
     if (!fuel.some(x => x.deviceCode === device.code && x.operationDate === operationDate)) {
       await post('/api/operations/fuel', {
         operationDate, deviceCode: device.code,
-        purchase: 180 + (i % 7) * 15, consumption: 95 + (i % 9) * 8
+        fuelType: 'سوخت دولتی از شرکت نفت', purchase: 0, consumption: 95 + (i % 9) * 8
       });
     }
   }
@@ -640,13 +649,14 @@ try {
     await go('weight');
     await selectDropdown('#weightDevice', deviceCode);
     assert.equal(await page.locator('#weightBase').count(), 0, 'Legacy base dropdown must be removed');
-    const categoryOptions = await page.locator('#weightCategory option').evaluateAll(options => options.map(option => option.value));
-    assert.ok(categoryOptions.includes(categoryEdited), 'Weight category dropdown must load active categories from the database');
-    await selectDropdown('#weightCategory', categoryEdited);
+    await selectDropdown('#weightPella', pellaEdited);
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#weightForm input[name=operationDate]', date);
+    await page.locator('#weightForm [name=operationTime]').fill('08:30');
+    await page.locator('#weightForm [name=cargoType]').fill(cargoType);
+    await page.locator('#weightForm [name=origin]').fill('E2E مبدأ');
+    await page.locator('#weightForm [name=destination]').fill('E2E مقصد');
     await page.locator('#weightForm [name=weight]').fill('10');
-    await page.locator('#weightForm [name=services]').fill('1');
     await page.locator('#weightForm button[type=submit]').click();
     await page.locator('#page-weight button[onclick="loadRecords()"]').filter({ hasText: 'دریافت اطلاعات' }).click();
     await waitRow('#recordRows', deviceCode);
@@ -655,7 +665,6 @@ try {
     // Wait for the asynchronous row fetch to populate the edit form before changing its values.
     await page.waitForFunction(code => document.querySelector('#weightForm [name=deviceCode]')?.value === code, deviceCode);
     await page.locator('#weightForm [name=weight]').fill('12');
-    await page.locator('#weightForm [name=services]').fill('2');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
     await page.locator('#weightForm button[type=submit]').click();
     const updateResponse = await updateResponsePromise;
@@ -695,8 +704,12 @@ try {
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#hoursForm input[name=operationDate]', date);
     await selectDropdown('#hoursForm [name=deviceCode]', deviceCode);
-    await form.locator('[name=regularHours]').fill('8');
-    await form.locator('[name=overtimeHours]').fill('1');
+    await form.locator('[name=startTime]').fill('07:00');
+    await form.locator('[name=endTime]').fill('16:00');
+    await form.locator('[name=breakHours]').fill('1');
+    await form.locator('[name=workType]').fill('موظفی');
+    await form.locator('[name=isApproved]').selectOption('true');
+    await form.locator('[name=notes]').fill('ثبت آزمایشی');
     const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'POST');
     await form.locator('button[type=submit]').click();
     const createResponse = await createResponsePromise;
@@ -709,8 +722,10 @@ try {
     const row = page.locator('#hourRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'ویرایش' }).click();
     await page.waitForFunction(code => document.querySelector('#hoursForm [name=deviceCode]')?.value === code, deviceCode);
-    await form.locator('[name=regularHours]').fill('9');
-    await form.locator('[name=overtimeHours]').fill('2');
+    await form.locator('[name=startTime]').fill('06:30');
+    await form.locator('[name=endTime]').fill('17:00');
+    await form.locator('[name=breakHours]').fill('1');
+    await form.locator('[name=workType]').fill('اضافه‌کاری');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/hours/') && r.request().method() === 'PUT');
     await form.locator('button[type=submit]').click();
     const updateResponse = await updateResponsePromise;
@@ -725,8 +740,18 @@ try {
     const form = page.locator('#fuelForm');
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#fuelForm input[name=operationDate]', date);
+    await setDate('#fuelPurchaseForm input[name=operationDate]', date);
+    const purchaseForm = page.locator('#fuelPurchaseForm');
+    await purchaseForm.locator('[name=quantity]').fill('100');
+    await purchaseForm.locator('[name=unitPrice]').fill('100');
+    await purchaseForm.locator('[name=supplier]').fill(runTag);
+    await purchaseForm.locator('[name=invoiceNumber]').fill(runTag + '_TANK');
+    const purchaseResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/fuel/purchases') && r.request().method() === 'POST');
+    await purchaseForm.locator('button[type=submit]').click();
+    const purchaseResponse = await purchaseResponsePromise;
+    assert.equal(purchaseResponse.status(), 201, 'Central tank purchase failed');
+    const purchaseData = await purchaseResponse.json();
     await selectDropdown('#fuelForm [name=deviceCode]', deviceCode);
-    await form.locator('[name=purchase]').fill('100');
     await form.locator('[name=consumption]').fill('10');
     const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/fuel') && r.request().method() === 'POST');
     await form.locator('button[type=submit]').click();
@@ -736,7 +761,6 @@ try {
     let row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'ویرایش' }).click();
     await page.waitForFunction(code => document.querySelector('#fuelForm [name=deviceCode]')?.value === code, deviceCode);
-    await form.locator('[name=purchase]').fill('120');
     await form.locator('[name=consumption]').fill('20');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/fuel/') && r.request().method() === 'PUT');
     await form.locator('button[type=submit]').click();
@@ -745,6 +769,28 @@ try {
     row = page.locator('#fuelRows tr').filter({ hasText: deviceCode });
     await row.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#fuelRows', deviceCode, false);
+    await page.evaluate(async id => { const r = await fetch('/api/fuel/purchases/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('fuel purchase cleanup ' + r.status); }, purchaseData.id);
+  });
+
+  await check('Finance income and expense entry through UI', async () => {
+    await go('finance');
+    const form = page.locator('#financeForm');
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#financeForm input[name=transactionDate]', date);
+    await form.locator('[name=direction]').selectOption('income');
+    await form.locator('[name=category]').selectOption({ label: 'صورت‌وضعیت و درآمد عملیاتی' });
+    await form.locator('[name=amount]').fill('250000');
+    await form.locator('[name=party]').fill(runTag + '_طرف حساب');
+    await form.locator('[name=account]').fill('بانک آزمایشی');
+    await form.locator('[name=reference]').fill(runTag + '_FIN');
+    await form.locator('[name=description]').fill('ثبت آزمایشی دریافت');
+    const responsePromise = page.waitForResponse(r => r.url().endsWith('/api/finance/transactions') && r.request().method() === 'POST');
+    await form.locator('button[type=submit]').click();
+    const response = await responsePromise;
+    assert.equal(response.status(), 201, 'Finance transaction create failed');
+    const transaction = await response.json();
+    await waitRow('#financeRows', runTag + '_طرف حساب');
+    await page.evaluate(async id => { const r = await fetch('/api/finance/transactions/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('finance cleanup ' + r.status); }, transaction.id);
   });
 
   await check('E2E master data is cleaned without touching pre-existing records', async () => {
