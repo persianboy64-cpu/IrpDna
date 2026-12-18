@@ -437,7 +437,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
    <div class="panel"><div class="panel-head"><h3>بانک اطلاعات عملیات وزنی</h3><button class="btn ghost" onclick="loadRecords()">↻ دریافت اطلاعات</button></div>
     <div class="toolbar" style="flex-wrap:wrap"><input id="recordSearch" placeholder="جست‌وجو در دستگاه، مبنا و گروه کاری..." oninput="filterRecords()" style="flex:1;min-width:180px"><span class="date-control"><input type="text" id="recordFromDisplay" class="date-display" data-date-key="recordFrom" readonly placeholder="از تاریخ"><input type="hidden" id="recordFrom" data-date-value="recordFrom"></span><span class="date-control"><input type="text" id="recordToDisplay" class="date-display" data-date-key="recordTo" readonly placeholder="تا تاریخ"><input type="hidden" id="recordTo" data-date-value="recordTo"></span><button class="btn" onclick="loadRecords()">اعمال فیلتر</button></div>
-    <div class="table-wrap"><table class="data-grid"><thead><tr><th>تاریخ</th><th>ساعت</th><th>کد دستگاه</th><th>نوع بار</th><th>وزن</th><th>مبدأ</th><th>پله</th><th>مقصد</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="recordRows"><tr><td colspan="8" class="empty">هنوز اطلاعاتی دریافت نشده است.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table class="data-grid"><thead><tr><th>تاریخ</th><th>ساعت</th><th>کد دستگاه</th><th>نوع بار</th><th>وزن</th><th>مبدأ</th><th>پله</th><th>مقصد</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="recordRows"><tr><td colspan="10" class="empty">هنوز اطلاعاتی دریافت نشده است.</td></tr></tbody></table></div>
    </div>
   </section>
   <section class="page" id="page-hours">
@@ -454,11 +454,11 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div><div class="form-actions"><button class="btn" type="submit" id="saveHourBtn">ثبت ساعات کارکرد</button><button class="btn secondary" type="button" onclick="resetHourForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelHourEdit" hidden onclick="resetHourForm()">انصراف از ویرایش</button></div></form><div class="notice" style="margin-top:18px">در نسخه فعلی، ثبت ساعات و نمایش مجموع ساعات فعال است؛ محاسبه مبلغ ساعتی و قواعد اضافه‌کاری هنوز در موتور مالی نهایی نشده است.</div></div>
    <div class="panel"><div class="panel-head"><h3>بانک اطلاعات ساعات کارکرد</h3><button class="btn ghost" onclick="loadHours()">↻ دریافت اطلاعات</button></div>
     <div class="toolbar" style="flex-wrap:wrap"><input id="hourSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterHourRows()" style="flex:1;min-width:180px"><span class="date-control"><input type="text" id="hourFromDisplay" class="date-display" data-date-key="hourFrom" readonly placeholder="از تاریخ"><input type="hidden" id="hourFrom" data-date-value="hourFrom"></span><span class="date-control"><input type="text" id="hourToDisplay" class="date-display" data-date-key="hourTo" readonly placeholder="تا تاریخ"><input type="hidden" id="hourTo" data-date-value="hourTo"></span><button class="btn" onclick="loadHours()">اعمال فیلتر</button></div>
-    <div class="table-wrap"><table class="data-grid"><thead><tr><th>تاریخ</th><th>کد دستگاه</th><th>شروع</th><th>پایان</th><th>توقف</th><th>نوع کارکرد</th><th>تأیید</th><th>توضیحات</th><th>مجموع ساعت</th><th>عملیات</th></tr></thead><tbody id="hourRows"><tr><td colspan="6" class="empty">هنوز اطلاعاتی دریافت نشده است.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table class="data-grid"><thead><tr><th>تاریخ</th><th>کد دستگاه</th><th>شروع</th><th>پایان</th><th>توقف</th><th>نوع کارکرد</th><th>تأیید</th><th>توضیحات</th><th>مجموع ساعت</th><th>عملیات</th></tr></thead><tbody id="hourRows"><tr><td colspan="10" class="empty">هنوز اطلاعاتی دریافت نشده است.</td></tr></tbody></table></div>
    </div>
   </section>
   <section class="page" id="page-fuel">
-   <div class="page-title"><div><h1>مدیریت سوخت</h1><p>ثبت جداگانه خرید و مصرف سوخت و محاسبه خودکار مانده هر دستگاه</p></div><div class="section-row"><button class="btn" onclick="quickAdd('fuel')">＋ ثبت جدید</button><button class="btn ghost" onclick="refreshFuel(this)">↻ به‌روزرسانی</button></div></div>
+   <div class="page-title"><div><h1>مدیریت سوخت</h1><p>ثبت ورود سوخت به مخزن مرکزی، مصرف دستگاه‌ها و کنترل موجودی هر نوع سوخت</p></div><div class="section-row"><button class="btn" onclick="quickAdd('fuel')">＋ ثبت جدید</button><button class="btn ghost" onclick="refreshFuel(this)">↻ به‌روزرسانی</button></div></div>
    <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
     <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع خرید (لیتر)</div><div class="kpi-value" id="fuelTotalPurchase">۰</div></div>
     <div class="kpi" style="box-shadow:none"><div class="kpi-top">مجموع مصرف (لیتر)</div><div class="kpi-value" id="fuelTotalConsumption">۰</div></div>
@@ -486,7 +486,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>ورودی‌های ثبت‌شده مخزن</h3><button class="btn ghost" onclick="loadFuelPurchases()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع سوخت</th><th>مقدار</th><th>مبلغ کل</th><th>تأمین‌کننده</th><th>حواله</th></tr></thead><tbody id="fuelPurchaseRows"></tbody></table></div></div>
    </div>
    <div class="panel"><div class="toolbar"><input id="fuelSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterFuelRows()"><span class="date-control"><input type="text" id="fuelFromDisplay" class="date-display" data-date-key="fuelFrom" readonly placeholder="از تاریخ"><input type="hidden" id="fuelFrom" data-date-value="fuelFrom"></span><span class="date-control"><input type="text" id="fuelToDisplay" class="date-display" data-date-key="fuelTo" readonly placeholder="تا تاریخ"><input type="hidden" id="fuelTo" data-date-value="fuelTo"></span><button class="btn" onclick="loadFuel()">اعمال فیلتر</button></div>
-    <div class="table-wrap"><table><thead><tr><th>شناسه</th><th>تاریخ</th><th>دستگاه</th><th>نوع سوخت</th><th>مصرف (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>شناسه</th><th>تاریخ</th><th>دستگاه</th><th>نوع سوخت</th><th>مصرف (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="6" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
    </div>
   </section>
   <section class="page" id="page-records">
@@ -1524,7 +1524,7 @@ let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
 function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(sortGridRows(fuelRows.filter(x=>((x.deviceCode||'')+' '+(x.fuelType||'')).toLowerCase().includes(term)),'fuel'))}
 function renderFuelRows(rows){
- $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+esc(x.fuelType||'—')+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;مصرف سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(6);
+ $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+esc(x.fuelType||'—')+'</td><td>'+fmt(x.consumption)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;مصرف سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(6);
 }
 async function loadFuel(){
  try{
