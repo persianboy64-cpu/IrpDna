@@ -15,6 +15,8 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
     public DbSet<RawScaleRecord> RawScaleRecords => Set<RawScaleRecord>();
     public DbSet<HourOperation> HourOperations => Set<HourOperation>();
     public DbSet<FuelOperation> FuelOperations => Set<FuelOperation>();
+    public DbSet<FuelPurchase> FuelPurchases => Set<FuelPurchase>();
+    public DbSet<FinancialTransaction> FinancialTransactions => Set<FinancialTransaction>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<OperationAuditEntry> OperationAuditEntries => Set<OperationAuditEntry>();
@@ -56,6 +58,12 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<FuelOperation>().HasIndex(x => new { x.OperationDate, x.DeviceCode });
         b.Entity<FuelOperation>().Property(x => x.Purchase).HasPrecision(18, 3);
         b.Entity<FuelOperation>().Property(x => x.Consumption).HasPrecision(18, 3);
+        b.Entity<FuelOperation>().Property(x => x.FuelType).HasMaxLength(100);
+        b.Entity<FuelPurchase>().Property(x => x.Quantity).HasPrecision(18, 3);
+        b.Entity<FuelPurchase>().Property(x => x.UnitPrice).HasPrecision(18, 2);
+        b.Entity<FuelPurchase>().Property(x => x.TotalAmount).HasPrecision(18, 2);
+        b.Entity<FinancialTransaction>().Property(x => x.Amount).HasPrecision(18, 2);
+        b.Entity<FinancialTransaction>().HasIndex(x => new { x.TransactionDate, x.Direction, x.Category });
         b.Entity<WeightOperation>().Property(x => x.Weight).HasPrecision(18, 3);
         b.Entity<WeightOperation>().Property(x => x.UnitRate).HasPrecision(18, 2);
         b.Entity<WeightOperation>().Property(x => x.Amount).HasPrecision(18, 2);
@@ -94,7 +102,9 @@ public sealed class BaseCategory { public int Id { get; set; } public string Nam
 public sealed class BaseMapping { public int Id { get; set; } public string CargoType { get; set; } = ""; public string Pella { get; set; } = ""; public string MatchKey { get; set; } = ""; public string BaseName { get; set; } = ""; public int? BaseCategoryId { get; set; } public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class RawScaleRecord { public long Id { get; set; } public int ServiceNumber { get; set; } public string CargoType { get; set; } = ""; public DateOnly OperationDate { get; set; } public TimeOnly OperationTime { get; set; } public decimal Weight { get; set; } public string VehiclePlate { get; set; } = ""; public string VehiclePlateNormalized { get; set; } = ""; public string Pella { get; set; } = ""; public string BaseName { get; set; } = ""; public string BaseCategoryName { get; set; } = ""; public string CarrierDeviceCode { get; set; } = ""; public string LoadingDeviceCode { get; set; } = ""; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class HourOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal RegularHours { get; set; } public decimal OvertimeHours { get; set; } public decimal Amount { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
-public sealed class FuelOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal Purchase { get; set; } public decimal Consumption { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class FuelOperation { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string DeviceCode { get; set; } = ""; public decimal Purchase { get; set; } public decimal Consumption { get; set; } public string FuelType { get; set; } = "سوخت دولتی از شرکت نفت"; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class FuelPurchase { public long Id { get; set; } public DateOnly OperationDate { get; set; } public string FuelType { get; set; } = ""; public decimal Quantity { get; set; } public decimal UnitPrice { get; set; } public decimal TotalAmount { get; set; } public string? Supplier { get; set; } public string? InvoiceNumber { get; set; } public string? Notes { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class FinancialTransaction { public long Id { get; set; } public DateOnly TransactionDate { get; set; } public string Direction { get; set; } = "expense"; public string Category { get; set; } = ""; public decimal Amount { get; set; } public string? Party { get; set; } public string? Account { get; set; } public string? Reference { get; set; } public string? Description { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class AppUser { public int Id { get; set; } public string Username { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Operator"; public bool IsActive { get; set; } = true; }
 
 public sealed class CompanySettings
