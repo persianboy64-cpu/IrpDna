@@ -101,6 +101,53 @@ The target remains up to 50 concurrently connected authenticated users, not mere
 9. Use HTTPS for LAN when credentials traverse an untrusted or shared network; for a trusted isolated LAN, clearly label HTTP as an explicit deployment limitation and recommend VPN/TLS for routed networks.
 10. Ensure backups are created on the host and are not written to shared client paths.
 
+## Diagnostics, observability and telemetry
+
+Diagnostics are a cross-cutting production capability, not a debug-only screen. Implement a consistent observability pipeline across the Windows desktop shell, ASP.NET Core API, EF Core/Npgsql and PostgreSQL. It must work offline by default.
+
+### Required signals
+
+- Structured logs with UTC timestamps, severity, event name, application version, process identity, machine/site identifier (non-identifying), user ID where authorized, request/trace ID, operation/entity IDs and exception details.
+- Distributed traces for inbound HTTP requests, application handlers, EF Core database operations and outbound dependencies. Propagate W3C trace context and a stable request/correlation ID.
+- Metrics for request count, status/error rate, latency histograms (p50/p95/p99), active requests, process CPU/memory/thread count, GC/heap, database connection pool usage, PostgreSQL connectivity, query duration, lock/wait events, background jobs, update lifecycle and LAN client sessions.
+- Business audit records remain separate from telemetry. Audit records capture who changed which business record and when; telemetry explains system behavior and failures. Neither may silently replace the other.
+
+### Local-first collection and privacy
+
+- Use OpenTelemetry-compatible instrumentation and semantic conventions where supported; keep instrumentation behind a small internal abstraction so providers can evolve without rewriting business logic.
+- Persist rolling, size-bounded diagnostic logs locally with retention/rotation controls. Offline standalone installations must remain fully diagnosable without internet access.
+- An optional OTLP exporter may be configured by an administrator for a private collector; it is disabled by default and must never send data to a public endpoint without explicit configuration.
+- Redact passwords, password hashes, JWTs, signing keys, connection strings, cookies, authorization headers, personal identifiers and sensitive request bodies before logs or diagnostic bundles are written.
+- Do not log full request bodies by default. Allowlist safe fields and apply length limits.
+- Diagnostic export must be user-initiated, previewable and include logs, sanitized configuration, app/database versions, health checks and recent traces/metrics; exclude secrets and business data unless the user explicitly selects a sanitized sample.
+- Provide clear controls for log retention, export and optional telemetry export. Do not make external telemetry a condition for normal application use.
+
+### Runtime diagnostics and support
+
+- Provide liveness and readiness health checks. Readiness must verify database connectivity and migration/schema compatibility without disclosing connection details.
+- Add a diagnostics screen with current app/version, host mode, API health, database health, storage free space, recent error count, last successful backup and a safe export action.
+- Attach the request/trace ID to user-visible unexpected-error messages so support can locate the corresponding event.
+- Capture unhandled desktop exceptions, API exceptions, background task failures, process start/exit, PostgreSQL service failures, update/install/rollback outcomes and LAN bind/firewall failures.
+- Avoid swallowing exceptions silently. Where recovery is intentional, record the failure, recovery action and final outcome.
+- Diagnostic endpoints must be authenticated and role-restricted; expensive benchmark/trace detail endpoints must not be exposed to ordinary users or unauthenticated LAN clients.
+- Add safeguards against log flooding, disk exhaustion, unbounded in-memory buffers and high-cardinality metric labels.
+
+### Automated quality and release gates
+
+- Unit tests for domain rules, validation, authorization, error mapping, redaction and diagnostic event creation.
+- PostgreSQL integration tests against the supported PostgreSQL major version, including clean install, upgrade migrations, legacy SQLite import, constraints, transaction rollback and backup/restore.
+- API contract tests for every route, anonymous access, each role, invalid input, concurrency conflicts, idempotent retries and database outage behavior.
+- End-to-end Windows tests for first-run setup, standalone startup, LAN host/client sign-in, service restart, offline operation, update, interrupted update, rollback and uninstall/repair.
+- Fuel inventory tests must cover receipt, issue, configurable fuel products, independent supply-source classifications, multiple physical tanks, tank capacity, insufficient stock, concurrent transfer attempts, same-tank rejection, atomic paired ledger entries, duplicate retry prevention and reversal/audit.
+- Regression tests for every reported defect must be retained so the same defect cannot silently return.
+- Load tests must exercise the 50-user target and report latency percentiles, throughput, error rates, database saturation and resource usage.
+- Run static analysis, dependency/security scanning, secret scanning, package verification and installer integrity checks.
+- Release only when required CI workflows, PostgreSQL integration tests, Windows installer smoke tests, security checks and the documented acceptance suite pass. Publish the exact tested commit and retain its test artifacts and checksums.
+
+### Continuous defect-review rule
+
+For every new feature request or user-reported defect, first reproduce or isolate the behavior, inspect related code paths and data contracts, review relevant logs/traces, and assess regression/security/performance impact across dependent modules. Add a regression test, fix the root cause, run the focused tests and the broader affected suite, then record the change and verification result. Do not mark an issue resolved solely because the visible symptom disappeared.
+
 ## Data integrity and multi-user behavior
 
 - PostgreSQL is the sole source of truth in all deployment modes.
