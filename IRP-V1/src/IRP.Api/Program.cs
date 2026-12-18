@@ -822,6 +822,11 @@ api.MapPut("/operations/fuel/{id:long}", async (long id, FuelInput input, IrpDb 
     if (entity is null) return Results.NotFound();
     if (input.Consumption <= 0 || input.Purchase < 0)
         return Results.BadRequest("مقدار مصرف باید بیشتر از صفر باشد.");
+    var fuelType=input.FuelType?.Trim()??"";
+    if(!await db.FuelTypes.AnyAsync(x=>x.Name==fuelType&&x.IsActive))return Results.BadRequest("نوع سوخت تعریف‌شده یا فعال نیست.");
+    var stockIn=await db.FuelPurchases.Where(x=>x.FuelType==fuelType).SumAsync(x=>(decimal?)x.Quantity)??0m;
+    var stockOut=await db.FuelOperations.Where(x=>x.FuelType==fuelType&&x.Id!=id).SumAsync(x=>(decimal?)x.Consumption)??0m;
+    if(stockIn-stockOut<input.Consumption)return Results.BadRequest("موجودی این نوع سوخت در مخزن کافی نیست.");
     var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode);
     if (device is null) return Results.BadRequest("دستگاه انتخاب‌شده یافت نشد.");
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
