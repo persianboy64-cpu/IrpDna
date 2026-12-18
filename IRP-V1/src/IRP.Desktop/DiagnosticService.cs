@@ -312,7 +312,7 @@ internal static class DiagnosticCloudUploader
     internal static string SanitizeText(string? value, int maxLength = 1200)
     {
         var text = value ?? "";
-        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
         text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
         text = Regex.Replace(text, @"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
         text = Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
