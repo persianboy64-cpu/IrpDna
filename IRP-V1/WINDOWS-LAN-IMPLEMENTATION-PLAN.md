@@ -113,6 +113,33 @@ The target remains up to 50 concurrently connected authenticated users, not mere
 - Configure PostgreSQL connection limits and pool sizes so aggregate API worker connections remain below server limits.
 - Do not expose PostgreSQL to LAN clients or the public internet. The API is the only business-data access path.
 
+## Fuel inventory and inter-tank transfers
+
+The fuel domain must keep the fuel product, procurement source, actual supplier, and physical storage tank as separate concepts.
+
+- `FuelTypes`: configurable fuel products such as gasoline, diesel, kerosene, fuel oil, LPG, and user-defined types.
+- `FuelSupplySources`: configurable procurement classifications such as government supply from the National Oil Products Distribution Company, government supply from a designated station, open-market purchase, and user-defined sources. This is not the fuel product and is not necessarily the actual seller.
+- `FuelSuppliers` (when supplier identity is captured): the actual company, station, or vendor. Keep this separate from the supply-source classification.
+- `FuelTanks`: physical tanks with a unique code/name, location, capacity and active status. A tank's permitted fuel type must be validated; incompatible fuel must not be mixed.
+- `FuelReceipts` / receipt lines: record incoming fuel, including date, fuel type, supply source, optional actual supplier, quantity, unit price, destination tank, delivery/reference number and notes.
+- `FuelIssues` / issue lines: record fuel leaving a tank and its business destination (for example, device or operator) as the issue workflow is defined.
+- `FuelTransfers` / transfer lines: a distinct internal movement between two different physical tanks. Record source tank, destination tank, fuel type, quantity, date/time, document number, responsible user and notes. A transfer is not a purchase, sale, consumption, or new receipt.
+- `FuelMovements`: the auditable stock ledger. A posted transfer creates two linked movements in one database transaction: a negative movement from the source tank and an equal positive movement to the destination tank, sharing one transfer/document ID. Both entries must succeed or neither may be committed.
+- Stock balances should be derived from posted movements (or maintained only as a transactionally consistent cache); users must not edit the ledger balance directly.
+
+Transfer validation and integrity rules:
+
+1. Source and destination tanks are required and must be different.
+2. The source tank must have sufficient available quantity of the selected fuel at posting time; concurrent transfers must not overspend stock.
+3. The destination tank must be active, compatible with the fuel type, and have enough remaining capacity.
+4. The transfer quantity must be greater than zero and use a consistent unit of measure.
+5. The source decrement and destination increment must be atomic, linked, and auditable. Use a stable operation/idempotency key to prevent duplicate transfers after retries.
+6. Posted transfers must not be silently edited or deleted. Correct mistakes through a controlled reversal/correction transaction that preserves the original audit trail.
+7. Provide a searchable transfer history with source, destination, fuel type, quantity, date, document reference, actor and status.
+8. Define handling of measurement loss, temperature/density conversion, and cost valuation only after the business rules are agreed; do not silently invent shrinkage or accounting treatment.
+
+The initial fuel schema should support multiple fuel types and multiple tanks, and must not hard-code the three example supply-source categories as the only possible choices.
+
 ## Windows UX
 
 - Keep the same UI and feature set in standalone and LAN modes.
