@@ -903,6 +903,9 @@ api.MapPost("/fuel/purchases", async (FuelPurchaseInput input, IrpDb db, ClaimsP
 api.MapDelete("/fuel/purchases/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
 {
     var entity=await db.FuelPurchases.FindAsync(id);if(entity is null)return Results.NotFound();
+    var remainingPurchases=await db.FuelPurchases.Where(x=>x.FuelType==entity.FuelType&&x.Id!=id).SumAsync(x=>(decimal?)x.Quantity)??0m;
+    var totalConsumption=await db.FuelOperations.Where(x=>x.FuelType==entity.FuelType).SumAsync(x=>(decimal?)x.Consumption)??0m;
+    if(remainingPurchases<totalConsumption)return Results.BadRequest("این خرید در تأمین مصرف ثبت‌شده استفاده شده و حذف آن موجودی مخزن را منفی می‌کند.");
     var linked=await db.FinancialTransactions.Where(x=>x.Direction=="expense"&&x.Category=="سوخت"&&x.TransactionDate==entity.OperationDate&&x.Reference=="FUELPURCHASE:"+entity.Id).ToListAsync();
     db.FinancialTransactions.RemoveRange(linked);
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"delete",principal.Identity?.Name,entity,null));
