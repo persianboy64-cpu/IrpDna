@@ -888,6 +888,14 @@ api.MapPost("/fuel/purchases", async (FuelPurchaseInput input, IrpDb db, ClaimsP
     db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Reference=entity.InvoiceNumber,Description="خرید سوخت مخزن - "+entity.FuelType});
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/fuel/purchases/{entity.Id}",entity);
 });
+api.MapDelete("/fuel/purchases/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var entity=await db.FuelPurchases.FindAsync(id);if(entity is null)return Results.NotFound();
+    var linked=await db.FinancialTransactions.Where(x=>x.Direction=="expense"&&x.Category=="سوخت"&&x.TransactionDate==entity.OperationDate&&x.Amount==entity.TotalAmount&&x.Reference==entity.InvoiceNumber).ToListAsync();
+    db.FinancialTransactions.RemoveRange(linked);
+    db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"delete",principal.Identity?.Name,entity,null));
+    db.FuelPurchases.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
+});
 api.MapGet("/fuel/inventory", async (IrpDb db) =>
 {
     var purchases=await db.FuelPurchases.AsNoTracking().GroupBy(x=>x.FuelType).Select(g=>new{fuelType=g.Key,purchased=g.Sum(x=>x.Quantity)}).ToListAsync();
@@ -906,6 +914,12 @@ api.MapPost("/finance/transactions", async (FinancialTransactionInput input, Irp
     if(string.IsNullOrWhiteSpace(input.Category)||input.Amount<=0)return Results.BadRequest("دسته‌بندی و مبلغ مثبت الزامی است.");
     var entity=new FinancialTransaction{TransactionDate=input.TransactionDate,Direction=direction,Category=input.Category.Trim(),Amount=input.Amount,Party=input.Party?.Trim(),Account=input.Account?.Trim(),Reference=input.Reference?.Trim(),Description=input.Description?.Trim()};
     db.FinancialTransactions.Add(entity);await db.SaveChangesAsync();db.OperationAuditEntries.Add(OperationAudit.Create("finance",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/finance/transactions/{entity.Id}",entity);
+});
+api.MapDelete("/finance/transactions/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
+{
+    var entity=await db.FinancialTransactions.FindAsync(id);if(entity is null)return Results.NotFound();
+    db.OperationAuditEntries.Add(OperationAudit.Create("finance",entity.Id,"delete",principal.Identity?.Name,entity,null));
+    db.FinancialTransactions.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
 });
 api.MapGet("/finance/summary", async (IrpDb db) =>
 {
