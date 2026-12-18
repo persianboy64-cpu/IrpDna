@@ -193,9 +193,9 @@ internal static class DiagnosticsSanitizer
     private static string Redact(string? value)
     {
         var text = value ?? "";
-        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+", "$1=[redacted]");
-        text = Regex.Replace(text, @"(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
+        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = Regex.Replace(text, @"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
         return text.Length > 500 ? text[..500] : text;
     }
 
