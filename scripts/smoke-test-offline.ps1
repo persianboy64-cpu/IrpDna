@@ -95,8 +95,12 @@ try {
     }
     if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
 
+    $fuelPurchase = Invoke-Api POST "/api/fuel/purchases" $managerToken @{
+        operationDate = "2026-12-09"; fuelType = "سوخت دولتی از شرکت نفت"; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
+    }
+    if ($fuelPurchase.StatusCode -ne 201) { throw "Manager could not add fuel to the central tank." }
     $fuelOperation = Invoke-Api POST "/api/operations/fuel" $operatorToken @{
-        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; purchase = 100; consumption = 10
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; fuelType = "سوخت دولتی از شرکت نفت"; purchase = 0; consumption = 10
     }
     if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
     $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
@@ -146,6 +150,7 @@ try {
     $backupJson = Get-Content $backupPath -Raw | ConvertFrom-Json
     if ($backupJson.format -ne "arya-json-backup-v1") { throw "Backup format marker is invalid." }
     if ($backupJson.users | Where-Object { $_.PSObject.Properties.Name -contains "PasswordHash" }) { throw "Backup must not export password hashes." }
+    if (!$backupJson.fuelTypes -or !$backupJson.fuelPurchases -or !$backupJson.financialTransactions) { throw "Backup omitted fuel inventory or finance data." }
 
     # Verify the exact authentication-bypass mode used by the pre-release Windows desktop.
     if ($process -and !$process.HasExited) {
