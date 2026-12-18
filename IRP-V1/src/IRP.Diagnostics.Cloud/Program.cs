@@ -53,7 +53,7 @@ app.MapPost("/v1/diagnostics/ingest", async (
             item.Level is not ("critical" or "error" or "warning" or "info" or "debug"))
             return Results.BadRequest(new { error = "An event contains invalid metadata." });
 
-        var details = item.Details is null ? null : SafeValue(item.Details.RootElement);
+        var details = item.Details is null ? null : SafeValue(item.Details.Value);
         var document = collection.Document(item.EventId);
         batchWriter.Set(document, new Dictionary<string, object?>
         {
