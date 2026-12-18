@@ -143,6 +143,7 @@ public sealed class FuelBalanceRow
     public long Id { get; set; }
     public DateOnly OperationDate { get; set; }
     public string DeviceCode { get; set; } = "";
+    public string FuelType { get; set; } = "";
     public decimal Purchase { get; set; }
     public decimal Consumption { get; set; }
     public decimal Balance { get; set; }
