@@ -897,7 +897,7 @@ api.MapPost("/fuel/purchases", async (FuelPurchaseInput input, IrpDb db, ClaimsP
     if(!await db.FuelTypes.AnyAsync(x=>x.Name==type&&x.IsActive))return Results.BadRequest("نوع سوخت تعریف‌شده یا فعال نیست.");
     var entity=new FuelPurchase{OperationDate=input.OperationDate,FuelType=type,Quantity=input.Quantity,UnitPrice=input.UnitPrice,TotalAmount=input.Quantity*input.UnitPrice,Supplier=input.Supplier?.Trim(),InvoiceNumber=input.InvoiceNumber?.Trim(),Notes=input.Notes?.Trim()};
     db.FuelPurchases.Add(entity);await db.SaveChangesAsync();
-    db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Reference="FUELPURCHASE:"+entity.Id,Description="خرید سوخت مخزن - "+entity.FuelType+" - "+(entity.InvoiceNumber??"")});
+    db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Account="صندوق",Reference="FUELPURCHASE:"+entity.Id,Description="خرید سوخت مخزن - "+entity.FuelType+" - "+(entity.InvoiceNumber??"")});
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/fuel/purchases/{entity.Id}",entity);
 });
 api.MapDelete("/fuel/purchases/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
@@ -927,7 +927,7 @@ api.MapPost("/finance/transactions", async (FinancialTransactionInput input, Irp
 {
     var direction=input.Direction?.Trim().ToLowerInvariant()??"";if(direction!="income"&&direction!="expense")return Results.BadRequest("نوع تراکنش معتبر نیست.");
     if(string.IsNullOrWhiteSpace(input.Category)||input.Amount<=0)return Results.BadRequest("دسته‌بندی و مبلغ مثبت الزامی است.");
-    var entity=new FinancialTransaction{TransactionDate=input.TransactionDate,Direction=direction,Category=input.Category.Trim(),Amount=input.Amount,Party=input.Party?.Trim(),Account=input.Account?.Trim(),Reference=input.Reference?.Trim(),Description=input.Description?.Trim()};
+    var entity=new FinancialTransaction{TransactionDate=input.TransactionDate,Direction=direction,Category=input.Category.Trim(),Amount=input.Amount,Party=input.Party?.Trim(),Account=string.IsNullOrWhiteSpace(input.Account)?"صندوق":input.Account.Trim(),Reference=input.Reference?.Trim(),Description=input.Description?.Trim()};
     db.FinancialTransactions.Add(entity);await db.SaveChangesAsync();db.OperationAuditEntries.Add(OperationAudit.Create("finance",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/finance/transactions/{entity.Id}",entity);
 });
 api.MapDelete("/finance/transactions/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
@@ -935,6 +935,24 @@ api.MapDelete("/finance/transactions/{id:long}", async (long id, IrpDb db, Claim
     var entity=await db.FinancialTransactions.FindAsync(id);if(entity is null)return Results.NotFound();
     db.OperationAuditEntries.Add(OperationAudit.Create("finance",entity.Id,"delete",principal.Identity?.Name,entity,null));
     db.FinancialTransactions.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
+});
+api.MapGet("/finance/journal", async (DateOnly? from, DateOnly? to, IrpDb db) =>
+{
+    var q=db.FinancialTransactions.AsNoTracking();if(from is not null)q=q.Where(x=>x.TransactionDate>=from);if(to is not null)q=q.Where(x=>x.TransactionDate<=to);
+    var rows=await q.OrderBy(x=>x.TransactionDate).ThenBy(x=>x.Id).ToListAsync();
+    return Results.Ok(rows.SelectMany(x=>new[]{
+        new{date=x.TransactionDate,reference=x.Reference,party=x.Party,account=x.Direction=="income"?(x.Account??"صندوق"):x.Category,debit=x.Direction=="income"?x.Amount:0m,credit=x.Direction=="income"?0m:x.Amount,description=x.Description},
+        new{date=x.TransactionDate,reference=x.Reference,party=x.Party,account=x.Direction=="income"?x.Category:(x.Account??"صندوق"),debit=x.Direction=="income"?0m:x.Amount,credit=x.Direction=="income"?x.Amount:0m,description=x.Description}
+    }));
+});
+api.MapGet("/finance/trial-balance", async (IrpDb db) =>
+{
+    var rows=await db.FinancialTransactions.AsNoTracking().ToListAsync();
+    var lines=rows.SelectMany(x=>new[]{
+        new{account=x.Direction=="income"?(x.Account??"صندوق"):x.Category,debit=x.Direction=="income"?x.Amount:0m,credit=x.Direction=="income"?0m:x.Amount},
+        new{account=x.Direction=="income"?x.Category:(x.Account??"صندوق"),debit=x.Direction=="income"?0m:x.Amount,credit=x.Direction=="income"?x.Amount:0m}
+    });
+    return Results.Ok(lines.GroupBy(x=>x.account).Select(g=>new{account=g.Key,debit=g.Sum(x=>x.debit),credit=g.Sum(x=>x.credit),balance=g.Sum(x=>x.debit)-g.Sum(x=>x.credit)}).OrderBy(x=>x.account));
 });
 api.MapGet("/finance/summary", async (IrpDb db) =>
 {
