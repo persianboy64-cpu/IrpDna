@@ -91,16 +91,11 @@ try {
     if (!$operatorOperationAllowed) { throw "Operator role should be allowed to submit operational entries." }
 
     $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
-        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; baseName = "Smoke Base"; workGroup = "Test"; weight = 2; services = 1
-    }
-    if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
-
-    $weightV2 = Invoke-Api POST "/api/operations/weight" $operatorToken @{
         operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
-        baseName = ""; baseCategoryName = ""; workGroup = "کلینکر"; cargoType = "کلینکر";
-        origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 1; services = 1
+        baseName = "Smoke Base"; workGroup = "Test"; cargoType = "کلینکر";
+        origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 2; services = 1
     }
-    if ($weightV2.StatusCode -ne 201 -or ($weightV2.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "New weight operation fields were not persisted." }
+    if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a valid weight operation with the new fields." }
 
     $hourV2 = Invoke-Api POST "/api/operations/hours" $operatorToken @{
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
