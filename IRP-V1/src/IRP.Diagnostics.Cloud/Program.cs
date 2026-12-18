@@ -1,17 +1,20 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.RateLimiting;
-using Google.Cloud.Firestore;
+using System.Security.Cryptography;
+using System.Text;
+using Npgsql;
+using NpgsqlTypes;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
-var projectId = builder.Configuration["GOOGLE_CLOUD_PROJECT"]
-    ?? builder.Configuration["GCP_PROJECT"]
-    ?? throw new InvalidOperationException("GOOGLE_CLOUD_PROJECT must be configured.");
-var collectionName = builder.Configuration["DIAGNOSTICS_COLLECTION"] ?? "diagnosticEvents";
+var connectionString = BuildConnectionString(
+    builder.Configuration.GetConnectionString("Diagnostics") ??
+    builder.Configuration["DATABASE_URL"] ??
+    throw new InvalidOperationException("DATABASE_URL must be configured."));
 
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 256 * 1024);
-builder.Services.AddSingleton(_ => FirestoreDb.Create(projectId));
+builder.Services.AddSingleton(new DiagnosticsStore(connectionString));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -20,7 +23,7 @@ builder.Services.AddRateLimiter(options =>
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 60,
+                PermitLimit = 30,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
@@ -31,9 +34,21 @@ var app = builder.Build();
 app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "arya-diagnostics" }));
+app.MapGet("/health/ready", async (DiagnosticsStore store, CancellationToken ct) =>
+{
+    try
+    {
+        await store.EnsureReadyAsync(ct);
+        return Results.Ok(new { status = "ready", storage = "postgresql" });
+    }
+    catch
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
 
 app.MapPost("/v1/diagnostics/ingest", async (
-    DiagnosticBatch batch, FirestoreDb firestore, HttpContext context, CancellationToken cancellationToken) =>
+    DiagnosticBatch batch, DiagnosticsStore store, HttpContext context, CancellationToken cancellationToken) =>
 {
     if (batch.Events is null || batch.Events.Count is < 1 or > 50)
         return Results.BadRequest(new { error = "Batch must contain between 1 and 50 events." });
@@ -41,54 +56,54 @@ app.MapPost("/v1/diagnostics/ingest", async (
         string.IsNullOrWhiteSpace(batch.Version) || batch.Version.Length > 40)
         return Results.BadRequest(new { error = "Invalid session metadata." });
 
-    var collection = firestore.Collection(collectionName);
-    var batchWriter = firestore.StartBatch();
-    var accepted = 0;
     foreach (var item in batch.Events)
     {
         if (string.IsNullOrWhiteSpace(item.EventId) || item.EventId.Length > 64 ||
             !Regex.IsMatch(item.EventId, "^[a-fA-F0-9-]+$") ||
             string.IsNullOrWhiteSpace(item.EventName) || item.EventName.Length > 100 ||
             !Regex.IsMatch(item.EventName, "^[A-Za-z0-9_.-]+$") ||
-            item.Level is not ("critical" or "error" or "warning" or "info" or "debug"))
+            item.Level is not ("critical" or "error" or "warning" or "info" or "debug") ||
+            item.Version.Length > 40 || item.SessionId.Length > 64)
             return Results.BadRequest(new { error = "An event contains invalid metadata." });
-
-        var details = item.Details is null ? null : SafeValue(item.Details.Value);
-        var document = collection.Document(item.EventId);
-        batchWriter.Set(document, new Dictionary<string, object?>
-        {
-            ["eventId"] = item.EventId,
-            ["sessionId"] = batch.SessionId,
-            ["version"] = batch.Version,
-            ["eventName"] = item.EventName,
-            ["level"] = item.Level,
-            ["atUtc"] = item.AtUtc.UtcDateTime,
-            ["receivedAtUtc"] = FieldValue.ServerTimestamp,
-            ["clientIpHash"] = HashIp(context.Connection.RemoteIpAddress?.ToString()),
-            ["details"] = details
-        }, SetOptions.MergeAll);
-        accepted++;
     }
 
-    await batchWriter.CommitAsync(cancellationToken);
+    var accepted = await store.InsertBatchAsync(batch, HashIp(context.Connection.RemoteIpAddress?.ToString()), cancellationToken);
     return Results.Ok(new { accepted, duplicateSafe = true });
 });
 
 app.Run();
 
+static string BuildConnectionString(string value)
+{
+    if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+        (uri.Scheme != "postgres" && uri.Scheme != "postgresql"))
+        return value;
+
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var builder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.IsDefaultPort ? 5432 : uri.Port,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+        Username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : "",
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
+        SslMode = SslMode.Require,
+        Timeout = 10,
+        CommandTimeout = 10,
+        Pooling = true,
+        MaximumPoolSize = 10
+    };
+    return builder.ConnectionString;
+}
+
 static object? SafeValue(JsonElement element, string? key = null)
 {
-    if (key is not null && Regex.IsMatch(key,
-        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
-        RegexOptions.IgnoreCase))
-        return null;
+    if (key is not null && SensitiveKey.IsMatch(key)) return null;
 
     return element.ValueKind switch
     {
         JsonValueKind.Object => element.EnumerateObject()
-            .Where(p => !Regex.IsMatch(p.Name,
-                "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
-                RegexOptions.IgnoreCase))
+            .Where(p => !SensitiveKey.IsMatch(p.Name))
             .Take(40).ToDictionary(p => p.Name, p => SafeValue(p.Value, p.Name)),
         JsonValueKind.Array => element.EnumerateArray().Take(40).Select(x => SafeValue(x)).ToArray(),
         JsonValueKind.String => Redact(element.GetString()),
@@ -99,6 +114,10 @@ static object? SafeValue(JsonElement element, string? key = null)
         _ => null
     };
 }
+
+static readonly Regex SensitiveKey = new(
+    "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+    RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
 static string Redact(string? value)
 {
@@ -112,8 +131,74 @@ static string Redact(string? value)
 static string HashIp(string? value)
 {
     if (string.IsNullOrWhiteSpace(value)) return "unknown";
-    var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value));
+    var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(value));
     return Convert.ToHexString(bytes)[..16];
+}
+
+internal sealed class DiagnosticsStore(string connectionString)
+{
+    private const string CreateTableSql = """
+        CREATE TABLE IF NOT EXISTS diagnostic_events (
+            event_id varchar(64) PRIMARY KEY,
+            session_id varchar(64) NOT NULL,
+            version varchar(40) NOT NULL,
+            event_name varchar(100) NOT NULL,
+            level varchar(12) NOT NULL,
+            event_at_utc timestamptz NOT NULL,
+            received_at_utc timestamptz NOT NULL DEFAULT now(),
+            client_ip_hash varchar(16) NOT NULL,
+            details jsonb NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_diagnostic_events_received_at
+            ON diagnostic_events (received_at_utc DESC);
+        CREATE INDEX IF NOT EXISTS ix_diagnostic_events_level_received
+            ON diagnostic_events (level, received_at_utc DESC);
+        """;
+
+    public async Task EnsureReadyAsync(CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand(CreateTableSql, connection);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<int> InsertBatchAsync(DiagnosticBatch batch, string ipHash, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using (var schema = new NpgsqlCommand(CreateTableSql, connection, transaction))
+            await schema.ExecuteNonQueryAsync(ct);
+
+        var accepted = 0;
+        foreach (var item in batch.Events)
+        {
+            var details = item.Details is null ? null : SafeValue(item.Details.Value);
+            var json = details is null ? null : JsonSerializer.Serialize(details);
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO diagnostic_events
+                    (event_id, session_id, version, event_name, level, event_at_utc, client_ip_hash, details)
+                VALUES
+                    (@event_id, @session_id, @version, @event_name, @level, @event_at_utc, @client_ip_hash, @details)
+                ON CONFLICT (event_id) DO NOTHING;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("event_id", item.EventId);
+            command.Parameters.AddWithValue("session_id", batch.SessionId);
+            command.Parameters.AddWithValue("version", item.Version);
+            command.Parameters.AddWithValue("event_name", item.EventName);
+            command.Parameters.AddWithValue("level", item.Level);
+            command.Parameters.AddWithValue("event_at_utc", item.AtUtc.UtcDateTime);
+            command.Parameters.AddWithValue("client_ip_hash", ipHash);
+            command.Parameters.Add(new NpgsqlParameter("details", NpgsqlDbType.Jsonb)
+            {
+                Value = json is null ? DBNull.Value : json
+            });
+            accepted += await command.ExecuteNonQueryAsync(ct);
+        }
+        await transaction.CommitAsync(ct);
+        return accepted;
+    }
 }
 
 internal sealed record DiagnosticBatch(string SessionId, string Version, List<DiagnosticEvent> Events);
