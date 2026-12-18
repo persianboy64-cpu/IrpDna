@@ -731,7 +731,7 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db, ClaimsPrin
     var entity = new WeightOperation { OperationDate = input.OperationDate, OperationTime = input.OperationTime, DeviceCode = input.DeviceCode, BaseName = string.IsNullOrWhiteSpace(categoryName) ? input.BaseName.Trim() : "", BaseCategoryName = categoryName, WorkGroup = input.WorkGroup?.Trim() ?? "", CargoType = input.CargoType?.Trim() ?? "", Origin = input.Origin?.Trim() ?? "", Pella = input.Pella?.Trim() ?? "", Destination = input.Destination?.Trim() ?? "", Weight = storedWeight, Services = input.Services, UnitRate = unitRate, Amount = storedWeight * unitRate, SourceReference = input.SourceReference };
     db.WeightOperations.Add(entity); await db.SaveChangesAsync();
     db.OperationAuditEntries.Add(OperationAudit.Create("weight", entity.Id, "create", principal.Identity?.Name,
-        null, new { entity.OperationDate, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }, entity.CreatedAtUtc));
+        null, new { entity.OperationDate, entity.OperationTime, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.CargoType, entity.Origin, entity.Pella, entity.Destination, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }, entity.CreatedAtUtc));
     await db.SaveChangesAsync(); return Results.Created($"/api/operations/weight/{entity.Id}", entity);
 });
 
@@ -740,7 +740,7 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);
     if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
-    var before = new { entity.OperationDate, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference };
+    var before = new { entity.OperationDate, entity.OperationTime, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.CargoType, entity.Origin, entity.Pella, entity.Destination, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference };
     var categoryName=input.BaseCategoryName?.Trim()??"";
     if(input.Weight<0||input.Services<0||(string.IsNullOrWhiteSpace(categoryName)&&string.IsNullOrWhiteSpace(input.BaseName)&&string.IsNullOrWhiteSpace(input.CargoType)))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
     if(!string.IsNullOrWhiteSpace(categoryName)&&!await db.BaseCategories.AnyAsync(x=>x.Name==categoryName&&x.IsActive))return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
@@ -749,14 +749,14 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
     entity.OperationDate=input.OperationDate;entity.OperationTime=input.OperationTime;entity.DeviceCode=input.DeviceCode;entity.BaseName=string.IsNullOrWhiteSpace(categoryName)?input.BaseName.Trim():"";entity.BaseCategoryName=categoryName;entity.WorkGroup=input.WorkGroup?.Trim()??"";entity.CargoType=input.CargoType?.Trim()??"";entity.Origin=input.Origin?.Trim()??"";entity.Pella=input.Pella?.Trim()??"";entity.Destination=input.Destination?.Trim()??"";entity.Weight=weight;entity.Services=input.Services;entity.UnitRate=rate?.Amount??0m;entity.Amount=weight*entity.UnitRate;entity.SourceReference=input.SourceReference;
     db.OperationAuditEntries.Add(OperationAudit.Create("weight", entity.Id, "update", principal.Identity?.Name, before,
-        new { entity.OperationDate, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }));
+        new { entity.OperationDate, entity.OperationTime, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.CargoType, entity.Origin, entity.Pella, entity.Destination, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }));
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/weight/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) => {
     var entity = await db.WeightOperations.SingleOrDefaultAsync(x => x.Id == id);
     if (entity is null) return Results.NotFound();
     db.OperationAuditEntries.Add(OperationAudit.Create("weight", entity.Id, "delete", principal.Identity?.Name,
-        new { entity.OperationDate, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }, null));
+        new { entity.OperationDate, entity.OperationTime, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.CargoType, entity.Origin, entity.Pella, entity.Destination, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference }, null));
     db.WeightOperations.Remove(entity);
     await db.SaveChangesAsync();
     return Results.NoContent();
@@ -770,11 +770,15 @@ api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpD
     var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);
     if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
-    if(input.RegularHours<0||input.OvertimeHours<0)return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
-    var before = new { entity.OperationDate, entity.DeviceCode, entity.RegularHours, entity.OvertimeHours, entity.Amount };
-    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=input.RegularHours;entity.OvertimeHours=input.OvertimeHours;entity.StartTime=input.StartTime;entity.EndTime=input.EndTime;entity.BreakHours=input.BreakHours;entity.WorkType=input.WorkType?.Trim()??"";entity.IsApproved=input.IsApproved;entity.Notes=input.Notes?.Trim();
+    if(input.RegularHours<0||input.OvertimeHours<0||input.BreakHours<0)return Results.BadRequest("ساعات و توقف نمی‌توانند منفی باشند.");
+    if(input.StartTime.HasValue!=input.EndTime.HasValue)return Results.BadRequest("ساعت شروع و پایان باید هر دو وارد شوند.");
+    var totalHours=input.RegularHours+input.OvertimeHours;
+    if(input.StartTime.HasValue&&input.EndTime.HasValue){var startMinutes=input.StartTime.Value.Hour*60+input.StartTime.Value.Minute;var endMinutes=input.EndTime.Value.Hour*60+input.EndTime.Value.Minute;var spanMinutes=(endMinutes-startMinutes+1440)%1440;if(spanMinutes==0||input.BreakHours>spanMinutes/60m)return Results.BadRequest("بازه زمانی یا مدت توقف معتبر نیست.");totalHours=spanMinutes/60m-input.BreakHours;}
+    var workType=input.WorkType?.Trim()??"";var isOvertime=workType.Contains("اضافه",StringComparison.OrdinalIgnoreCase);
+    var before = new { entity.OperationDate, entity.DeviceCode, entity.StartTime, entity.EndTime, entity.BreakHours, entity.WorkType, entity.IsApproved, entity.Notes, entity.RegularHours, entity.OvertimeHours, entity.Amount };
+    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=isOvertime?0:totalHours;entity.OvertimeHours=isOvertime?totalHours:0;entity.StartTime=input.StartTime;entity.EndTime=input.EndTime;entity.BreakHours=input.BreakHours;entity.WorkType=workType;entity.IsApproved=input.IsApproved;entity.Notes=input.Notes?.Trim();
     db.OperationAuditEntries.Add(OperationAudit.Create("hours", entity.Id, "update", principal.Identity?.Name, before,
-        new { entity.OperationDate, entity.DeviceCode, entity.RegularHours, entity.OvertimeHours, entity.Amount }));
+        new { entity.OperationDate, entity.DeviceCode, entity.StartTime, entity.EndTime, entity.BreakHours, entity.WorkType, entity.IsApproved, entity.Notes, entity.RegularHours, entity.OvertimeHours, entity.Amount }));
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) => {
@@ -823,7 +827,7 @@ api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db, ClaimsPrincipa
     db.FuelOperations.Add(entity);
     await db.SaveChangesAsync();
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel", entity.Id, "create", principal.Identity?.Name, null,
-        new { entity.OperationDate, entity.DeviceCode, entity.Purchase, entity.Consumption }, entity.CreatedAtUtc));
+        new { entity.OperationDate, entity.DeviceCode, entity.FuelType, entity.Purchase, entity.Consumption }, entity.CreatedAtUtc));
     await db.SaveChangesAsync();
     return Results.Created($"/api/operations/fuel/{entity.Id}", entity);
 });
@@ -842,11 +846,11 @@ api.MapPut("/operations/fuel/{id:long}", async (long id, FuelInput input, IrpDb 
     if (device is null) return Results.BadRequest("دستگاه انتخاب‌شده یافت نشد.");
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
         return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
-    var before = new { entity.OperationDate, entity.DeviceCode, entity.Purchase, entity.Consumption };
+    var before = new { entity.OperationDate, entity.DeviceCode, entity.FuelType, entity.Purchase, entity.Consumption };
     entity.OperationDate = input.OperationDate; entity.DeviceCode = device.Code;
     entity.Purchase = 0m; entity.Consumption = input.Consumption; entity.FuelType = input.FuelType?.Trim() ?? "سوخت دولتی از شرکت نفت";
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel", entity.Id, "update", principal.Identity?.Name, before,
-        new { entity.OperationDate, entity.DeviceCode, entity.Purchase, entity.Consumption }));
+        new { entity.OperationDate, entity.DeviceCode, entity.FuelType, entity.Purchase, entity.Consumption }));
     await db.SaveChangesAsync();
     return Results.Ok(entity);
 });
@@ -958,11 +962,15 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db, ClaimsPrinci
     if (device is null) return Results.BadRequest("دستگاه فعال یافت نشد.");
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
         return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
-    if (input.RegularHours < 0 || input.OvertimeHours < 0) return Results.BadRequest("ساعات نمی‌تواند منفی باشد.");
-    var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = input.RegularHours, OvertimeHours = input.OvertimeHours, StartTime = input.StartTime, EndTime = input.EndTime, BreakHours = input.BreakHours, WorkType = input.WorkType?.Trim() ?? "", IsApproved = input.IsApproved, Notes = input.Notes?.Trim() };
+    if (input.RegularHours < 0 || input.OvertimeHours < 0 || input.BreakHours < 0) return Results.BadRequest("ساعات و توقف نمی‌توانند منفی باشند.");
+    if (input.StartTime.HasValue != input.EndTime.HasValue) return Results.BadRequest("ساعت شروع و پایان باید هر دو وارد شوند.");
+    var totalHours=input.RegularHours+input.OvertimeHours;
+    if(input.StartTime.HasValue&&input.EndTime.HasValue){var startMinutes=input.StartTime.Value.Hour*60+input.StartTime.Value.Minute;var endMinutes=input.EndTime.Value.Hour*60+input.EndTime.Value.Minute;var spanMinutes=(endMinutes-startMinutes+1440)%1440;if(spanMinutes==0||input.BreakHours>spanMinutes/60m)return Results.BadRequest("بازه زمانی یا مدت توقف معتبر نیست.");totalHours=spanMinutes/60m-input.BreakHours;}
+    var workType=input.WorkType?.Trim()??"";var isOvertime=workType.Contains("اضافه",StringComparison.OrdinalIgnoreCase);
+    var entity = new HourOperation { OperationDate = input.OperationDate, DeviceCode = input.DeviceCode, RegularHours = isOvertime?0:totalHours, OvertimeHours = isOvertime?totalHours:0, StartTime = input.StartTime, EndTime = input.EndTime, BreakHours = input.BreakHours, WorkType = workType, IsApproved = input.IsApproved, Notes = input.Notes?.Trim() };
     db.HourOperations.Add(entity); await db.SaveChangesAsync();
     db.OperationAuditEntries.Add(OperationAudit.Create("hours", entity.Id, "create", principal.Identity?.Name, null,
-        new { entity.OperationDate, entity.DeviceCode, entity.RegularHours, entity.OvertimeHours, entity.Amount }, entity.CreatedAtUtc));
+        new { entity.OperationDate, entity.DeviceCode, entity.StartTime, entity.EndTime, entity.BreakHours, entity.WorkType, entity.IsApproved, entity.Notes, entity.RegularHours, entity.OvertimeHours, entity.Amount }, entity.CreatedAtUtc));
     await db.SaveChangesAsync(); return Results.Created($"/api/operations/hours/{entity.Id}", entity);
 });
 api.MapGet("/reports/contractor-monthly", async (DateOnly? from, DateOnly? to, IrpDb db) =>
