@@ -799,6 +799,11 @@ api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db, ClaimsPrincipa
 {
     if (input.Consumption <= 0 || input.Purchase < 0)
         return Results.BadRequest("مقدار مصرف باید بیشتر از صفر باشد.");
+    var fuelType=input.FuelType?.Trim()??"";
+    if(!await db.FuelTypes.AnyAsync(x=>x.Name==fuelType&&x.IsActive))return Results.BadRequest("نوع سوخت تعریف‌شده یا فعال نیست.");
+    var stockIn=await db.FuelPurchases.Where(x=>x.FuelType==fuelType).SumAsync(x=>(decimal?)x.Quantity)??0m;
+    var stockOut=await db.FuelOperations.Where(x=>x.FuelType==fuelType).SumAsync(x=>(decimal?)x.Consumption)??0m;
+    if(stockIn-stockOut<input.Consumption)return Results.BadRequest("موجودی این نوع سوخت در مخزن کافی نیست.");
     var device = await db.Devices.Include(x => x.Contractor).SingleOrDefaultAsync(x => x.Code == input.DeviceCode);
     if (device is null) return Results.BadRequest("دستگاه انتخاب‌شده یافت نشد.");
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
@@ -861,8 +866,11 @@ api.MapGet("/fuel/purchases", async (DateOnly? from, DateOnly? to, IrpDb db) =>
 api.MapPost("/fuel/purchases", async (FuelPurchaseInput input, IrpDb db, ClaimsPrincipal principal) =>
 {
     var type=input.FuelType?.Trim()??"";if(string.IsNullOrWhiteSpace(type)||input.Quantity<=0||input.UnitPrice<0)return Results.BadRequest("نوع سوخت، مقدار مثبت و قیمت معتبر الزامی است.");
+    if(!await db.FuelTypes.AnyAsync(x=>x.Name==type&&x.IsActive))return Results.BadRequest("نوع سوخت تعریف‌شده یا فعال نیست.");
     var entity=new FuelPurchase{OperationDate=input.OperationDate,FuelType=type,Quantity=input.Quantity,UnitPrice=input.UnitPrice,TotalAmount=input.Quantity*input.UnitPrice,Supplier=input.Supplier?.Trim(),InvoiceNumber=input.InvoiceNumber?.Trim(),Notes=input.Notes?.Trim()};
-    db.FuelPurchases.Add(entity);await db.SaveChangesAsync();db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/fuel/purchases/{entity.Id}",entity);
+    db.FuelPurchases.Add(entity);await db.SaveChangesAsync();
+    db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Reference=entity.InvoiceNumber,Description="خرید سوخت مخزن - "+entity.FuelType});
+    db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/fuel/purchases/{entity.Id}",entity);
 });
 api.MapGet("/fuel/inventory", async (IrpDb db) =>
 {
