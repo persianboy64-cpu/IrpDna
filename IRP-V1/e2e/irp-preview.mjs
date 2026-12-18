@@ -59,6 +59,14 @@ async function chooseEnhancedSelect(id, optionText) {
   await wrapper.locator('.search-select-input').click();
   await wrapper.locator('.search-select-option').filter({ hasText: optionText }).click();
 }
+async function chooseEnhancedSelectBySelector(selector, optionText, value) {
+  const select = page.locator(selector);
+  const wrapper = select.locator('xpath=..');
+  await wrapper.locator('.search-select-input').click();
+  await wrapper.locator('.search-select-option').filter({ hasText: optionText }).click();
+  await page.waitForFunction(({ selector, value }) =>
+    document.querySelector(selector)?.value === String(value), { selector, value: String(value) });
+}
 
 async function canClickInViewport(locator) {
   return locator.evaluate(el => {
@@ -708,7 +716,7 @@ try {
     await form.locator('[name=endTime]').fill('16:00');
     await form.locator('[name=breakHours]').fill('1');
     await form.locator('[name=workType]').fill('موظفی');
-    await form.locator('[name=isApproved]').selectOption('true');
+    await chooseEnhancedSelectBySelector('#hoursForm [name=isApproved]', 'تأیید شده', 'true');
     await form.locator('[name=notes]').fill('ثبت آزمایشی');
     const createResponsePromise = page.waitForResponse(r => r.url().endsWith('/api/operations/hours') && r.request().method() === 'POST');
     await form.locator('button[type=submit]').click();
