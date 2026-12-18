@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net.Http.Json;
@@ -18,53 +17,21 @@ internal static class DiagnosticService
     private static readonly string SessionId = Guid.NewGuid().ToString("N");
     private static readonly Stopwatch Uptime = Stopwatch.StartNew();
     private static string CurrentLog => Path.Combine(Root, "arya-" + DateTime.UtcNow.ToString("yyyyMMdd") + ".jsonl");
-
     private static readonly string ConsentPath = Path.Combine(Root, "cloud-consent.json");
     private static bool _cloudEnabled;
 
     public static string DirectoryPath => Root;
     public static bool CloudEnabled => _cloudEnabled;
 
-    public static bool RequestCloudConsent()
-    {
-        try
-        {
-            if (File.Exists(ConsentPath))
-            {
-                using var saved = JsonDocument.Parse(File.ReadAllText(ConsentPath));
-                if (saved.RootElement.TryGetProperty("enabled", out var enabled))
-                    return enabled.GetBoolean();
-            }
-        }
-        catch { }
-
-        var choice = FormMessageBox.Show(
-            "برای بهبود پایداری آریا، گزارش فنی نشست شامل زمان ورود و خروج، صفحه‌های بازشده، نوع عملیات ثبت/ویرایش/حذف، مسیر درخواست‌های سرور، مدت پاسخ و خطاهای فنی می‌تواند از طریق HTTPS به سرور پشتیبانی ارسال شود.\n\nمقادیر فرم‌ها، فایل‌های Excel، نام اشخاص، رمزها، توکن‌ها و محتوای رکوردهای کاری ارسال نمی‌شوند. گزارش محلی در رایانه باقی می‌ماند.\n\nآیا با ارسال این اطلاعات فنی موافق هستید؟",
-            "حریم خصوصی و گزارش خطایابی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        var consent = choice == DialogResult.Yes;
-        SaveCloudConsent(consent);
-        return consent;
-    }
-
-    public static void SaveCloudConsent(bool enabled)
-    {
-        _cloudEnabled = enabled;
-        try
-        {
-            Directory.CreateDirectory(Root);
-            File.WriteAllText(ConsentPath, JsonSerializer.Serialize(new { enabled, updatedAtUtc = DateTimeOffset.UtcNow }),
-                new UTF8Encoding(false));
-        }
-        catch { }
-        DiagnosticCloudUploader.SetEnabled(enabled);
-        Record("diagnostics.consent.changed", new { enabled });
-    }
-
-    public static void Start(bool cloudEnabled)
+    // The user explicitly enabled technical diagnostics for the pre-release test build.
+    // Cloud upload remains inactive until a verified HTTPS endpoint is configured.
+    public static void Start()
     {
         Directory.CreateDirectory(Root);
-        _cloudEnabled = cloudEnabled;
-        DiagnosticCloudUploader.Start(SessionId, Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown", cloudEnabled);
+        _cloudEnabled = ReadCloudPreference(defaultValue: true);
+        DiagnosticCloudUploader.Start(SessionId,
+            Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown",
+            _cloudEnabled);
         Record("application.start", new
         {
             sessionId = SessionId,
@@ -76,6 +43,34 @@ internal static class DiagnosticService
             culture = System.Globalization.CultureInfo.CurrentCulture.Name
         });
         CleanupOldLogs();
+    }
+
+    private static bool ReadCloudPreference(bool defaultValue)
+    {
+        try
+        {
+            if (!File.Exists(ConsentPath)) return defaultValue;
+            using var saved = JsonDocument.Parse(File.ReadAllText(ConsentPath));
+            if (saved.RootElement.TryGetProperty("enabled", out var enabled))
+                return enabled.GetBoolean();
+        }
+        catch { }
+        return defaultValue;
+    }
+
+    public static void SaveCloudConsent(bool enabled)
+    {
+        _cloudEnabled = enabled;
+        try
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllText(ConsentPath,
+                JsonSerializer.Serialize(new { enabled, updatedAtUtc = DateTimeOffset.UtcNow }),
+                new UTF8Encoding(false));
+        }
+        catch { }
+        DiagnosticCloudUploader.SetEnabled(enabled);
+        Record("diagnostics.preference.changed", new { enabled });
     }
 
     public static async Task StopAsync()
@@ -127,9 +122,17 @@ internal static class DiagnosticService
             long bytes = files.Sum(x => new FileInfo(x).Length);
             var last = files.OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
             var recent = last is null ? 0 : File.ReadLines(last).TakeLast(2000).Count();
-            return new { directory = Root, sessionId = SessionId, uptimeSeconds = (long)Uptime.Elapsed.TotalSeconds, logFiles = files.Length, bytes, recentEvents = recent };
+            return new
+            {
+                directory = Root, sessionId = SessionId,
+                uptimeSeconds = (long)Uptime.Elapsed.TotalSeconds,
+                logFiles = files.Length, bytes, recentEvents = recent,
+                cloudEnabled = CloudEnabled,
+                cloudEndpointConfigured = DiagnosticCloudUploader.EndpointConfigured,
+                pendingCloudEvents = DiagnosticCloudUploader.PendingCount
+            };
         }
-        catch (Exception ex) { return new { directory = Root, sessionId = SessionId, error = ex.Message }; }
+        catch (Exception ex) { return new { directory = Root, sessionId = SessionId, error = ex.GetType().Name }; }
     }
 
     public static string CreateBundle()
@@ -159,10 +162,13 @@ internal static class DiagnosticService
 
 internal static class DiagnosticCloudUploader
 {
-    private const string Endpoint = "https://irp-v1-preview.onrender.com/diagnostics/ingest";
-    private const int QueueLimit = 2000;
-    private static readonly ConcurrentQueue<CloudDiagnosticEvent> Queue = new();
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private const int BatchLimit = 50;
+    private const long QueueLimitBytes = 20 * 1024 * 1024;
+    private static readonly string SpoolPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Diagnostics", "cloud-outbox.jsonl");
+    private static readonly object SpoolGate = new();
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static System.Threading.Timer? _timer;
     private static string _sessionId = "";
@@ -170,35 +176,43 @@ internal static class DiagnosticCloudUploader
     private static int _sending;
     private static volatile bool _enabled;
 
+    private static string Endpoint =>
+        Environment.GetEnvironmentVariable("ARYA_DIAGNOSTICS_ENDPOINT")?.Trim() ?? "";
+    public static bool EndpointConfigured =>
+        Uri.TryCreate(Endpoint, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+    public static int PendingCount
+    {
+        get
+        {
+            try { lock (SpoolGate) return File.Exists(SpoolPath) ? File.ReadLines(SpoolPath).Count() : 0; }
+            catch { return -1; }
+        }
+    }
+
     public static void Start(string sessionId, string version, bool enabled)
     {
         _sessionId = sessionId;
         _version = version;
+        Directory.CreateDirectory(Path.GetDirectoryName(SpoolPath)!);
         SetEnabled(enabled);
     }
 
     public static void SetEnabled(bool enabled)
     {
         _enabled = enabled;
-        if (enabled)
-            _timer ??= new System.Threading.Timer(async _ => await FlushAsync(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(20));
-        else
-        {
-            _timer?.Dispose();
-            _timer = null;
-            while (Queue.TryDequeue(out _)) { }
-        }
+        _timer?.Dispose();
+        _timer = null;
+        if (enabled && EndpointConfigured)
+            _timer = new System.Threading.Timer(async _ => await FlushAsync(), null,
+                TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(20));
     }
 
     public static async Task StopAsync()
     {
         _timer?.Dispose();
         _timer = null;
-        if (_enabled)
-        {
-            for (var attempt = 0; attempt < 3 && !Queue.IsEmpty; attempt++)
-                await FlushAsync();
-        }
+        if (_enabled && EndpointConfigured)
+            await FlushAsync();
     }
 
     public static void Enqueue(string name, string level, object? details)
@@ -206,44 +220,100 @@ internal static class DiagnosticCloudUploader
         if (!_enabled) return;
         try
         {
-            var safeDetails = Sanitize(details);
-            while (Queue.Count >= QueueLimit) Queue.TryDequeue(out _);
-            Queue.Enqueue(new CloudDiagnosticEvent(DateTimeOffset.UtcNow, name, level, safeDetails));
+            var item = new CloudDiagnosticEvent(
+                Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, _sessionId, _version,
+                SanitizeEventName(name), SanitizeLevel(level), Sanitize(details));
+            var line = JsonSerializer.Serialize(item, JsonOptions);
+            lock (SpoolGate)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SpoolPath)!);
+                if (File.Exists(SpoolPath) && new FileInfo(SpoolPath).Length > QueueLimitBytes)
+                    TrimSpool(QueueLimitBytes * 3 / 4);
+                File.AppendAllText(SpoolPath, line + Environment.NewLine, new UTF8Encoding(false));
+            }
         }
-        catch { }
+        catch { /* A diagnostics failure must never affect application behavior. */ }
     }
 
     private static async Task FlushAsync()
     {
-        if (!_enabled || Interlocked.Exchange(ref _sending, 1) != 0) return;
+        if (!_enabled || !EndpointConfigured || Interlocked.Exchange(ref _sending, 1) != 0) return;
         try
         {
-            var batch = new List<CloudDiagnosticEvent>(50);
-            while (batch.Count < 50 && Queue.TryDequeue(out var item)) batch.Add(item);
-            if (batch.Count == 0) return;
+            List<string> lines;
+            lock (SpoolGate)
+            {
+                if (!File.Exists(SpoolPath)) return;
+                lines = File.ReadLines(SpoolPath).Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Take(BatchLimit).ToList();
+            }
+            if (lines.Count == 0) return;
 
-            try
+            var events = new List<CloudDiagnosticEvent>(lines.Count);
+            foreach (var line in lines)
             {
-                using var response = await Http.PostAsJsonAsync(Endpoint,
-                    new CloudDiagnosticBatch(_sessionId, _version, batch), JsonOptions);
-                if (!response.IsSuccessStatusCode)
-                    foreach (var item in batch) Queue.Enqueue(item);
+                try
+                {
+                    var item = JsonSerializer.Deserialize<CloudDiagnosticEvent>(line, JsonOptions);
+                    if (item is not null) events.Add(item);
+                }
+                catch { /* Invalid spool records are excluded from upload. */ }
             }
-            catch
+            if (events.Count == 0)
             {
-                foreach (var item in batch) Queue.Enqueue(item);
+                RemoveUploadedLines(lines.Count);
+                return;
             }
+
+            using var response = await Http.PostAsJsonAsync(Endpoint,
+                new CloudDiagnosticBatch(_sessionId, _version, events), JsonOptions);
+            if (response.IsSuccessStatusCode)
+                RemoveUploadedLines(lines.Count);
         }
-        catch { }
+        catch { /* Keep the durable outbox for retry on the next interval/startup. */ }
         finally { Volatile.Write(ref _sending, 0); }
     }
+
+    private static void RemoveUploadedLines(int count)
+    {
+        lock (SpoolGate)
+        {
+            if (!File.Exists(SpoolPath)) return;
+            var remaining = File.ReadLines(SpoolPath).Skip(count).ToArray();
+            File.WriteAllLines(SpoolPath, remaining, new UTF8Encoding(false));
+        }
+    }
+
+    private static void TrimSpool(long targetBytes)
+    {
+        var lines = File.ReadAllLines(SpoolPath);
+        var keep = new List<string>();
+        long size = 0;
+        for (var i = lines.Length - 1; i >= 0; i--)
+        {
+            size += Encoding.UTF8.GetByteCount(lines[i]) + 1;
+            if (size > targetBytes) break;
+            keep.Add(lines[i]);
+        }
+        keep.Reverse();
+        File.WriteAllLines(SpoolPath, keep, new UTF8Encoding(false));
+    }
+
+    private static string SanitizeEventName(string value) =>
+        Regex.Replace(value ?? "unknown", @"[^A-Za-z0-9_.-]", "_")[..Math.Min(100,
+            Regex.Replace(value ?? "unknown", @"[^A-Za-z0-9_.-]", "_").Length)];
+
+    private static string SanitizeLevel(string value) =>
+        value is "critical" or "error" or "warning" or "info" or "debug" ? value : "info";
 
     internal static string SanitizeText(string? value, int maxLength = 1200)
     {
         var text = value ?? "";
-        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[email]", RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = Regex.Replace(text, @"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
         text = Regex.Replace(text, @"(?i)(C:\\Users\\)[^\\]+", "$1[user]");
+        text = Regex.Replace(text, @"(?i)\b\d{10,}\b", "[number]");
         if (text.Length > maxLength) text = text[..maxLength];
         return text;
     }
@@ -268,18 +338,14 @@ internal static class DiagnosticCloudUploader
         return result.RootElement.Clone();
     }
 
+    private static readonly Regex SensitiveKey = new(
+        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)
     {
-        if (propertyName is not null && Regex.IsMatch(propertyName,
-            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri)", RegexOptions.IgnoreCase))
-        {
-            writer.WriteString(propertyName, "[redacted]");
-            return;
-        }
-
-        if (propertyName is not null && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Number)
-            writer.WritePropertyName(propertyName);
-
+        if (propertyName is not null && SensitiveKey.IsMatch(propertyName)) return;
+        if (propertyName is not null) writer.WritePropertyName(propertyName);
         switch (value.ValueKind)
         {
             case JsonValueKind.Object:
@@ -294,25 +360,18 @@ internal static class DiagnosticCloudUploader
                 writer.WriteEndArray();
                 break;
             case JsonValueKind.String:
-                var text = SanitizeText(value.GetString(), 1200);
-                if (propertyName is null) writer.WriteStringValue(text); else writer.WriteString(propertyName, text);
+                writer.WriteStringValue(SanitizeText(value.GetString(), 500));
                 break;
-            case JsonValueKind.Number:
-                value.WriteTo(writer);
-                break;
-            case JsonValueKind.True:
-                if (propertyName is null) writer.WriteBooleanValue(true); else writer.WriteBoolean(propertyName, true);
-                break;
-            case JsonValueKind.False:
-                if (propertyName is null) writer.WriteBooleanValue(false); else writer.WriteBoolean(propertyName, false);
-                break;
+            case JsonValueKind.Number: value.WriteTo(writer); break;
+            case JsonValueKind.True: writer.WriteBooleanValue(true); break;
+            case JsonValueKind.False: writer.WriteBooleanValue(false); break;
             case JsonValueKind.Null:
-            case JsonValueKind.Undefined:
-                if (propertyName is null) writer.WriteNullValue(); else writer.WriteNull(propertyName);
-                break;
+            case JsonValueKind.Undefined: writer.WriteNullValue(); break;
         }
     }
 
     private sealed record CloudDiagnosticBatch(string SessionId, string Version, IReadOnlyList<CloudDiagnosticEvent> Events);
-    private sealed record CloudDiagnosticEvent(DateTimeOffset AtUtc, string EventName, string Level, JsonElement? Details);
+    private sealed record CloudDiagnosticEvent(
+        string EventId, DateTimeOffset AtUtc, string SessionId, string Version,
+        string EventName, string Level, JsonElement? Details);
 }
