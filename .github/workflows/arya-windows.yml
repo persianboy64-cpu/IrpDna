@@ -1,5 +1,5 @@
 name: Arya Windows Offline Desktop
-# Rebuild the desktop package whenever the shared application release is finalized.
+# Rebuild versioned desktop packages against the latest branch head after application and acceptance fixes are finalized.
 on:
   push:
     branches: ["irp-v1-mvp"]
