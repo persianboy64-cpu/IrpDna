@@ -86,6 +86,13 @@ public static class SqliteSchemaCompatibility
             await EnsureColumnAsync(connection, "HourOperations", "Notes", "TEXT NULL", cancellationToken);
             await EnsureColumnAsync(connection, "FuelOperations", "FuelType", "TEXT NOT NULL DEFAULT 'سوخت دولتی از شرکت نفت'", cancellationToken);
             await ExecuteAsync(connection, """
+                CREATE TABLE IF NOT EXISTS "FuelTypes" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT, "Name" TEXT NOT NULL,
+                    "IsActive" INTEGER NOT NULL DEFAULT 1, "CreatedAtUtc" TEXT NOT NULL
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_FuelTypes_Name" ON "FuelTypes" ("Name");
+                """, cancellationToken);
+            await ExecuteAsync(connection, """
                 CREATE TABLE IF NOT EXISTS "FuelPurchases" (
                     "Id" INTEGER PRIMARY KEY AUTOINCREMENT, "OperationDate" TEXT NOT NULL,
                     "FuelType" TEXT NOT NULL, "Quantity" NUMERIC NOT NULL, "UnitPrice" NUMERIC NOT NULL DEFAULT 0,
