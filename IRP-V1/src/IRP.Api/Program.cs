@@ -696,7 +696,7 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db, ClaimsPrin
     if (device.Contractor is not null && !await ContractorAllowsOperationAsync(db, device.Contractor, input.OperationDate))
         return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
     var categoryName = input.BaseCategoryName?.Trim() ?? "";
-    if (input.Weight < 0 || input.Services < 0 || (string.IsNullOrWhiteSpace(categoryName) && string.IsNullOrWhiteSpace(input.BaseName))) return Results.BadRequest("وزن، خدمات یا دسته‌بندی معتبر نیست.");
+    if (input.Weight < 0 || input.Services < 0 || (string.IsNullOrWhiteSpace(categoryName) && string.IsNullOrWhiteSpace(input.BaseName) && string.IsNullOrWhiteSpace(input.CargoType))) return Results.BadRequest("وزن، خدمات یا دسته‌بندی معتبر نیست.");
     if (!string.IsNullOrWhiteSpace(categoryName) && !await db.BaseCategories.AnyAsync(x => x.Name == categoryName && x.IsActive)) return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
     var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
@@ -716,7 +716,7 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
     var before = new { entity.OperationDate, entity.DeviceCode, entity.BaseName, entity.BaseCategoryName, entity.WorkGroup, entity.Weight, entity.Services, entity.UnitRate, entity.Amount, entity.SourceReference };
     var categoryName=input.BaseCategoryName?.Trim()??"";
-    if(input.Weight<0||input.Services<0||(string.IsNullOrWhiteSpace(categoryName)&&string.IsNullOrWhiteSpace(input.BaseName)))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
+    if(input.Weight<0||input.Services<0||(string.IsNullOrWhiteSpace(categoryName)&&string.IsNullOrWhiteSpace(input.BaseName)&&string.IsNullOrWhiteSpace(input.CargoType)))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
     if(!string.IsNullOrWhiteSpace(categoryName)&&!await db.BaseCategories.AnyAsync(x=>x.Name==categoryName&&x.IsActive))return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
     var rate=await db.Rates.Where(x=>x.EffectiveDate<=input.OperationDate&&x.RateType=="وزنی"&&(x.DeviceCode==input.DeviceCode||x.DeviceCode=="")).OrderByDescending(x=>x.EffectiveDate).ThenByDescending(x=>x.DeviceCode!="").FirstOrDefaultAsync();
     var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
@@ -764,11 +764,11 @@ api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? devi
 {
     var deviceFilter = string.IsNullOrWhiteSpace(deviceCode) ? null : deviceCode.Trim();
     return await db.Database.SqlQuery<FuelBalanceRow>($"""
-        SELECT q."Id", q."OperationDate", q."DeviceCode", q."Purchase", q."Consumption", q."Balance"
+        SELECT q."Id", q."OperationDate", q."DeviceCode", q."FuelType", q."Purchase", q."Consumption", q."Balance"
         FROM (
-            SELECT "Id", "OperationDate", "DeviceCode", "Purchase", "Consumption",
+            SELECT "Id", "OperationDate", "DeviceCode", "FuelType", "Purchase", "Consumption",
                    ROUND(SUM("Purchase" - "Consumption") OVER (
-                       PARTITION BY "DeviceCode"
+                       PARTITION BY "DeviceCode", "FuelType"
                        ORDER BY "OperationDate", "Id"
                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
                    ), 3) AS "Balance"
