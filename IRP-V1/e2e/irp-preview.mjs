@@ -664,7 +664,6 @@ try {
     // Wait for the asynchronous row fetch to populate the edit form before changing its values.
     await page.waitForFunction(code => document.querySelector('#weightForm [name=deviceCode]')?.value === code, deviceCode);
     await page.locator('#weightForm [name=weight]').fill('12');
-    await page.locator('#weightForm [name=weight]').fill('12');
     const updateResponsePromise = page.waitForResponse(r => r.url().includes('/api/operations/weight/') && r.request().method() === 'PUT');
     await page.locator('#weightForm button[type=submit]').click();
     const updateResponse = await updateResponsePromise;
