@@ -785,8 +785,8 @@ try {
     const form = page.locator('#financeForm');
     const date = new Date().toISOString().slice(0, 10);
     await setDate('#financeForm input[name=transactionDate]', date);
-    await form.locator('[name=direction]').selectOption('income');
-    await form.locator('[name=category]').selectOption({ label: 'صورت‌وضعیت و درآمد عملیاتی' });
+    await chooseEnhancedSelectBySelector('#financeForm [name=direction]', 'دریافت / درآمد', 'income');
+    await chooseEnhancedSelectBySelector('#financeForm [name=category]', 'صورت‌وضعیت و درآمد عملیاتی', 'صورت‌وضعیت و درآمد عملیاتی');
     await form.locator('[name=amount]').fill('250000');
     await form.locator('[name=party]').fill(runTag + '_طرف حساب');
     await form.locator('[name=account]').fill('بانک آزمایشی');
