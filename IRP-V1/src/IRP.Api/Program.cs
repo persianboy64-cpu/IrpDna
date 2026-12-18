@@ -785,7 +785,7 @@ api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db, ClaimsPri
     var entity = await db.HourOperations.SingleOrDefaultAsync(x => x.Id == id);
     if (entity is null) return Results.NotFound();
     db.OperationAuditEntries.Add(OperationAudit.Create("hours", entity.Id, "delete", principal.Identity?.Name,
-        new { entity.OperationDate, entity.DeviceCode, entity.RegularHours, entity.OvertimeHours, entity.Amount }, null));
+        new { entity.OperationDate, entity.DeviceCode, entity.StartTime, entity.EndTime, entity.BreakHours, entity.WorkType, entity.IsApproved, entity.Notes, entity.RegularHours, entity.OvertimeHours, entity.Amount }, null));
     db.HourOperations.Remove(entity);
     await db.SaveChangesAsync();
     return Results.NoContent();
@@ -859,7 +859,7 @@ api.MapDelete("/operations/fuel/{id:long}", async (long id, IrpDb db, ClaimsPrin
     var entity = await db.FuelOperations.SingleOrDefaultAsync(x => x.Id == id);
     if (entity is null) return Results.NotFound();
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel", entity.Id, "delete", principal.Identity?.Name,
-        new { entity.OperationDate, entity.DeviceCode, entity.Purchase, entity.Consumption }, null));
+        new { entity.OperationDate, entity.DeviceCode, entity.FuelType, entity.Purchase, entity.Consumption }, null));
     db.FuelOperations.Remove(entity);
     await db.SaveChangesAsync();
     return Results.NoContent();
