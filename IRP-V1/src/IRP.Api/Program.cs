@@ -868,7 +868,7 @@ api.MapGet("/fuel/inventory", async (IrpDb db) =>
 {
     var purchases=await db.FuelPurchases.AsNoTracking().GroupBy(x=>x.FuelType).Select(g=>new{fuelType=g.Key,purchased=g.Sum(x=>x.Quantity)}).ToListAsync();
     var consumed=await db.FuelOperations.AsNoTracking().GroupBy(x=>x.FuelType).Select(g=>new{fuelType=g.Key,consumed=g.Sum(x=>x.Consumption)}).ToListAsync();
-    var types=new[]{"سوخت دولتی از شرکت نفت","سوخت دولتی از جایگاه خاص","سوخت آزاد"};
+    var types=await db.FuelTypes.AsNoTracking().Where(x=>x.IsActive).Select(x=>x.Name).ToListAsync();
     return Results.Ok(types.Select(type=>new{fuelType=type,purchased=purchases.Where(x=>x.fuelType==type).Select(x=>x.purchased).FirstOrDefault(),consumed=consumed.Where(x=>x.fuelType==type).Select(x=>x.consumed).FirstOrDefault(),balance=purchases.Where(x=>x.fuelType==type).Select(x=>x.purchased).FirstOrDefault()-consumed.Where(x=>x.fuelType==type).Select(x=>x.consumed).FirstOrDefault()}).Append(new{fuelType="مجموع مخزن",purchased=purchases.Sum(x=>x.purchased),consumed=consumed.Sum(x=>x.consumed),balance=purchases.Sum(x=>x.purchased)-consumed.Sum(x=>x.consumed)}));
 });
 api.MapGet("/finance/transactions", async (DateOnly? from, DateOnly? to, IrpDb db) =>
