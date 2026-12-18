@@ -1,6 +1,6 @@
 # Windows-first LAN implementation plan
 
-Status: active implementation plan; no production release is authorized by this document.
+Status: active implementation plan. Initial LAN security hardening is committed on this branch; full multi-client readiness is not yet verified.
 Target branch: `windows-lan`
 Base branch: `irp-v1-mvp`
 
@@ -17,6 +17,7 @@ Verified against `irp-v1-mvp`:
 - `--lan` already exists. It changes Kestrel's URL to `http://0.0.0.0:5187`, then shows IPv4 addresses.
 - The API currently receives `IRP_PREVIEW_AUTH_BYPASS=true` from the desktop shell in BOTH standalone and LAN modes. In this mode, the API creates a synthetic Manager identity for all API requests, the login endpoint returns 403, and the web UI skips login. This is unsafe on a LAN and must be removed from any network-reachable mode before LAN can be considered usable.
 - The current LAN implementation is therefore only a preliminary listener/demo, not a secure multi-user LAN release.
+- First hardening commit (91fe872): Windows desktop now disables preview auth bypass, binds LAN mode only to detected RFC1918 IPv4 addresses on Ethernet/Wi-Fi plus loopback, and keeps standalone bound to loopback. This is source-reviewed but still awaits Windows CI and runtime LAN testing.
 - The desktop shell's WebView navigation is restricted to localhost, which is correct for the host's own embedded window. LAN clients currently need a normal browser pointed at the host URL; a desktop LAN-client profile is not yet implemented.
 - README already documents `--lan`, TCP 5187 and firewall guidance, but explicitly lists multi-device LAN testing as incomplete.
 - The current API has JWT login and role claims. The existing frontend already has a login screen and stores the access token in browser local storage.
