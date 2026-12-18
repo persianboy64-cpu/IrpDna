@@ -100,6 +100,14 @@ public static class SqliteSchemaCompatibility
                     "Notes" TEXT NULL, "CreatedAtUtc" TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS "IX_FuelPurchases_OperationDate_FuelType" ON "FuelPurchases" ("OperationDate","FuelType");
+                INSERT INTO "FuelPurchases" ("OperationDate","FuelType","Quantity","UnitPrice","TotalAmount","Supplier","InvoiceNumber","Notes","CreatedAtUtc")
+                SELECT f."OperationDate",f."FuelType",f."Purchase",0,0,'سوابق قبلی',NULL,'مهاجرت خودکار خریدهای قدیمی',f."CreatedAtUtc"
+                FROM "FuelOperations" f
+                WHERE f."Purchase">0 AND NOT EXISTS (
+                    SELECT 1 FROM "FuelPurchases" p
+                    WHERE p."CreatedAtUtc"=f."CreatedAtUtc" AND p."OperationDate"=f."OperationDate"
+                      AND p."Quantity"=f."Purchase" AND p."Notes"='مهاجرت خودکار خریدهای قدیمی'
+                );
                 CREATE TABLE IF NOT EXISTS "FinancialTransactions" (
                     "Id" INTEGER PRIMARY KEY AUTOINCREMENT, "TransactionDate" TEXT NOT NULL,
                     "Direction" TEXT NOT NULL, "Category" TEXT NOT NULL, "Amount" NUMERIC NOT NULL,
