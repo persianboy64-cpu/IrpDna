@@ -139,7 +139,8 @@ static string HashIp(string? value)
 internal sealed class DiagnosticsStore(string connectionString)
 {
     private const string CreateTableSql = """
-        CREATE TABLE IF NOT EXISTS diagnostic_events (
+        CREATE SCHEMA IF NOT EXISTS diagnostics;
+        CREATE TABLE IF NOT EXISTS diagnostics.diagnostic_events (
             event_id varchar(64) PRIMARY KEY,
             session_id varchar(64) NOT NULL,
             version varchar(40) NOT NULL,
@@ -151,9 +152,9 @@ internal sealed class DiagnosticsStore(string connectionString)
             details jsonb NULL
         );
         CREATE INDEX IF NOT EXISTS ix_diagnostic_events_received_at
-            ON diagnostic_events (received_at_utc DESC);
+            ON diagnostics.diagnostic_events (received_at_utc DESC);
         CREATE INDEX IF NOT EXISTS ix_diagnostic_events_level_received
-            ON diagnostic_events (level, received_at_utc DESC);
+            ON diagnostics.diagnostic_events (level, received_at_utc DESC);
         """;
 
     public async Task EnsureReadyAsync(CancellationToken ct)
@@ -178,7 +179,7 @@ internal sealed class DiagnosticsStore(string connectionString)
             var details = item.Details is null ? null : SafeValue(item.Details.Value);
             var json = details is null ? null : JsonSerializer.Serialize(details);
             await using var command = new NpgsqlCommand("""
-                INSERT INTO diagnostic_events
+                INSERT INTO diagnostics.diagnostic_events
                     (event_id, session_id, version, event_name, level, event_at_utc, client_ip_hash, details)
                 VALUES
                     (@event_id, @session_id, @version, @event_name, @level, @event_at_utc, @client_ip_hash, @details)
