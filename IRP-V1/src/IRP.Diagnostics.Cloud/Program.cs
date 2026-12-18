@@ -41,8 +41,11 @@ app.MapGet("/health/ready", async (DiagnosticsStore store, CancellationToken ct)
         await store.EnsureReadyAsync(ct);
         return Results.Ok(new { status = "ready", storage = "postgresql" });
     }
-    catch
+    catch (Exception ex)
     {
+        app.Logger.LogError(
+            "Diagnostics PostgreSQL readiness check failed ({ExceptionType}).",
+            ex.GetType().Name);
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 });
@@ -87,7 +90,11 @@ static string BuildConnectionString(string value)
         Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
         Username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : "",
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
-        SslMode = SslMode.Require,
+        // Render's fromDatabase Blueprint reference supplies the private-network URL.
+        // Prefer TLS when available, but do not require it on Render's internal network.
+        SslMode = uri.Query.Contains("sslmode=require", StringComparison.OrdinalIgnoreCase)
+            ? SslMode.Require
+            : SslMode.Prefer,
         Timeout = 10,
         CommandTimeout = 10,
         Pooling = true,
