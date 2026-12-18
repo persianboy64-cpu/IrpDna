@@ -16,6 +16,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/Directory.Build.props"
       - "scripts/smoke-test-offline.ps1"
