@@ -885,13 +885,13 @@ api.MapPost("/fuel/purchases", async (FuelPurchaseInput input, IrpDb db, ClaimsP
     if(!await db.FuelTypes.AnyAsync(x=>x.Name==type&&x.IsActive))return Results.BadRequest("نوع سوخت تعریف‌شده یا فعال نیست.");
     var entity=new FuelPurchase{OperationDate=input.OperationDate,FuelType=type,Quantity=input.Quantity,UnitPrice=input.UnitPrice,TotalAmount=input.Quantity*input.UnitPrice,Supplier=input.Supplier?.Trim(),InvoiceNumber=input.InvoiceNumber?.Trim(),Notes=input.Notes?.Trim()};
     db.FuelPurchases.Add(entity);await db.SaveChangesAsync();
-    db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Reference=entity.InvoiceNumber,Description="خرید سوخت مخزن - "+entity.FuelType});
+    db.FinancialTransactions.Add(new FinancialTransaction{TransactionDate=input.OperationDate,Direction="expense",Category="سوخت",Amount=entity.TotalAmount,Party=entity.Supplier,Reference="FUELPURCHASE:"+entity.Id,Description="خرید سوخت مخزن - "+entity.FuelType+" - "+(entity.InvoiceNumber??"")});
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"create",principal.Identity?.Name,null,entity,entity.CreatedAtUtc));await db.SaveChangesAsync();return Results.Created($"/api/fuel/purchases/{entity.Id}",entity);
 });
 api.MapDelete("/fuel/purchases/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) =>
 {
     var entity=await db.FuelPurchases.FindAsync(id);if(entity is null)return Results.NotFound();
-    var linked=await db.FinancialTransactions.Where(x=>x.Direction=="expense"&&x.Category=="سوخت"&&x.TransactionDate==entity.OperationDate&&x.Amount==entity.TotalAmount&&x.Reference==entity.InvoiceNumber).ToListAsync();
+    var linked=await db.FinancialTransactions.Where(x=>x.Direction=="expense"&&x.Category=="سوخت"&&x.TransactionDate==entity.OperationDate&&x.Reference=="FUELPURCHASE:"+entity.Id).ToListAsync();
     db.FinancialTransactions.RemoveRange(linked);
     db.OperationAuditEntries.Add(OperationAudit.Create("fuel-purchase",entity.Id,"delete",principal.Identity?.Name,entity,null));
     db.FuelPurchases.Remove(entity);await db.SaveChangesAsync();return Results.NoContent();
