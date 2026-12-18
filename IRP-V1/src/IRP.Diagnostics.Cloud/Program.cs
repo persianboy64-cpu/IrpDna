@@ -143,7 +143,7 @@ internal sealed class DiagnosticsStore(string connectionString)
         var accepted = 0;
         foreach (var item in batch.Events)
         {
-            var details = item.Details is null ? null : SafeValue(item.Details.Value);
+            var details = item.Details is null ? null : DiagnosticsSanitizer.SafeValue(item.Details.Value);
             var json = details is null ? null : JsonSerializer.Serialize(details);
             await using var command = new NpgsqlCommand("""
                 INSERT INTO diagnostics.diagnostic_events
