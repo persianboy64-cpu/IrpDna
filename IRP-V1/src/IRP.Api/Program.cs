@@ -788,24 +788,24 @@ api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db, ClaimsPri
 });
 api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) =>
 {
-    var deviceFilter = string.IsNullOrWhiteSpace(deviceCode) ? null : deviceCode.Trim();
+    var deviceFilter=string.IsNullOrWhiteSpace(deviceCode)?null:deviceCode.Trim();
     return await db.Database.SqlQuery<FuelBalanceRow>($"""
-        SELECT q."Id", q."OperationDate", q."DeviceCode", q."FuelType", q."Purchase", q."Consumption", q."Balance"
-        FROM (
-            SELECT "Id", "OperationDate", "DeviceCode", "FuelType", "Purchase", "Consumption",
-                   ROUND(SUM("Purchase" - "Consumption") OVER (
-                       PARTITION BY "DeviceCode", "FuelType"
-                       ORDER BY "OperationDate", "Id"
-                       ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-                   ), 3) AS "Balance"
-            FROM "FuelOperations"
-            WHERE "DeviceCode" = COALESCE({deviceFilter}, "DeviceCode")
-              AND "OperationDate" <= COALESCE({to}, "OperationDate")
-        ) AS q
-        WHERE q."OperationDate" >= COALESCE({from}, q."OperationDate")
-        ORDER BY q."OperationDate" DESC, q."Id" DESC
+        SELECT f."Id", f."OperationDate", f."DeviceCode", f."FuelType", f."Purchase", f."Consumption",
+               ROUND(
+                   COALESCE((SELECT SUM(p."Quantity") FROM "FuelPurchases" p
+                             WHERE p."FuelType"=f."FuelType" AND p."OperationDate"<=f."OperationDate"),0)
+                   - COALESCE((SELECT SUM(c."Consumption") FROM "FuelOperations" c
+                               WHERE c."FuelType"=f."FuelType" AND c."OperationDate"<=f."OperationDate"),0),
+                   3
+               ) AS "Balance"
+        FROM "FuelOperations" f
+        WHERE f."DeviceCode" = COALESCE({deviceFilter}, f."DeviceCode")
+          AND f."OperationDate" >= COALESCE({from}, f."OperationDate")
+          AND f."OperationDate" <= COALESCE({to}, f."OperationDate")
+        ORDER BY f."OperationDate" DESC, f."Id" DESC
         """).ToListAsync();
 });
+
 api.MapPost("/operations/fuel", async (FuelInput input, IrpDb db, ClaimsPrincipal principal) =>
 {
     if (input.Consumption <= 0 || input.Purchase < 0)
