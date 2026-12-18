@@ -35,3 +35,5 @@ public sealed record UserUpdateInput(string Username, string Role);
 public sealed record UserStatusInput(bool IsActive);
 public sealed record UserPasswordInput(string CurrentPassword, string NewPassword);
 public sealed record UserResetPasswordInput(string NewPassword);
+
+public sealed record FuelTypeInput(string Name);
