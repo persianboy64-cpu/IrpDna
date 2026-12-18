@@ -6,6 +6,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/Directory.Build.props"
       - "scripts/smoke-test-offline.ps1"
@@ -46,6 +47,12 @@ jobs:
 
       - name: Build API
         run: dotnet build IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --no-restore
+
+      - name: Restore diagnostics receiver
+        run: dotnet restore IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj
+
+      - name: Build diagnostics receiver
+        run: dotnet build IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj --configuration Release --no-restore
 
       - name: Restore Windows desktop
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
