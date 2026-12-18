@@ -26,8 +26,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        var cloudConsent = DiagnosticService.RequestCloudConsent();
-        DiagnosticService.Start(cloudConsent);
+        DiagnosticService.Start();
         Application.ThreadException += (_, e) => DiagnosticService.Exception("ui-thread", e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
