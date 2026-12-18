@@ -98,12 +98,12 @@ static string BuildConnectionString(string value)
 
 static object? SafeValue(JsonElement element, string? key = null)
 {
-    if (key is not null && SensitiveKey.IsMatch(key)) return null;
+    if (key is not null && IsSensitiveKey(key)) return null;
 
     return element.ValueKind switch
     {
         JsonValueKind.Object => element.EnumerateObject()
-            .Where(p => !SensitiveKey.IsMatch(p.Name))
+            .Where(p => !IsSensitiveKey(p.Name))
             .Take(40).ToDictionary(p => p.Name, p => SafeValue(p.Value, p.Name)),
         JsonValueKind.Array => element.EnumerateArray().Take(40).Select(x => SafeValue(x)).ToArray(),
         JsonValueKind.String => Redact(element.GetString()),
@@ -115,9 +115,10 @@ static object? SafeValue(JsonElement element, string? key = null)
     };
 }
 
-static readonly Regex SensitiveKey = new(
-    "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
-    RegexOptions.IgnoreCase | RegexOptions.Compiled);
+static bool IsSensitiveKey(string key) =>
+    Regex.IsMatch(key,
+        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+        RegexOptions.IgnoreCase);
 
 static string Redact(string? value)
 {
