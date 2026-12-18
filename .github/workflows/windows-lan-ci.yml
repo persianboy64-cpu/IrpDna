@@ -1,5 +1,5 @@
 name: Windows LAN Development CI
-# Includes the Render PostgreSQL diagnostics receiver build gate.
+# Includes the Render PostgreSQL diagnostics receiver build gate and validates current delta-updater sources.
 
 on:
   push:
