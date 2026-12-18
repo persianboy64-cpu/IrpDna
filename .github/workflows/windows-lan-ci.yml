@@ -1,4 +1,5 @@
 name: Windows LAN Development CI
+# Includes the Render PostgreSQL diagnostics receiver build gate.
 
 on:
   push:
