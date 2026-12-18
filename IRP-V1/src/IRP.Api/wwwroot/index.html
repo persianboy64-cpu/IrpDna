@@ -1503,7 +1503,7 @@ function renderRecords(rows){
  if(!body)return;
  body.innerHTML=(rows||[]).map(x=>{
   const id=Number(x.id);
-  return '<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.operationTime||'—')+'</td><td>'+esc(x.deviceCode||'—')+'</td><td>'+esc(x.cargoType||x.workGroup||'—')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+esc(x.origin||'—')+'</td><td>'+esc(x.pella||'—')+'</td><td>'+esc(x.destination||'—')+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editWeightOperation('+id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(\\'/api/operations/weight/'+id+'\\',\\'عملیات وزنی\\',loadRecords)">حذف</button></td></tr>';
+  return '<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.operationTime||'—')+'</td><td>'+esc(x.deviceCode||'—')+'</td><td>'+esc(x.cargoType||x.workGroup||'—')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+esc(x.origin||'—')+'</td><td>'+esc(x.pella||'—')+'</td><td>'+esc(x.destination||'—')+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editWeightOperation('+id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/weight/'+id+'&quot;,&quot;عملیات وزنی&quot;,loadRecords)">حذف</button></td></tr>';
  }).join('')||emptyRow(10);
 }
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results)toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
