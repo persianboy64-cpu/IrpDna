@@ -486,7 +486,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>ورودی‌های ثبت‌شده مخزن</h3><button class="btn ghost" onclick="loadFuelPurchases()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع سوخت</th><th>مقدار</th><th>مبلغ کل</th><th>تأمین‌کننده</th><th>حواله</th></tr></thead><tbody id="fuelPurchaseRows"></tbody></table></div></div>
    </div>
    <div class="panel"><div class="toolbar"><input id="fuelSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterFuelRows()"><span class="date-control"><input type="text" id="fuelFromDisplay" class="date-display" data-date-key="fuelFrom" readonly placeholder="از تاریخ"><input type="hidden" id="fuelFrom" data-date-value="fuelFrom"></span><span class="date-control"><input type="text" id="fuelToDisplay" class="date-display" data-date-key="fuelTo" readonly placeholder="تا تاریخ"><input type="hidden" id="fuelTo" data-date-value="fuelTo"></span><button class="btn" onclick="loadFuel()">اعمال فیلتر</button></div>
-    <div class="table-wrap"><table><thead><tr><th>شناسه</th><th>تاریخ</th><th>دستگاه</th><th>نوع سوخت</th><th>مصرف (لیتر)</th><th>مانده نوع سوخت (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>شناسه</th><th>تاریخ</th><th>دستگاه</th><th>نوع سوخت</th><th>مصرف (لیتر)</th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
    </div>
   </section>
   <section class="page" id="page-records">
@@ -1504,7 +1504,7 @@ function renderRecords(rows){
  body.innerHTML=(rows||[]).map(x=>{
   const id=Number(x.id);
   return '<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.operationTime||'—')+'</td><td>'+esc(x.deviceCode||'—')+'</td><td>'+esc(x.cargoType||x.workGroup||'—')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+esc(x.origin||'—')+'</td><td>'+esc(x.pella||'—')+'</td><td>'+esc(x.destination||'—')+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editWeightOperation('+id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(\\'/api/operations/weight/'+id+'\\',\\'عملیات وزنی\\',loadRecords)">حذف</button></td></tr>';
- }).join('')||emptyRow(8);
+ }).join('')||emptyRow(10);
 }
 async function refreshRecords(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{const results=await loadUnifiedHistory();if(results)toast('سوابق از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editWeightOperation(id){
@@ -1522,9 +1522,9 @@ async function editWeightOperation(id){
 }
 let fuelRows=[],editingFuelId=null;
 function resetFuelForm(){editingFuelId=null;$('fuelForm').reset();$('saveFuelBtn').textContent='ثبت گردش سوخت';$('cancelFuelEdit').style.display='none';refreshDateControls()}
-function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(sortGridRows(fuelRows.filter(x=>(x.deviceCode||'').toLowerCase().includes(term)),'fuel'))}
+function filterFuelRows(){const term=$('fuelSearch').value.trim().toLowerCase();renderFuelRows(sortGridRows(fuelRows.filter(x=>((x.deviceCode||'')+' '+(x.fuelType||'')).toLowerCase().includes(term)),'fuel'))}
 function renderFuelRows(rows){
- $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+esc(x.fuelType||'—')+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;مصرف سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(7);
+ $('fuelRows').innerHTML=rows.map(x=>'<tr><td>'+fmt(x.id)+'</td><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.deviceCode)+'</td><td>'+esc(x.fuelType||'—')+'</td><td>'+fmt(x.consumption)+'</td><td>'+fmt(x.balance)+'</td><td><button class="btn ghost" onclick="editFuel('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(&quot;/api/operations/fuel/'+x.id+'&quot;,&quot;مصرف سوخت&quot;,loadFuel)">حذف</button></td></tr>').join('')||emptyRow(6);
 }
 async function loadFuel(){
  try{
@@ -1570,7 +1570,7 @@ async function editHourOperation(id){
  }catch(err){toast(err.message)}
  finally{f.dataset.loading='false';controls.forEach(el=>el.disabled=false)}
 }
-function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase();renderRecords(sortGridRows(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup).toLowerCase().includes(term)),'weight'))}
+function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase();renderRecords(sortGridRows(records.filter(x=>(x.deviceCode+' '+(x.baseCategoryName||'')+' '+(x.baseName||'')+' '+x.workGroup+' '+(x.cargoType||'')+' '+(x.origin||'')+' '+(x.pella||'')+' '+(x.destination||'')).toLowerCase().includes(term)),'weight'))}
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
