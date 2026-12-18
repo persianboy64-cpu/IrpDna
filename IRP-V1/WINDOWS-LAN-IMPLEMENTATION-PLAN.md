@@ -13,15 +13,15 @@ From 2026-12-18 onward, prioritize the Windows edition. Keep the existing standa
 Verified against `irp-v1-mvp`:
 
 - Windows shell is a .NET 10 Windows Forms application using WebView2 (`IRP.Desktop`), not Avalonia.
-- The shell starts the ASP.NET Core API as a child process and uses SQLite at `%LOCALAPPDATA%\\AryaContractorManagement\\Data\\arya.db`.
+- The shell starts the ASP.NET Core API as a child process. The current Windows launcher still points to a local SQLite file; this is legacy behavior to be replaced by local PostgreSQL provisioning.
 - `--lan` already exists. It changes Kestrel's URL to `http://0.0.0.0:5187`, then shows IPv4 addresses.
-- The API currently receives `IRP_PREVIEW_AUTH_BYPASS=true` from the desktop shell in BOTH standalone and LAN modes. In this mode, the API creates a synthetic Manager identity for all API requests, the login endpoint returns 403, and the web UI skips login. This is unsafe on a LAN and must be removed from any network-reachable mode before LAN can be considered usable.
+- The original API configuration had preview-auth bypass enabled in the desktop shell; the current `windows-lan` branch explicitly disables it for Windows builds. In this mode, the API creates a synthetic Manager identity for all API requests, the login endpoint returns 403, and the web UI skips login. This is unsafe on a LAN and must be removed from any network-reachable mode before LAN can be considered usable.
 - The current LAN implementation is therefore only a preliminary listener/demo, not a secure multi-user LAN release.
 - First hardening commit (91fe872): Windows desktop now disables preview auth bypass, binds LAN mode only to detected RFC1918 IPv4 addresses on Ethernet/Wi-Fi plus loopback, and keeps standalone bound to loopback. This is source-reviewed but still awaits Windows CI and runtime LAN testing.
 - The desktop shell's WebView navigation is restricted to localhost, which is correct for the host's own embedded window. LAN clients currently need a normal browser pointed at the host URL; a desktop LAN-client profile is not yet implemented.
 - README already documents `--lan`, TCP 5187 and firewall guidance, but explicitly lists multi-device LAN testing as incomplete.
 - The current API has JWT login and role claims. The existing frontend already has a login screen and stores the access token in browser local storage.
-- The current server uses EF Core SQLite. LAN clients must only access the API; they must never open the host's SQLite file over a network share.
+- The current API still supports both EF Core providers and has SQLite-specific compatibility code. The target architecture removes SQLite from runtime after a safe legacy import path is delivered.
 
 ## Database architecture decision: PostgreSQL only
 
@@ -158,10 +158,3 @@ The target remains up to 50 concurrently connected authenticated users, not mere
 - Direct database access from LAN client PCs.
 - Silent/destructive conversion of existing SQLite user data.
 
-
-
-- Rust migration or replacement of C#.
-- Hosted online product feature development.
-- Automatic SQLite/PostgreSQL synchronization or automatic merging between profiles.
-- Opening the LAN host to the public internet.
-- Direct shared-folder access to the SQLite file.
