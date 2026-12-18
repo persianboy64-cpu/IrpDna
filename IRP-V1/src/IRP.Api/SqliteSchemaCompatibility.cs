@@ -73,6 +73,34 @@ public static class SqliteSchemaCompatibility
             await EnsureColumnAsync(connection, "Contractors", "ContractEndDate", "TEXT NULL", cancellationToken);
 
             await EnsureColumnAsync(connection, "WeightOperations", "LoadingDeviceCode", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "WeightOperations", "OperationTime", "TEXT NULL", cancellationToken);
+            await EnsureColumnAsync(connection, "WeightOperations", "CargoType", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "WeightOperations", "Origin", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "WeightOperations", "Pella", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "WeightOperations", "Destination", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "StartTime", "TEXT NULL", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "EndTime", "TEXT NULL", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "BreakHours", "NUMERIC NOT NULL DEFAULT 0", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "WorkType", "TEXT NOT NULL DEFAULT ''", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "IsApproved", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+            await EnsureColumnAsync(connection, "HourOperations", "Notes", "TEXT NULL", cancellationToken);
+            await EnsureColumnAsync(connection, "FuelOperations", "FuelType", "TEXT NOT NULL DEFAULT 'سوخت دولتی از شرکت نفت'", cancellationToken);
+            await ExecuteAsync(connection, """
+                CREATE TABLE IF NOT EXISTS "FuelPurchases" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT, "OperationDate" TEXT NOT NULL,
+                    "FuelType" TEXT NOT NULL, "Quantity" NUMERIC NOT NULL, "UnitPrice" NUMERIC NOT NULL DEFAULT 0,
+                    "TotalAmount" NUMERIC NOT NULL DEFAULT 0, "Supplier" TEXT NULL, "InvoiceNumber" TEXT NULL,
+                    "Notes" TEXT NULL, "CreatedAtUtc" TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS "IX_FuelPurchases_OperationDate_FuelType" ON "FuelPurchases" ("OperationDate","FuelType");
+                CREATE TABLE IF NOT EXISTS "FinancialTransactions" (
+                    "Id" INTEGER PRIMARY KEY AUTOINCREMENT, "TransactionDate" TEXT NOT NULL,
+                    "Direction" TEXT NOT NULL, "Category" TEXT NOT NULL, "Amount" NUMERIC NOT NULL,
+                    "Party" TEXT NULL, "Account" TEXT NULL, "Reference" TEXT NULL, "Description" TEXT NULL,
+                    "CreatedAtUtc" TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS "IX_FinancialTransactions_TransactionDate_Direction_Category" ON "FinancialTransactions" ("TransactionDate","Direction","Category");
+                """, cancellationToken);
             await EnsureColumnAsync(connection, "WeightOperations", "BaseCategoryName", "TEXT NOT NULL DEFAULT ''", cancellationToken);
             await EnsureColumnAsync(connection, "RawScaleRecords", "ServiceNumber", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
             await EnsureColumnAsync(connection, "RawScaleRecords", "BaseCategoryName", "TEXT NOT NULL DEFAULT ''", cancellationToken);
