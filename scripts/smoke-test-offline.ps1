@@ -95,6 +95,19 @@ try {
     }
     if ($validOperation.StatusCode -ne 201) { throw "Operator could not create a valid weight operation." }
 
+    $weightV2 = Invoke-Api POST "/api/operations/weight" $operatorToken @{
+        operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
+        baseName = ""; baseCategoryName = ""; workGroup = "کلینکر"; cargoType = "کلینکر";
+        origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 1; services = 1
+    }
+    if ($weightV2.StatusCode -ne 201 -or ($weightV2.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "New weight operation fields were not persisted." }
+
+    $hourV2 = Invoke-Api POST "/api/operations/hours" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
+        startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات"
+    }
+    if ($hourV2.StatusCode -ne 201 -or !($hourV2.Content | ConvertFrom-Json).isApproved) { throw "New hours fields were not persisted." }
+
     $fuelPurchase = Invoke-Api POST "/api/fuel/purchases" $managerToken @{
         operationDate = "2026-12-09"; fuelType = "سوخت دولتی از شرکت نفت"; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
     }
@@ -108,6 +121,14 @@ try {
     if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
         throw "Fuel balance query did not return the expected filtered balance."
     }
+    $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
+    if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3) { throw "Default fuel types were not seeded." }
+    $financeSummary = Invoke-Api GET "/api/finance/summary" $managerToken
+    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 100000) { throw "Fuel purchase was not recorded in finance expenses." }
+    $incomeEntry = Invoke-Api POST "/api/finance/transactions" $managerToken @{
+        transactionDate = "2026-12-09"; direction = "income"; category = "Smoke income"; amount = 250000; party = "SMOKE"
+    }
+    if ($incomeEntry.StatusCode -ne 201) { throw "Finance income entry failed." }
 
     $operatorMasterDataDenied = $false
     try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
