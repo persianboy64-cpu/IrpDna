@@ -68,3 +68,41 @@ jobs:
       - name: Smoke test SQLite, login, roles, reports and backup
         shell: pwsh
         run: ./scripts/smoke-test-offline.ps1
+
+      - name: Smoke test live diagnostics PostgreSQL ingestion
+        shell: pwsh
+        env:
+          ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
+        run: |
+          $ErrorActionPreference = "Stop"
+          $health = Invoke-RestMethod -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/health/ready" -TimeoutSec 30
+          if ($health.status -ne "ready" -or $health.storage -ne "postgresql") {
+            throw "Diagnostics PostgreSQL readiness check did not return ready."
+          }
+
+          $sessionId = "ci-" + [guid]::NewGuid().ToString("N")
+          $eventId = [guid]::NewGuid().ToString("N")
+          $body = @{
+            sessionId = $sessionId
+            version = "ci-smoke"
+            events = @(@{
+              eventId = $eventId
+              atUtc = (Get-Date).ToUniversalTime().ToString("o")
+              sessionId = $sessionId
+              version = "ci-smoke"
+              eventName = "ci.smoke"
+              level = "info"
+              details = @{ source = "github-actions"; synthetic = $true }
+            })
+          } | ConvertTo-Json -Depth 6
+
+          $first = Invoke-RestMethod -Method Post -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/ingest" -ContentType "application/json" -Body $body -TimeoutSec 30
+          if ($first.accepted -ne 1 -or -not $first.duplicateSafe) {
+            throw "Diagnostics ingestion did not accept the synthetic event."
+          }
+
+          $second = Invoke-RestMethod -Method Post -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/ingest" -ContentType "application/json" -Body $body -TimeoutSec 30
+          if ($second.accepted -ne 0 -or -not $second.duplicateSafe) {
+            throw "Diagnostics event idempotency check failed."
+          }
+          Write-Host "Diagnostics PostgreSQL readiness, insert and duplicate suppression passed."
