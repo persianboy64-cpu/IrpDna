@@ -128,6 +128,7 @@ async function cleanupTestData(prefix) {
     for (const x of await get('/api/operations/hours')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/hours/' + x.id);
     for (const x of await get('/api/operations/fuel')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/operations/fuel/' + x.id);
     for (const x of await get('/api/fuel/purchases')) if (String(x.supplier || '').startsWith(prefix) || String(x.invoiceNumber || '').startsWith(prefix)) await del('/api/fuel/purchases/' + x.id);
+    for (const x of await get('/api/finance/transactions')) if (String(x.reference || '').startsWith(prefix)) await del('/api/finance/transactions/' + x.id);
     for (const x of await get('/api/base-mappings')) if (String(x.cargoType || '').startsWith(prefix)) await del('/api/base-mappings/' + x.id);
     for (const x of await get('/api/rates')) if (String(x.deviceCode || '').startsWith(prefix)) await del('/api/rates/' + x.id);
     for (const x of await get('/api/devices')) if (String(x.code || '').startsWith(prefix)) await del('/api/devices/' + x.id);
@@ -769,6 +770,27 @@ try {
     await row.getByRole('button', { name: 'حذف' }).click();
     await waitRow('#fuelRows', deviceCode, false);
     await page.evaluate(async id => { const r = await fetch('/api/fuel/purchases/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('fuel purchase cleanup ' + r.status); }, purchaseData.id);
+  });
+
+  await check('Finance income and expense entry through UI', async () => {
+    await go('finance');
+    const form = page.locator('#financeForm');
+    const date = new Date().toISOString().slice(0, 10);
+    await setDate('#financeForm input[name=transactionDate]', date);
+    await form.locator('[name=direction]').selectOption('income');
+    await form.locator('[name=category]').selectOption({ label: 'صورت‌وضعیت و درآمد عملیاتی' });
+    await form.locator('[name=amount]').fill('250000');
+    await form.locator('[name=party]').fill(runTag + '_طرف حساب');
+    await form.locator('[name=account]').fill('بانک آزمایشی');
+    await form.locator('[name=reference]').fill(runTag + '_FIN');
+    await form.locator('[name=description]').fill('ثبت آزمایشی دریافت');
+    const responsePromise = page.waitForResponse(r => r.url().endsWith('/api/finance/transactions') && r.request().method() === 'POST');
+    await form.locator('button[type=submit]').click();
+    const response = await responsePromise;
+    assert.equal(response.status(), 201, 'Finance transaction create failed');
+    const transaction = await response.json();
+    await waitRow('#financeRows', runTag + '_طرف حساب');
+    await page.evaluate(async id => { const r = await fetch('/api/finance/transactions/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('finance cleanup ' + r.status); }, transaction.id);
   });
 
   await check('E2E master data is cleaned without touching pre-existing records', async () => {
