@@ -91,42 +91,9 @@ static string BuildConnectionString(string value)
         Timeout = 10,
         CommandTimeout = 10,
         Pooling = true,
-        MaximumPoolSize = 10
+        MaxPoolSize = 10
     };
     return builder.ConnectionString;
-}
-
-static object? SafeValue(JsonElement element, string? key = null)
-{
-    if (key is not null && IsSensitiveKey(key)) return null;
-
-    return element.ValueKind switch
-    {
-        JsonValueKind.Object => element.EnumerateObject()
-            .Where(p => !IsSensitiveKey(p.Name))
-            .Take(40).ToDictionary(p => p.Name, p => SafeValue(p.Value, p.Name)),
-        JsonValueKind.Array => element.EnumerateArray().Take(40).Select(x => SafeValue(x)).ToArray(),
-        JsonValueKind.String => Redact(element.GetString()),
-        JsonValueKind.Number when element.TryGetInt64(out var number) => number,
-        JsonValueKind.Number => element.GetDouble(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => null
-    };
-}
-
-static bool IsSensitiveKey(string key) =>
-    Regex.IsMatch(key,
-        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
-        RegexOptions.IgnoreCase);
-
-static string Redact(string? value)
-{
-    var text = value ?? "";
-    text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
-    text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
-    text = Regex.Replace(text, @"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
-    return text.Length > 500 ? text[..500] : text;
 }
 
 static string HashIp(string? value)
@@ -207,3 +174,39 @@ internal sealed record DiagnosticBatch(string SessionId, string Version, List<Di
 internal sealed record DiagnosticEvent(
     string EventId, DateTimeOffset AtUtc, string SessionId, string Version,
     string EventName, string Level, JsonElement? Details);
+
+
+internal static class DiagnosticsSanitizer
+{
+    private static bool IsSensitiveKey(string key) =>
+        Regex.IsMatch(key,
+            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+            RegexOptions.IgnoreCase);
+
+    private static string Redact(string? value)
+    {
+        var text = value ?? "";
+        text = Regex.Replace(text, @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[redacted]", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+", "$1=[redacted]");
+        text = Regex.Replace(text, @"(?i)bearer\\s+[A-Za-z0-9._~+/-]+=*", "Bearer [redacted]");
+        return text.Length > 500 ? text[..500] : text;
+    }
+
+    public static object? SafeValue(JsonElement element, string? key = null)
+    {
+        if (key is not null && IsSensitiveKey(key)) return null;
+        return element.ValueKind switch
+        {
+            JsonValueKind.Object => element.EnumerateObject()
+                .Where(p => !IsSensitiveKey(p.Name))
+                .Take(40).ToDictionary(p => p.Name, p => SafeValue(p.Value, p.Name)),
+            JsonValueKind.Array => element.EnumerateArray().Take(40).Select(x => SafeValue(x)).ToArray(),
+            JsonValueKind.String => Redact(element.GetString()),
+            JsonValueKind.Number when element.TryGetInt64(out var number) => number,
+            JsonValueKind.Number => element.GetDouble(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => null
+        };
+    }
+}
