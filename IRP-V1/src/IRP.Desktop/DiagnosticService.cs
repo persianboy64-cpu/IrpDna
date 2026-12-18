@@ -176,8 +176,11 @@ internal static class DiagnosticCloudUploader
     private static int _sending;
     private static volatile bool _enabled;
 
+    private const string DefaultEndpoint = "https://arya-diagnostics.onrender.com/v1/diagnostics/ingest";
     private static string Endpoint =>
-        Environment.GetEnvironmentVariable("ARYA_DIAGNOSTICS_ENDPOINT")?.Trim() ?? "";
+        Environment.GetEnvironmentVariable("ARYA_DIAGNOSTICS_ENDPOINT")?.Trim() is { Length: > 0 } configured
+            ? configured
+            : DefaultEndpoint;
     public static bool EndpointConfigured =>
         Uri.TryCreate(Endpoint, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
     public static int PendingCount
