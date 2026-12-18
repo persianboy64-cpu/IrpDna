@@ -23,29 +23,31 @@ Verified against `irp-v1-mvp`:
 - The current API has JWT login and role claims. The existing frontend already has a login screen and stores the access token in browser local storage.
 - The current server uses EF Core SQLite. LAN clients must only access the API; they must never open the host's SQLite file over a network share.
 
-## Capacity decision: up to 50 simultaneous LAN users
+## Database architecture decision: PostgreSQL only
 
-The target is up to 50 concurrently connected users, not merely 50 registered accounts. Capacity must be validated with a representative workload before release.
+This decision supersedes all earlier SQLite/PostgreSQL split-mode statements in this document.
 
-### Database architecture
+- PostgreSQL is the only supported application database in every Windows deployment mode: standalone, LAN host, and future LAN desktop clients.
+- SQLite is not used for new installs, runtime storage, or LAN operation. Remove the SQLite EF Core provider and SQLite runtime packages after the explicit legacy-data migration path is implemented and tested.
+- Standalone mode runs a local PostgreSQL service on the same Windows PC. LAN host mode uses that host's local PostgreSQL service. LAN clients access data only through the Arya API; client PCs never connect directly to PostgreSQL.
+- There is one authoritative PostgreSQL database per installation/site. Do not create per-client databases, share database files, or implement background database synchronization.
+- PostgreSQL listens on loopback only by default. Only the Arya API's selected private-LAN interface/port is exposed to client PCs.
+- Use a dedicated least-privilege database role, strong generated credentials, bounded connection pooling, command timeouts, retry policies for transient failures, and explicit health checks.
+- Use EF Core PostgreSQL migrations as the sole schema lifecycle mechanism. Replace EnsureCreated and ad-hoc startup ALTER/CREATE SQL with reviewed, ordered migrations. Never run destructive schema changes automatically.
+- Installer/setup must install or provision a supported local PostgreSQL version, initialize the cluster, create the application database and restricted role, persist credentials securely, configure Windows service startup/recovery, and verify readiness before launching the API.
+- Existing SQLite installations require a separate, explicit one-way import wizard/tool: stop writes, create and verify a source backup, import into a new PostgreSQL database, preserve IDs/relationships/decimal/date values, validate per-table row counts and financial totals/checksums, and provide rollback by retaining the untouched source. Do not delete or overwrite the SQLite source automatically.
+- Upgrades must back up PostgreSQL before applying migrations and provide a documented restore path. Database schema and application version compatibility must be checked before startup.
 
-- Keep SQLite for standalone/single-PC mode.
-- Use a local PostgreSQL server on the Windows LAN host as the authoritative database in LAN multi-user mode.
-- Do not use SQLite over SMB/network shares and do not assume WAL makes SQLite a high-concurrency multi-user server.
-- The API remains the only database access path for LAN clients. Client PCs never connect directly to PostgreSQL.
-- Keep provider-specific persistence behind the existing data-access boundary; use EF Core provider configuration/migrations deliberately. Do not mix SQLite and PostgreSQL migrations or silently convert user data.
-- LAN setup must provision PostgreSQL locally, create a dedicated least-privilege database role/database, restrict PostgreSQL to loopback and the host itself, and require strong credentials. Only the Arya API port is exposed to the LAN.
-- Provide tested migration/import from an existing standalone SQLite database to the host PostgreSQL database, with a pre-migration backup, row-count/checksum validation, and rollback path. Never overwrite the source database.
+### Capacity and performance target
 
-### Sizing and performance
+The target remains up to 50 concurrently connected authenticated users, not merely 50 registered accounts. Capacity is a target until representative load tests pass.
 
-- Start with a supported host recommendation of 4 modern CPU cores, 16 GB RAM, and SSD storage; this is a planning baseline, not a guarantee. Validate 50-user load tests and adjust based on measurements.
+- Initial host planning baseline: 4 modern CPU cores, 16 GB RAM, SSD storage, and Gigabit Ethernet; this is not a guarantee.
 - Define realistic concurrent workloads: dashboard refreshes, report queries, data entry, fuel movements, and accounting posting.
 - Add appropriate indexes, bounded connection pooling, query timeouts, pagination, cancellation tokens, and asynchronous I/O.
 - Prevent N+1 queries and avoid loading unbounded tables into memory.
 - Use background jobs for expensive exports/reports where appropriate, with progress and cancellation.
-- Add health checks for API, PostgreSQL, disk space, backup age and database connectivity.
-- Monitor request latency (p50/p95/p99), error rate, active DB connections, query duration, CPU, memory, disk I/O, and lock/wait events.
+- Monitor request latency (p50/p95/p99), error rate, active DB connections, query duration, CPU, memory, disk I/O, and PostgreSQL lock/wait events.
 
 ### 50-user acceptance/load test
 
@@ -59,30 +61,31 @@ The target is up to 50 concurrently connected users, not merely 50 registered ac
 
 ## Target Windows modes
 
-### 1. Standalone (preserve)
+### 1. Standalone Windows installation
 
-- Existing Windows application starts its local API bound only to `127.0.0.1:5187`.
-- One local SQLite database remains authoritative on that PC.
-- No network listener, firewall rule or internet connection is required for daily work.
-- Preserve current data path and compatibility during the first LAN delivery; data-path migration is a separate, backed-up task.
+- The Windows installer provisions PostgreSQL locally as a Windows service on the same PC.
+- The API binds only to 127.0.0.1:5187; the database listens only on loopback.
+- The desktop shell connects to the local API. The user does not need to manage PostgreSQL manually for normal daily work.
+- Daily operation does not require internet access after installation and activation requirements, if any, are satisfied.
+- PostgreSQL data is stored in a dedicated protected application data directory, not beside the executable and not in a user-shared folder.
 
 ### 2. LAN host
 
-- A Windows PC runs the desktop shell and the local ASP.NET Core API.
-- API binds only to an explicitly selected private IPv4 interface where possible; do not bind indiscriminately to public, VPN, loopback or all interfaces.
-- Host SQLite file remains local to the host PC and is the single authoritative database.
+- A Windows PC runs the desktop shell, ASP.NET Core API, and local PostgreSQL Windows service.
+- PostgreSQL remains bound to loopback; LAN clients cannot connect to its TCP port.
+- API binds only to an explicitly selected private IPv4 interface plus loopback; do not bind indiscriminately to public, VPN, or all interfaces.
 - Host UI continues to use loopback; other PCs connect to the host's private IPv4 address and TCP port 5187 through a browser.
 - Host startup displays the selected LAN URL, host name, port, current connection state and firewall guidance.
 - Authentication is mandatory. Each user signs in with their own account. Server-side role checks remain authoritative.
-- LAN mode must never set `IRP_PREVIEW_AUTH_BYPASS=true`. Preview bypass must not be used by any distributed Windows package.
-- Only allow private subnet clients at the network boundary where practical. Do not expose port 5187 to public networks.
-- Add a clear host-stop action and ensure stopping the shell stops the API child process.
+- Only allow private subnet clients at the network boundary where practical. Do not expose the API port to public networks.
+- Add a clear host-stop action. Stopping the desktop shell must stop the API child process but must not stop or damage the PostgreSQL Windows service or its data.
 
 ### 3. LAN client
 
 - First delivery: browser clients use `http://<host-private-ip>:5187`; the UI and API are same-origin.
-- Follow-up delivery: optional Windows desktop client profile can connect WebView2 to a configured LAN host URL without starting a local API or creating a local authoritative database.
-- Store the selected host URL as a connection profile; validate scheme, host and port; do not silently fall back to local SQLite if the host is unreachable.
+- Follow-up delivery: optional Windows desktop client profile can connect WebView2 to a configured LAN host URL without installing or starting a local PostgreSQL service.
+- Client PCs store only connection profile and permitted local UI/cache data; business records remain authoritative in the host PostgreSQL database.
+- Store the selected host URL as a connection profile; validate scheme, host and port; do not silently fall back to a local database if the host is unreachable.
 - Display Local/LAN and connection status clearly. No background database merging or synchronization.
 
 ## Security requirements (release blockers)
@@ -100,15 +103,15 @@ The target is up to 50 concurrently connected users, not merely 50 registered ac
 
 ## Data integrity and multi-user behavior
 
-- No client may access the SQLite database file directly or through SMB/network share.
-- Enable and verify SQLite WAL mode and a bounded busy timeout for the host database.
-- Use short transactions; do not hold write transactions while generating reports or waiting for user interaction.
-- Handle SQLITE_BUSY/locked errors with bounded retry and a user-readable conflict/retry message; never silently drop a write.
-- Add stable operation IDs/idempotency keys for retryable writes so a timeout and retry cannot create duplicate operations.
+- PostgreSQL is the sole source of truth in all deployment modes.
+- Use short explicit transactions for business operations; never hold transactions while generating reports or waiting for user interaction.
+- Use idempotency keys or stable operation IDs for retryable writes so timeouts/retries cannot create duplicate operations or accounting entries.
 - Add optimistic concurrency/version checks for editable master data where concurrent edits could overwrite each other.
+- Enforce foreign keys, unique constraints, check constraints, and appropriate decimal precision at the database layer as well as in application validation.
 - Audit actor, timestamp, operation, entity and result for create/update/delete actions.
-- Use SQLite's online backup API or a consistent database snapshot; do not copy only the main .db file while WAL writes are active.
-- Establish tested limits for simultaneous clients and load. If the measured workload exceeds SQLite's write-concurrency envelope, evaluate a local PostgreSQL host as a later Windows-only option rather than sharing SQLite files.
+- Use PostgreSQL-consistent backups (pg_dump/base backup as appropriate) and verify restore regularly; backups must be stored outside the database data directory.
+- Configure PostgreSQL connection limits and pool sizes so aggregate API worker connections remain below server limits.
+- Do not expose PostgreSQL to LAN clients or the public internet. The API is the only business-data access path.
 
 ## Windows UX
 
@@ -122,14 +125,16 @@ The target is up to 50 concurrently connected users, not merely 50 registered ac
 
 ## Delivery sequence
 
-1. Security gate: remove authentication bypass from Windows packages and establish a persistent host identity/signing key.
-2. Host networking: private-interface binding, port configuration, health/readiness endpoints and safe startup/shutdown.
-3. Login and authorization: per-user sign-in, role checks and first-run credential setup.
-4. LAN browser client: same-origin host URL, session handling, error/connection status and safe reconnect behavior.
-5. Multi-user integrity: WAL, busy timeout, idempotency, audit and concurrent-write tests.
-6. Backup/restore: consistent online backup while the host is running, restore validation and pre-upgrade backup.
-7. Windows desktop LAN-client profile (optional follow-up): connect to host without starting local API.
-8. Windows-only CI: standalone smoke tests, LAN host/client integration tests, multi-client concurrency tests and installer validation.
+1. PostgreSQL foundation: remove SQLite runtime selection; define PostgreSQL-only configuration and supported version; create EF Core migrations and startup schema validation.
+2. Windows provisioning: package or install PostgreSQL, initialize the local cluster, create a least-privilege database role/database, secure credentials and register a recoverable Windows service.
+3. Legacy data import: build an explicit, backed-up SQLite-to-PostgreSQL import utility with row-count, relationship, sequence, precision and financial-total validation; preserve the source database.
+4. Security gate: remove authentication bypass from Windows packages, establish a persistent DPAPI-protected host identity/signing key, and implement first-run administrator setup.
+5. Host networking: private-interface binding, API port configuration, health/readiness endpoints and safe startup/shutdown; PostgreSQL remains loopback-only.
+6. Login and authorization: per-user sign-in, role checks, login rate limiting and audit.
+7. LAN browser client: same-origin host URL, session handling, error/connection status and safe reconnect behavior.
+8. Multi-user integrity: idempotency, optimistic concurrency, audit and concurrent-write tests.
+9. Backup/restore: PostgreSQL backup, restore validation, pre-upgrade backup and recovery testing.
+10. Windows-only CI: PostgreSQL integration tests, standalone smoke tests, LAN host/client tests, multi-client concurrency tests and installer/update validation.
 
 ## Acceptance criteria
 
@@ -145,6 +150,15 @@ The target is up to 50 concurrently connected users, not merely 50 registered ac
 - No Windows release is published until the LAN security and concurrency acceptance tests pass.
 
 ## Explicit non-goals for this workstream
+
+- Rust migration or replacement of C#.
+- Hosted online product feature development.
+- Automatic multi-database synchronization or merging between profiles.
+- Opening the LAN host or PostgreSQL service to the public internet.
+- Direct database access from LAN client PCs.
+- Silent/destructive conversion of existing SQLite user data.
+
+
 
 - Rust migration or replacement of C#.
 - Hosted online product feature development.
