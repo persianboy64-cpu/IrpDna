@@ -367,10 +367,13 @@ jobs:
                   $changed += @{ Path = $rel; Sha256 = $hash }
                 }
               }
-              # Remove obsolete application files, but never touch installer-owned metadata.
+              # Remove obsolete application files, but never touch installer-owned uninstaller metadata.
               $deleted = @($previousFiles.Keys | Where-Object {
-                -not $currentFiles.ContainsKey($_) -and
-                $_ -notmatch '(^|/)(unins[^/]*|\.install[^/]*)
+                $leaf = [System.IO.Path]::GetFileName($_)
+                (-not $currentFiles.ContainsKey($_)) -and
+                (-not $leaf.StartsWith("unins", [StringComparison]::OrdinalIgnoreCase))
+              })
+              $deltaScript = Get-Content "AryaSetup.iss" -Raw
               $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
               $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
               $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
@@ -605,7 +608,7 @@ jobs:
               if ($deleted.Count -gt 0) {
                 $deleteLines = foreach ($relative in $deleted) {
                   if ($relative -match '[";*?]') { throw "Unsafe deleted path in delta manifest: $relative" }
-                  'Type: files; Name: "{app}\\' + $relative.Replace('/', '\\') + '"'
+                  'Type: files; Name: "{app}\' + $relative.Replace('/', '\') + '"'
                 }
                 $installDeleteSection = "[InstallDelete]`r`n" + ($deleteLines -join "`r`n") + "`r`n"
                 $deltaScript = $deltaScript.Replace("[Files]", $installDeleteSection + "[Files]")
