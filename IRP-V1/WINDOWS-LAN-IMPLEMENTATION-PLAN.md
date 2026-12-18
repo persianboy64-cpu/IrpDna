@@ -23,6 +23,40 @@ Verified against `irp-v1-mvp`:
 - The current API has JWT login and role claims. The existing frontend already has a login screen and stores the access token in browser local storage.
 - The current server uses EF Core SQLite. LAN clients must only access the API; they must never open the host's SQLite file over a network share.
 
+## Capacity decision: up to 50 simultaneous LAN users
+
+The target is up to 50 concurrently connected users, not merely 50 registered accounts. Capacity must be validated with a representative workload before release.
+
+### Database architecture
+
+- Keep SQLite for standalone/single-PC mode.
+- Use a local PostgreSQL server on the Windows LAN host as the authoritative database in LAN multi-user mode.
+- Do not use SQLite over SMB/network shares and do not assume WAL makes SQLite a high-concurrency multi-user server.
+- The API remains the only database access path for LAN clients. Client PCs never connect directly to PostgreSQL.
+- Keep provider-specific persistence behind the existing data-access boundary; use EF Core provider configuration/migrations deliberately. Do not mix SQLite and PostgreSQL migrations or silently convert user data.
+- LAN setup must provision PostgreSQL locally, create a dedicated least-privilege database role/database, restrict PostgreSQL to loopback and the host itself, and require strong credentials. Only the Arya API port is exposed to the LAN.
+- Provide tested migration/import from an existing standalone SQLite database to the host PostgreSQL database, with a pre-migration backup, row-count/checksum validation, and rollback path. Never overwrite the source database.
+
+### Sizing and performance
+
+- Start with a supported host recommendation of 4 modern CPU cores, 16 GB RAM, and SSD storage; this is a planning baseline, not a guarantee. Validate 50-user load tests and adjust based on measurements.
+- Define realistic concurrent workloads: dashboard refreshes, report queries, data entry, fuel movements, and accounting posting.
+- Add appropriate indexes, bounded connection pooling, query timeouts, pagination, cancellation tokens, and asynchronous I/O.
+- Prevent N+1 queries and avoid loading unbounded tables into memory.
+- Use background jobs for expensive exports/reports where appropriate, with progress and cancellation.
+- Add health checks for API, PostgreSQL, disk space, backup age and database connectivity.
+- Monitor request latency (p50/p95/p99), error rate, active DB connections, query duration, CPU, memory, disk I/O, and lock/wait events.
+
+### 50-user acceptance/load test
+
+- Run 50 authenticated clients concurrently for a sustained test, with a mix of read and write operations representative of daily work.
+- Include bursts above normal usage and simultaneous writes to the same business entities.
+- Verify no lost updates, duplicate submissions, partial accounting postings, or silent write failures.
+- Initial target: p95 under 2 seconds for common CRUD operations and dashboard reads under the agreed test dataset; report generation targets must be specified per report and dataset.
+- Test backup/restore during realistic activity and verify restored record counts and key financial totals.
+- Test host restart, client reconnect, database service restart, and network interruption.
+- Record hardware, dataset size, workload mix, throughput, latency percentiles, and error counts. Do not claim support for 50 concurrent users until the test passes.
+
 ## Target Windows modes
 
 ### 1. Standalone (preserve)
