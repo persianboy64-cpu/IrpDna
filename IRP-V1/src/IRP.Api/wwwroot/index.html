@@ -338,6 +338,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
   <div class="nav-entry"><button data-page="weight"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-weight"></use></svg></span>ثبت عملیات وزنی</button><button type="button" class="nav-add" aria-label="افزودن ثبت عملیات وزنی" title="افزودن سریع" onclick="quickAdd('weight')">+</button></div>
   <div class="nav-entry"><button data-page="hours"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-hours"></use></svg></span>ثبت ساعات کارکرد</button><button type="button" class="nav-add" aria-label="افزودن ثبت ساعات کارکرد" title="افزودن سریع" onclick="quickAdd('hours')">+</button></div>
   <div class="nav-entry"><button data-page="fuel"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-fuel"></use></svg></span>مدیریت سوخت</button><button type="button" class="nav-add" aria-label="افزودن مدیریت سوخت" title="افزودن سریع" onclick="quickAdd('fuel')">+</button></div>
+  <div class="nav-entry"><button data-page="finance"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-reports"></use></svg></span>حسابداری و امور مالی</button><button type="button" class="nav-add" aria-label="افزودن تراکنش مالی" title="افزودن سریع" onclick="quickAdd('finance')">+</button></div>
   <div class="nav-entry"><button data-page="records"><span class="ico"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-records"></use></svg></span>سوابق عملیات</button></div>
  </nav>
  <div class="nav-label">مدیریت اطلاعات</div>
@@ -424,12 +425,15 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="page-title"><div><h1>ثبت عملیات وزنی</h1><p>ثبت تناژ، خدمات و محاسبه مبلغ بر اساس آخرین تعرفه معتبر</p></div><button class="btn" onclick="quickAdd('weight')">＋ ثبت جدید</button></div>
    <div class="panel"><div class="notice">نرخ معتبر بر اساس تاریخ عملیات و تعرفه اختصاصی دستگاه یا تعرفه عمومی محاسبه می‌شود.</div>
     <form id="weightForm"><div class="form-grid">
-     <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
-     <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب کد دستگاه</option></select><small class="muted">کد و نام دستگاه را بررسی و دستگاه مربوط به این وزن را انتخاب کنید.</small></div>
-     <div class="field"><label>دسته‌بندی</label><select name="baseCategoryName" id="weightCategory" required><option value="">انتخاب دسته‌بندی</option></select></div>
+     <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
+     <div class="field"><label>ساعت</label><input name="operationTime" type="time" required></div>
+     <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب کد دستگاه</option></select></div>
+     <div class="field"><label>نوع بار</label><input name="cargoType" maxlength="200" required placeholder="مثلاً کلینکر"></div>
      <div class="field"><label id="weightInputLabel">وزن (تن)</label><input name="weight" type="number" min="0" step="0.001" required></div>
-     <div class="field"><label>تعداد سرویس</label><input name="services" type="number" min="0" step="1" value="1" required></div>
-    </div><div class="form-actions"><button class="btn" type="submit" id="saveWeightBtn">ثبت و محاسبه عملیات</button><button class="btn secondary" type="button" onclick="resetWeightForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelWeightEdit" hidden onclick="resetWeightForm()">انصراف از ویرایش</button></div></form>
+     <div class="field"><label>مبدأ</label><input name="origin" maxlength="200" required></div>
+     <div class="field"><label>پله</label><select name="pella" id="weightPella" required><option value="">انتخاب پله</option></select></div>
+     <div class="field"><label>مقصد</label><input name="destination" maxlength="200" required></div>
+    </div><input type="hidden" name="services" value="1"><input type="hidden" name="baseName" value=""><input type="hidden" name="baseCategoryName" value=""><div class="form-actions"><button class="btn" type="submit" id="saveWeightBtn">ثبت و محاسبه عملیات</button><button class="btn secondary" type="button" onclick="resetWeightForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelWeightEdit" hidden onclick="resetWeightForm()">انصراف از ویرایش</button></div></form>
    </div>
    <div class="panel"><div class="panel-head"><h3>بانک اطلاعات عملیات وزنی</h3><button class="btn ghost" onclick="loadRecords()">↻ دریافت اطلاعات</button></div>
     <div class="toolbar" style="flex-wrap:wrap"><input id="recordSearch" placeholder="جست‌وجو در دستگاه، مبنا و گروه کاری..." oninput="filterRecords()" style="flex:1;min-width:180px"><span class="date-control"><input type="text" id="recordFromDisplay" class="date-display" data-date-key="recordFrom" readonly placeholder="از تاریخ"><input type="hidden" id="recordFrom" data-date-value="recordFrom"></span><span class="date-control"><input type="text" id="recordToDisplay" class="date-display" data-date-key="recordTo" readonly placeholder="تا تاریخ"><input type="hidden" id="recordTo" data-date-value="recordTo"></span><button class="btn" onclick="loadRecords()">اعمال فیلتر</button></div>
@@ -439,10 +443,14 @@ button,input,select,textarea{font-family:var(--ui-font)}
   <section class="page" id="page-hours">
    <div class="page-title"><div><h1>ثبت ساعات کارکرد</h1><p>ثبت ساعات موظفی و اضافه‌کاری دستگاه‌ها</p></div><button class="btn" onclick="quickAdd('hours')">＋ ثبت جدید</button></div>
    <div class="panel"><form id="hoursForm"><div class="form-grid">
-    <div class="field"><label>تاریخ عملیات</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2" data-date-required="true"></span></div>
-    <div class="field"><label>دستگاه</label><select name="deviceCode" id="hoursDevice" required><option value="">انتخاب دستگاه</option></select></div>
-    <div class="field"><label>ساعات موظفی</label><input name="regularHours" type="number" min="0" step="0.25" value="0" required></div>
-    <div class="field"><label>ساعات اضافه‌کاری</label><input name="overtimeHours" type="number" min="0" step="0.25" value="0" required></div>
+    <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2" data-date-required="true"></span></div>
+    <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="hoursDevice" required><option value="">انتخاب دستگاه</option></select></div>
+    <div class="field"><label>شروع</label><input name="startTime" type="time" required></div>
+    <div class="field"><label>پایان</label><input name="endTime" type="time" required></div>
+    <div class="field"><label>توقف (ساعت)</label><input name="breakHours" type="number" min="0" step="0.25" value="0" required></div>
+    <div class="field"><label>نوع کارکرد</label><input name="workType" maxlength="100" required placeholder="نوع کارکرد"></div>
+    <div class="field"><label>تأیید</label><select name="isApproved"><option value="false">در انتظار تأیید</option><option value="true">تأیید شده</option></select></div>
+    <div class="field"><label>توضیحات</label><input name="notes" maxlength="1000" placeholder="توضیحات اختیاری"></div>
    </div><div class="form-actions"><button class="btn" type="submit" id="saveHourBtn">ثبت ساعات کارکرد</button><button class="btn secondary" type="button" onclick="resetHourForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelHourEdit" hidden onclick="resetHourForm()">انصراف از ویرایش</button></div></form><div class="notice" style="margin-top:18px">در نسخه فعلی، ثبت ساعات و نمایش مجموع ساعات فعال است؛ محاسبه مبلغ ساعتی و قواعد اضافه‌کاری هنوز در موتور مالی نهایی نشده است.</div></div>
    <div class="panel"><div class="panel-head"><h3>بانک اطلاعات ساعات کارکرد</h3><button class="btn ghost" onclick="loadHours()">↻ دریافت اطلاعات</button></div>
     <div class="toolbar" style="flex-wrap:wrap"><input id="hourSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterHourRows()" style="flex:1;min-width:180px"><span class="date-control"><input type="text" id="hourFromDisplay" class="date-display" data-date-key="hourFrom" readonly placeholder="از تاریخ"><input type="hidden" id="hourFrom" data-date-value="hourFrom"></span><span class="date-control"><input type="text" id="hourToDisplay" class="date-display" data-date-key="hourTo" readonly placeholder="تا تاریخ"><input type="hidden" id="hourTo" data-date-value="hourTo"></span><button class="btn" onclick="loadHours()">اعمال فیلتر</button></div>
@@ -458,12 +466,23 @@ button,input,select,textarea{font-family:var(--ui-font)}
    </div>
    <div class="panel" style="margin-bottom:16px"><h3 style="margin:0 0 16px;font-size:14px">ثبت خرید / مصرف سوخت</h3>
     <form id="fuelForm"><div class="form-grid">
-     <div class="field"><label>تاریخ ثبت</label><span class="date-control"><input type="text" id="fuelDateDisplay" class="date-display" data-date-key="fuelDate" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="fuelDate" data-date-required="true"></span></div>
-     <div class="field"><label>کد ماشین / دستگاه</label><select name="deviceCode" id="fuelDevice" required><option value="">انتخاب دستگاه</option></select></div>
-     <div class="field"><label>خرید سوخت (لیتر)</label><input name="purchase" type="number" min="0" step="0.001" value="0" required></div>
-     <div class="field"><label>مصرف سوخت (لیتر)</label><input name="consumption" type="number" min="0" step="0.001" value="0" required></div>
-    </div><div class="form-actions"><button class="btn" type="submit" id="saveFuelBtn">ثبت گردش سوخت</button><button class="btn secondary" type="reset" onclick="resetFuelForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelFuelEdit" style="display:none" onclick="resetFuelForm()">انصراف از ویرایش</button></div></form>
-    <div class="notice" style="margin-top:14px">خرید و مصرف مستقل ثبت می‌شوند؛ مانده به‌صورت خودکار از مجموع خرید منهای مصرف هر دستگاه محاسبه می‌شود. خرید سوخت به مبنا یا پله متصل نیست.</div>
+     <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="fuelDateDisplay" class="date-display" data-date-key="fuelDate" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="fuelDate" data-date-required="true"></span></div>
+     <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="fuelDevice" required><option value="">انتخاب دستگاه</option></select></div>
+     <div class="field"><label>نوع سوخت</label><select name="fuelType" required><option>سوخت دولتی از شرکت نفت</option><option>سوخت دولتی از جایگاه خاص</option><option>سوخت آزاد</option></select></div>
+     <div class="field"><label>مصرف (لیتر)</label><input name="consumption" type="number" min="0.001" step="0.001" required></div>
+    </div><div class="form-actions"><button class="btn" type="submit" id="saveFuelBtn">ثبت مصرف سوخت</button><button class="btn secondary" type="reset" onclick="resetFuelForm()">پاک کردن فرم</button><button class="btn ghost" type="button" id="cancelFuelEdit" style="display:none" onclick="resetFuelForm()">انصراف از ویرایش</button></div></form>
+    <div class="notice" style="margin-top:14px">تمام خریدها ابتدا وارد یک مخزن فیزیکی می‌شوند؛ مصرف دستگاه از موجودی همان نوع سوخت کسر می‌شود.</div>
+    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>ثبت ورود سوخت به مخزن</h3></div><form id="fuelPurchaseForm"><div class="form-grid">
+     <div class="field"><label>تاریخ خرید</label><span class="date-control"><input type="text" id="fuelPurchaseDateDisplay" class="date-display" data-date-key="fuelPurchaseDate" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="fuelPurchaseDate" data-date-required="true"></span></div>
+     <div class="field"><label>نوع سوخت</label><select name="fuelType" required><option>سوخت دولتی از شرکت نفت</option><option>سوخت دولتی از جایگاه خاص</option><option>سوخت آزاد</option></select></div>
+     <div class="field"><label>مقدار ورودی (لیتر)</label><input name="quantity" type="number" min="0.001" step="0.001" required></div>
+     <div class="field"><label>قیمت هر لیتر</label><input name="unitPrice" type="number" min="0" step="0.01" value="0" required></div>
+     <div class="field"><label>منبع تأمین</label><input name="supplier" maxlength="200" placeholder="شرکت نفت / جایگاه"></div>
+     <div class="field"><label>شماره فاکتور یا حواله</label><input name="invoiceNumber" maxlength="100"></div>
+     <div class="field"><label>توضیحات</label><input name="notes" maxlength="1000"></div>
+    </div><div class="form-actions"><button class="btn" type="submit">ثبت ورود به مخزن</button></div></form></div>
+    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>موجودی مخزن به تفکیک نوع سوخت</h3><button class="btn ghost" onclick="loadFuelInventory()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>نوع سوخت</th><th>ورودی</th><th>مصرف</th><th>موجودی</th></tr></thead><tbody id="fuelInventoryRows"></tbody></table></div></div>
+    <div class="panel" style="margin-top:16px"><div class="panel-head"><h3>ورودی‌های ثبت‌شده مخزن</h3><button class="btn ghost" onclick="loadFuelPurchases()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع سوخت</th><th>مقدار</th><th>مبلغ کل</th><th>تأمین‌کننده</th><th>حواله</th></tr></thead><tbody id="fuelPurchaseRows"></tbody></table></div></div>
    </div>
    <div class="panel"><div class="toolbar"><input id="fuelSearch" placeholder="جست‌وجو بر اساس کد دستگاه..." oninput="filterFuelRows()"><span class="date-control"><input type="text" id="fuelFromDisplay" class="date-display" data-date-key="fuelFrom" readonly placeholder="از تاریخ"><input type="hidden" id="fuelFrom" data-date-value="fuelFrom"></span><span class="date-control"><input type="text" id="fuelToDisplay" class="date-display" data-date-key="fuelTo" readonly placeholder="تا تاریخ"><input type="hidden" id="fuelTo" data-date-value="fuelTo"></span><button class="btn" onclick="loadFuel()">اعمال فیلتر</button></div>
     <div class="table-wrap"><table><thead><tr><th>ردیف</th><th><button class="grid-sort" onclick="sortOperationRows('fuel','operationDate')">تاریخ ↕</button></th><th><button class="grid-sort" onclick="sortOperationRows('fuel','deviceCode')">کد ماشین ↕</button></th><th><button class="grid-sort" onclick="sortOperationRows('fuel','purchase')">خرید (لیتر) ↕</button></th><th><button class="grid-sort" onclick="sortOperationRows('fuel','consumption')">مصرف (لیتر) ↕</button></th><th><button class="grid-sort" onclick="sortOperationRows('fuel','balance')">مانده (لیتر) ↕</button></th><th>عملیات</th></tr></thead><tbody id="fuelRows"><tr><td colspan="7" class="empty">برای دریافت گردش سوخت، به‌روزرسانی را انتخاب کنید.</td></tr></tbody></table></div>
@@ -535,6 +554,26 @@ button,input,select,textarea{font-family:var(--ui-font)}
     <div class="field"><label id="rateAmountLabel">مبلغ هر واحد (ریال)</label><input name="amount" type="number" min="0" step="0.01" required></div>
    </div><div class="form-actions"><button class="btn" type="submit">ثبت تعرفه</button></div></form></div>
    <div class="panel"><div class="panel-head"><h3>تعرفه‌های ثبت‌شده</h3><button class="btn ghost" onclick="loadRates()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ اعتبار</th><th>کد دستگاه</th><th>نوع تعرفه</th><th>مبلغ</th><th>عملیات</th></tr></thead><tbody id="rateRows"></tbody></table></div></div>
+  </section>
+  <section class="page" id="page-finance">
+   <div class="page-title"><div><h1>حسابداری و امور مالی</h1><p>ثبت دریافت‌ها و پرداخت‌ها، گردش مالی و مانده خالص</p></div><button class="btn" onclick="quickAdd('finance')">＋ ثبت تراکنش</button></div>
+   <div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="kpi"><div class="kpi-top">مجموع درآمد</div><div class="kpi-value" id="financeIncome">۰</div></div>
+    <div class="kpi"><div class="kpi-top">مجموع هزینه</div><div class="kpi-value" id="financeExpense">۰</div></div>
+    <div class="kpi"><div class="kpi-top">مانده خالص</div><div class="kpi-value" id="financeBalance">۰</div></div>
+   </div>
+   <div class="panel"><h3>ثبت دریافت یا پرداخت</h3><form id="financeForm"><div class="form-grid">
+    <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="financeDateDisplay" class="date-display" data-date-key="financeDate" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="transactionDate" data-date-value="financeDate" data-date-required="true"></span></div>
+    <div class="field"><label>نوع تراکنش</label><select name="direction"><option value="income">دریافت / درآمد</option><option value="expense">پرداخت / هزینه</option></select></div>
+    <div class="field"><label>دسته‌بندی</label><select name="category"><option>صورت‌وضعیت و درآمد عملیاتی</option><option>سوخت</option><option>تعمیرات و قطعات</option><option>حمل‌ونقل</option><option>پرداخت پیمانکار</option><option>هزینه اداری و عمومی</option><option>سایر</option></select></div>
+    <div class="field"><label>مبلغ (ریال)</label><input name="amount" type="number" min="1" step="1" required></div>
+    <div class="field"><label>طرف حساب</label><input name="party" maxlength="200"></div>
+    <div class="field"><label>صندوق / بانک</label><input name="account" maxlength="100" placeholder="صندوق یا نام بانک"></div>
+    <div class="field"><label>شماره سند / پیگیری</label><input name="reference" maxlength="100"></div>
+    <div class="field"><label>توضیحات</label><input name="description" maxlength="1000"></div>
+   </div><div class="form-actions"><button class="btn" type="submit">ثبت تراکنش مالی</button><button class="btn secondary" type="reset" onclick="refreshDateControls()">پاک کردن فرم</button></div></form></div>
+   <div class="panel"><div class="panel-head"><h3>دفتر گردش مالی</h3><button class="btn ghost" onclick="loadFinance()">به‌روزرسانی</button></div><div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>نوع</th><th>دسته‌بندی</th><th>مبلغ</th><th>طرف حساب</th><th>صندوق / بانک</th><th>توضیحات</th></tr></thead><tbody id="financeRows"></tbody></table></div></div>
+   <div class="notice">این نسخه، ثبت اولیه دریافت‌ها و پرداخت‌ها و گزارش گردش مالی را فراهم می‌کند. کدینگ تفصیلی، اسناد دوطرفه، دفتر کل، تراز آزمایشی و صورت‌های مالی در مرحله تکمیل جزئیات حسابداری اضافه خواهند شد.</div>
   </section>
   <section class="page" id="page-reports">
    <div class="page-title"><div><h1>گزارش‌ها و خروجی اطلاعات</h1><p>گزارش عملکرد، کسورات و دریافت فایل صفحه‌گسترده</p></div><button class="btn" onclick="quickAdd('reports')">＋ نگاشت مبنا</button></div>
@@ -1123,7 +1162,7 @@ window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 let settingsReturnPage='dashboard';
 function closeSettings(){const target=settingsReturnPage&&settingsReturnPage!=='settings'?settingsReturnPage:'dashboard';go(target)}
-function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}const activePage=document.querySelector('.page.active')?.id?.replace('page-','');if(page==='settings'&&activePage&&activePage!=='settings')settingsReturnPage=activePage;if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel')loadFuel();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}const activePage=document.querySelector('.page.active')?.id?.replace('page-','');if(page==='settings'&&activePage&&activePage!=='settings')settingsReturnPage=activePage;if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',finance:'حسابداری و امور مالی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel'){loadFuel();loadFuelInventory();loadFuelPurchases()}if(page==='finance')loadFinance();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1159,9 +1198,10 @@ function scrollToSettingsGroup(id){const target=$(id);if(!target)return;target.s
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 function quickAdd(page){
  if(page==='reports'){go(page);requestAnimationFrame(()=>{$('baseMappingPanel')?.scrollIntoView({behavior:'smooth',block:'center'});$('mapCargo')?.focus({preventScroll:true})});return}
- const forms={weight:'weightForm',hours:'hoursForm',fuel:'fuelForm',devices:'deviceForm',contractors:'contractorForm',rates:'rateForm',pellas:'pellaForm',basecategories:'baseCategoryForm',users:'userForm'};
+ const forms={weight:'weightForm',hours:'hoursForm',fuel:'fuelForm',finance:'financeForm',devices:'deviceForm',contractors:'contractorForm',rates:'rateForm',pellas:'pellaForm',basecategories:'baseCategoryForm',users:'userForm'};
  go(page);const id=forms[page],form=id?$(id):null;if(!form)return;
  if(page==='fuel')resetFuelForm();
+ else if(page==='finance'){form.reset();refreshDateControls()}
  else if(page==='weight')resetWeightForm();
  else if(page==='hours')resetHourForm();
  else if(page==='contractors')resetContractorForm();
@@ -1334,10 +1374,10 @@ function emptyRow(n){return '<tr><td colspan="'+n+'" class="empty">اطلاعا�
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let editingWeightId=null;
 function resetWeightForm(){editingWeightId=null;$('weightForm').reset();$('saveWeightBtn').textContent='ثبت و محاسبه عملیات';$('cancelWeightEdit').hidden=true;refreshDateControls()}
-$('weightForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:f.get('baseCategoryName'),weight:Number(f.get('weight')),services:Number(f.get('services'))};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
+$('weightForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),operationTime:f.get('operationTime')||null,deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:'',workGroup:f.get('cargoType'),cargoType:f.get('cargoType'),origin:f.get('origin'),pella:f.get('pella'),destination:f.get('destination'),weight:Number(f.get('weight')),services:1};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
 $('fuelForm').addEventListener('submit',async e=>{
- e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),purchase:Number(f.get('purchase')),consumption:Number(f.get('consumption'))};
- if(payload.purchase<0||payload.consumption<0||(payload.purchase===0&&payload.consumption===0))return toast('خرید و مصرف را معتبر وارد کنید؛ حداقل یکی باید بیشتر از صفر باشد.');
+ e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),fuelType:f.get('fuelType'),purchase:0,consumption:Number(f.get('consumption'))};
+ if(payload.consumption<=0)return toast('مقدار مصرف باید بیشتر از صفر باشد.');
  try{
   await api(editingFuelId?'/api/operations/fuel/'+editingFuelId:'/api/operations/fuel',{method:editingFuelId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   toast(editingFuelId?'گردش سوخت ویرایش شد.':'گردش سوخت ثبت شد.');resetFuelForm();await loadFuel();
@@ -1345,7 +1385,7 @@ $('fuelForm').addEventListener('submit',async e=>{
 });
 let editingHourId=null;
 function resetHourForm(){editingHourId=null;$('hoursForm').reset();$('saveHourBtn').textContent='ثبت ساعات کارکرد';$('cancelHourEdit').hidden=true;refreshDateControls()}
-$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:Number(f.get('regularHours')),overtimeHours:Number(f.get('overtimeHours'))};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
+$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),start=f.get('startTime'),end=f.get('endTime'),breakHours=Number(f.get('breakHours')||0);let total=0;if(start&&end){const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);total=(eh*60+em-sh*60-sm)/60;if(total<0)total+=24;if(breakHours>total)return toast('مدت توقف نمی‌تواند از کل بازه بیشتر باشد.');total=Math.max(0,total-breakHours)}const payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:total,overtimeHours:0,startTime:start||null,endTime:end||null,breakHours,workType:f.get('workType'),isApproved:f.get('isApproved')==='true',notes:f.get('notes')};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
 $('deviceIdentityMode').addEventListener('change',e=>{
  const byPlate=e.target.value==='plate';
  $('deviceNameField').style.display=byPlate?'none':'';
@@ -1472,8 +1512,8 @@ async function editWeightOperation(id){
  try{
   const x=await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
   editingWeightId=id;go('weight');
-  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.baseCategoryName.value=x.baseCategoryName||'';
-  f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);f.elements.services.value=x.services;
+  f.elements.operationDate.value=x.operationDate;f.elements.operationTime.value=x.operationTime||'';f.elements.deviceCode.value=x.deviceCode;f.elements.cargoType.value=x.cargoType||x.workGroup||'';f.elements.origin.value=x.origin||'';f.elements.pella.value=x.pella||'';f.elements.destination.value=x.destination||'';
+  f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);
   refreshDateControls();$('saveWeightBtn').textContent='ذخیره تغییرات';$('cancelWeightEdit').hidden=false;
   f.scrollIntoView({behavior:'smooth',block:'center'});
  }catch(err){toast(err.message)}
@@ -1502,12 +1542,19 @@ async function editFuel(id){
  f.dataset.loading='true';controls.forEach(el=>el.disabled=true);
  try{
   const x=await api('/api/operations/fuel').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
-  editingFuelId=id;f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.purchase.value=x.purchase;f.elements.consumption.value=x.consumption;
+  editingFuelId=id;f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.fuelType.value=x.fuelType||'سوخت دولتی از شرکت نفت';f.elements.consumption.value=x.consumption;
   refreshDateControls();$('saveFuelBtn').textContent='ذخیره تغییرات';$('cancelFuelEdit').style.display='';
   f.scrollIntoView({behavior:'smooth',block:'center'});
  }catch(err){toast(err.message)}
  finally{f.dataset.loading='false';controls.forEach(el=>el.disabled=false)}
 }
+
+async function loadFuelInventory(){try{const rows=await api('/api/fuel/inventory');$('fuelInventoryRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.fuelType)+'</td><td>'+fmt(x.purchased)+'</td><td>'+fmt(x.consumed)+'</td><td><b>'+fmt(x.balance)+'</b></td></tr>').join('')}catch(e){toast(e.message)}}
+async function loadFuelPurchases(){try{const rows=await api('/api/fuel/purchases');$('fuelPurchaseRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.operationDate))+'</td><td>'+esc(x.fuelType)+'</td><td>'+fmt(x.quantity)+'</td><td>'+fmtMoney(x.totalAmount)+'</td><td>'+esc(x.supplier||'—')+'</td><td>'+esc(x.invoiceNumber||'—')+'</td></tr>').join('')||emptyRow(6)}catch(e){toast(e.message)}}
+$('fuelPurchaseForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),fuelType:f.get('fuelType'),quantity:Number(f.get('quantity')),unitPrice:Number(f.get('unitPrice')),supplier:f.get('supplier'),invoiceNumber:f.get('invoiceNumber'),notes:f.get('notes')};try{await post('/api/fuel/purchases',payload);e.target.reset();refreshDateControls();toast('ورود سوخت به مخزن ثبت شد.');await Promise.all([loadFuelInventory(),loadFuelPurchases()])}catch(err){toast(err.message)}});
+async function loadFinance(){try{const [rows,summary]=await Promise.all([api('/api/finance/transactions'),api('/api/finance/summary')]);$('financeIncome').textContent=fmtMoney(summary.income);$('financeExpense').textContent=fmtMoney(summary.expense);$('financeBalance').textContent=fmtMoney(summary.balance);$('financeRows').innerHTML=rows.map(x=>'<tr><td>'+esc(dateFmt(x.transactionDate))+'</td><td><span class="pill">'+(x.direction==='income'?'دریافت':'پرداخت')+'</span></td><td>'+esc(x.category)+'</td><td>'+fmtMoney(x.amount)+'</td><td>'+esc(x.party||'—')+'</td><td>'+esc(x.account||'—')+'</td><td>'+esc(x.description||'—')+'</td></tr>').join('')||emptyRow(7)}catch(e){toast(e.message)}}
+$('financeForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={transactionDate:f.get('transactionDate'),direction:f.get('direction'),category:f.get('category'),amount:Number(f.get('amount')),party:f.get('party'),account:f.get('account'),reference:f.get('reference'),description:f.get('description')};try{await post('/api/finance/transactions',payload);e.target.reset();refreshDateControls();toast('تراکنش مالی ثبت شد.');await loadFinance()}catch(err){toast(err.message)}});
+
 async function loadHours(){try{const q=new URLSearchParams();if($('hourFrom')?.value)q.set('from',$('hourFrom').value);if($('hourTo')?.value)q.set('to',$('hourTo').value);hourRowsData=await api('/api/operations/hours?'+q+'&_refresh='+Date.now());filterHourRows();return true}catch(e){toast('دریافت دوباره ساعات کارکرد ناموفق بود: '+e.message);return false}}
 async function refreshHours(button){const old=button?.textContent;if(button){button.disabled=true;button.textContent='در حال دریافت...'}try{if(await loadHours())toast('سوابق ساعات از سرور به‌روزرسانی شد.')}finally{if(button){button.disabled=false;button.textContent=old||'به‌روزرسانی'}}}
 async function editHourOperation(id){
@@ -1516,7 +1563,7 @@ async function editHourOperation(id){
  try{
   const x=await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
   editingHourId=id;go('hours');
-  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.regularHours.value=x.regularHours;f.elements.overtimeHours.value=x.overtimeHours;
+  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.startTime.value=x.startTime||'';f.elements.endTime.value=x.endTime||'';f.elements.breakHours.value=x.breakHours||0;f.elements.workType.value=x.workType||'';f.elements.isApproved.value=String(!!x.isApproved);f.elements.notes.value=x.notes||'';
   refreshDateControls();$('saveHourBtn').textContent='ذخیره تغییرات';$('cancelHourEdit').hidden=false;
   f.scrollIntoView({behavior:'smooth',block:'center'});
  }catch(err){toast(err.message)}
@@ -1526,7 +1573,7 @@ function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase()
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
-async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
+async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);setDataOptions('weightPella','انتخاب پله',activePellas,x=>x.name,x=>x.name);$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
 function resetPellaForm(){editingPellaId=null;$('pellaForm').reset();$('savePellaBtn').textContent='ثبت پله';$('cancelPellaEdit').style.display='none'}
 function editPella(id){const x=pellas.find(y=>y.id===id);if(!x)return;editingPellaId=id;$('pellaName').value=x.name;$('savePellaBtn').textContent='ذخیره تغییرات';$('cancelPellaEdit').style.display=''}
 async function setPellaStatus(id,isActive){try{await api('/api/pellas/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadPellas();toast(isActive?'پله فعال شد.':'پله غیرفعال شد؛ سوابق قبلی بدون تغییر می‌مانند.')}catch(e){toast(e.message)}}
