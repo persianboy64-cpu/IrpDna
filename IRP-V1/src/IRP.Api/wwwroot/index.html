@@ -287,6 +287,16 @@ button,input,select,textarea{font-family:var(--ui-font)}
 @media(max-width:1000px){.arya-dashboard-footer{font-size:9px;padding:10px 12px}}
 @media(max-width:900px){.layout:has(#page-dashboard.active){display:grid;grid-template-columns:1fr}.layout:has(#page-dashboard.active)>.sidebar{display:flex}.layout:has(#page-dashboard.active)>.main>.topbar{display:flex}}
 
+
+/* In-app dialog surface: avoids separate Windows/WebView popup windows. */
+.app-dialog-backdrop{position:fixed;inset:0;z-index:10050;background:rgba(10,18,32,.42);display:grid;place-items:center;padding:18px}
+.app-dialog-backdrop[hidden]{display:none}
+.app-dialog{width:min(440px,calc(100vw - 32px));background:var(--panel,var(--surface));color:var(--ink);border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.24);padding:20px;direction:rtl}
+.app-dialog h3{margin:0 0 12px;font-size:15px}
+.app-dialog-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:13px;max-height:45vh;overflow:auto}
+.app-dialog input{width:100%;margin-top:14px;min-height:42px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--ink);direction:rtl}
+.app-dialog-actions{display:flex;gap:8px;justify-content:flex-start;margin-top:18px}
+.app-dialog-actions button{min-width:82px}
 </style>
 <style id="arya-ui-refinements">
 .sidebar-collapse{margin-inline-start:auto;width:30px;height:30px;flex:0 0 30px;border:0;background:transparent;color:#dce7f8;font-size:22px;line-height:1;border-radius:7px;cursor:pointer}.sidebar-collapse:hover{background:#ffffff14}
@@ -799,7 +809,14 @@ button,input,select,textarea{font-family:var(--ui-font)}
 </main>
 </div>
 <div id="datePickerPopup" class="date-picker-popup hidden" role="dialog" aria-label="انتخاب تاریخ"></div>
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>\n<div id="appDialogBackdrop" class="app-dialog-backdrop" hidden>
+ <section class="app-dialog" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+  <h3 id="appDialogTitle">پیام سامانه</h3><div id="appDialogMessage" class="app-dialog-message"></div>
+  <input id="appDialogInput" type="text" autocomplete="off" hidden>
+  <div class="app-dialog-actions"><button id="appDialogCancel" class="btn ghost" type="button" hidden>انصراف</button><button id="appDialogOk" class="btn" type="button">تأیید</button></div>
+ </section>
+</div>
+
 <script>
 'use strict';
 let deferredInstallPrompt=null;
@@ -1199,6 +1216,33 @@ document.addEventListener('submit',e=>{
 },true);
 const post=(path,data)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 function toast(msg){$('toast').className='toast';$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
+let appDialogResolver=null;
+function closeAppDialog(value){
+ const back=$('appDialogBackdrop');if(back.hidden)return;
+ back.hidden=true;const resolve=appDialogResolver;appDialogResolver=null;if(resolve)resolve(value);
+}
+function showAppDialog({title='پیام سامانه',message='',mode='notice',defaultValue=''}={}){
+ const back=$('appDialogBackdrop'),input=$('appDialogInput'),cancel=$('appDialogCancel'),ok=$('appDialogOk');
+ if(appDialogResolver)closeAppDialog(mode==='confirm'?false:null);
+ $('appDialogTitle').textContent=title;$('appDialogMessage').textContent=String(message);
+ input.hidden=mode!=='prompt';input.value=defaultValue||'';
+ cancel.hidden=mode==='notice';ok.textContent=mode==='confirm'?'ادامه':'تأیید';cancel.textContent='انصراف';
+ back.hidden=false;
+ return new Promise(resolve=>{
+  appDialogResolver=resolve;
+  ok.onclick=()=>closeAppDialog(mode==='confirm'?true:mode==='prompt'?input.value:true);
+  cancel.onclick=()=>closeAppDialog(mode==='confirm'?false:null);
+  back.onclick=e=>{if(e.target===back)closeAppDialog(mode==='confirm'?false:null)};
+  const key=e=>{if(back.hidden)return;if(e.key==='Escape'){e.preventDefault();closeAppDialog(mode==='confirm'?false:null)}else if(e.key==='Enter'&&mode==='prompt'){e.preventDefault();closeAppDialog(input.value)}};
+  back._keyHandler=key;document.addEventListener('keydown',key,{once:false});
+  const done=appDialogResolver;const wrapped=value=>{document.removeEventListener('keydown',key);resolve(value)};
+  appDialogResolver=wrapped;
+  setTimeout(()=>mode==='prompt'?input.focus():ok.focus(),0);
+ });
+}
+function appConfirm(message,title='تأیید عملیات'){return showAppDialog({title,message,mode:'confirm'})}
+function appPrompt(message,defaultValue='',title='ورودی اطلاعات'){return showAppDialog({title,message,mode:'prompt',defaultValue})}
+function appNotice(message,title='پیام سامانه'){return showAppDialog({title,message,mode:'notice'})}
 let settingsUndoActions=[],settingsUndoTimer=null,settingsUndoTicker=null,settingsUndoDeadline=0;
 let undoDurationSeconds=Math.min(30,Math.max(3,Number(localStorage.getItem('irp_settings_undo_seconds')||8)));
 function updateUndoToast(){const left=Math.max(0,Math.ceil((settingsUndoDeadline-Date.now())/1000));const count=$('undoCountdown');if(count)count.textContent=left+' ثانیه';if(left<=0)clearSettingsUndo()}
@@ -1440,7 +1484,7 @@ async function manageDropdownOption(select,action,item,value){
  }
  if(action==='edit'&&kind==='device'){editDevice(Number(item.id));return}
  if(action==='edit'&&kind==='contractor'){editContractor(Number(item.id));return}
- if(action==='delete'&&!confirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;
+ if(action==='delete'&&!await appConfirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;
  try{
   if(action==='add'&&kind==='device'){quickAdd('devices');const field=$('deviceForm')?.elements?.name;if(field)field.value=value;return}
   if(action==='add'&&kind==='contractor'){quickAdd('contractors');const field=$('contractorForm')?.elements?.name;if(field)field.value=value;return}
@@ -1492,7 +1536,7 @@ async function setContractorStatus(id,isActive){const effectiveFrom=$('contracto
 async function loadContractors(){try{contractors=await api('/api/contractors');setDataOptions('deviceContractor','بدون پیمانکار',contractors.filter(c=>c.isActive),c=>c.id,c=>c.name,'contractor');$('contractorRows').innerHTML=contractors.map(c=>{const period=(c.contractStartDate?dateFmt(c.contractStartDate):'—')+' تا '+(c.contractEndDate?dateFmt(c.contractEndDate):'—');return '<tr><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td>'+esc(c.nationalId||'—')+'</td><td>'+esc(period)+'</td><td><span class="pill">'+(c.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editContractor('+c.id+')">ویرایش</button> <button class="btn '+(c.isActive?'danger':'')+'" onclick="setContractorStatus('+c.id+','+(!c.isActive)+')">'+(c.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button> <button class="btn ghost" onclick="deleteItem(\'/api/contractors/'+c.id+'\',\'پیمانکار\',loadContractors)">حذف</button></td></tr>'}).join('')||emptyRow(7)}catch(e){toast(e.message)}}
 let cachedRates=[];
 async function loadRates(){try{cachedRates=await api('/api/rates');$('rateRows').innerHTML=cachedRates.map(x=>'<tr><td>'+esc(dateFmt(x.effectiveDate))+'</td><td>'+(x.deviceCode?esc(x.deviceCode):'<span class="pill blue">عمومی</span>')+'</td><td>'+esc(x.rateType)+'</td><td>'+fmtMoney(x.amount)+'</td><td><button class="btn ghost" onclick="editRate('+x.id+')">ویرایش</button> <button class="btn ghost" onclick="deleteItem(\'/api/rates/'+x.id+'\',\'تعرفه\',loadRates)">حذف</button></td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
-async function deleteItem(path,label,refresh){if(!confirm('حذف دائمی '+label+' انجام شود؟'))return;try{await api(path,{method:'DELETE'});await refresh();await loadSummary();toast(label+' حذف شد و فهرست به‌روزرسانی شد.')}catch(e){toast('حذف '+label+' انجام نشد: '+e.message)}}
+async function deleteItem(path,label,refresh){if(!await appConfirm('حذف دائمی '+label+' انجام شود؟'))return;try{await api(path,{method:'DELETE'});await refresh();await loadSummary();toast(label+' حذف شد و فهرست به‌روزرسانی شد.')}catch(e){toast('حذف '+label+' انجام نشد: '+e.message)}}
 function editDevice(id){const d=devices.find(x=>x.id===id);if(!d)return;editingDeviceId=id;const f=$('deviceForm');for(const k of ['code','name','identityMode','licensePlate','type','workRole','ownerName'])f.elements[k].value=d[k]||'';f.elements.contractorId.value=d.contractorId||'';$('deviceIdentityMode').dispatchEvent(new Event('change'));f.scrollIntoView({behavior:'smooth',block:'center'});f.querySelector('button[type=submit]').textContent='ذخیره تغییرات'}
 async function setDeviceStatus(id,isActive){try{await api('/api/devices/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadDevices();toast(isActive?'دستگاه فعال شد.':'دستگاه غیرفعال شد.')}catch(e){toast(e.message)}}
 function editRate(id){const x=cachedRates.find(r=>r.id===id);if(!x)return;editingRateId=id;const f=$('rateForm');f.elements.effectiveDate.value=x.effectiveDate;refreshDateControls();f.elements.deviceCode.value=x.deviceCode;f.elements.rateType.value=x.rateType;f.elements.amount.value=companySettings?.currencyUnit==='toman'?x.amount/10:x.amount;f.querySelector('button[type=submit]').textContent='ذخیره تغییرات';f.scrollIntoView({behavior:'smooth',block:'center'})}
@@ -1586,7 +1630,7 @@ function filterUnifiedHistory(){
 function sortUnifiedHistory(key){if(historySortKey===key)historySortDesc=!historySortDesc;else{historySortKey=key;historySortDesc=true}filterUnifiedHistory()}
 function changeUnifiedHistoryPage(delta){historyPage=Math.max(0,Math.min(Math.ceil(filteredHistoryRows.length/historyPageSize)-1,historyPage+delta));renderUnifiedHistory()}
 function resetUnifiedHistoryFilters(){['historySearch','historyType','historyAction','historyFrom','historyTo'].forEach(id=>{const el=$(id);if(el)el.value=''});refreshDateControls();filterUnifiedHistory()}
-function showHistoryDiff(id){
+async function showHistoryDiff(id){
  const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row)return;
  const before=historySnapshot({...row,afterJson:null}),after=historySnapshot(row);
  const keys=[...new Set([...Object.keys(before),...Object.keys(after)])];
@@ -1700,7 +1744,7 @@ async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').v
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
 async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');setDataOptions('weightPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> '+(x.canDelete?'<button class="btn ghost pella-delete" title="حذف پله" aria-label="حذف پله" onclick="deletePella('+x.id+')">×</button>':'')+' <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
-async function deletePella(id){const item=pellas.find(x=>x.id===id);if(!item||!item.canDelete)return;if(!confirm('پله «'+item.name+'» حذف شود؟'))return;try{await api('/api/pellas/'+id,{method:'DELETE'});await loadPellas();toast('پله حذف شد.')}catch(e){toast(e.message||'حذف پله انجام نشد.')}}
+async function deletePella(id){const item=pellas.find(x=>x.id===id);if(!item||!item.canDelete)return;if(!await appConfirm('پله «'+item.name+'» حذف شود؟'))return;try{await api('/api/pellas/'+id,{method:'DELETE'});await loadPellas();toast('پله حذف شد.')}catch(e){toast(e.message||'حذف پله انجام نشد.')}}
 function resetPellaForm(){editingPellaId=null;$('pellaForm').reset();$('savePellaBtn').textContent='ثبت پله';$('cancelPellaEdit').style.display='none'}
 function editPella(id){const x=pellas.find(y=>y.id===id);if(!x)return;editingPellaId=id;$('pellaName').value=x.name;$('savePellaBtn').textContent='ذخیره تغییرات';$('cancelPellaEdit').style.display=''}
 async function setPellaStatus(id,isActive){try{await api('/api/pellas/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadPellas();toast(isActive?'پله فعال شد.':'پله غیرفعال شد؛ سوابق قبلی بدون تغییر می‌مانند.')}catch(e){toast(e.message)}}
@@ -1736,7 +1780,7 @@ async function exportContractorMonthlyXlsx(){
  }catch(e){toast(e.message)}
 }
 async function loadBaseCategoryReport(){try{const q=new URLSearchParams();if($('reportFrom')?.value)q.set('from',$('reportFrom').value);if($('reportTo')?.value)q.set('to',$('reportTo').value);const rows=await api('/api/reports/base-categories'+(q.size?'?'+q:''));$('baseCategoryReportRows').innerHTML=rows.map(x=>'<tr><td>'+esc(x.category||'بدون دسته‌بندی')+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtMoney(x.amount)+'</td><td>'+fmt(x.rows)+'</td></tr>').join('')||emptyRow(5)}catch(e){toast(e.message)}}
-async function deleteBaseMapping(id){if(!confirm('نگاشت انتخاب‌شده حذف شود؟'))return;try{await api('/api/base-mappings/'+id,{method:'DELETE'});await loadBaseMappings()}catch(e){toast(e.message)}}
+async function deleteBaseMapping(id){if(!await appConfirm('نگاشت انتخاب‌شده حذف شود؟'))return;try{await api('/api/base-mappings/'+id,{method:'DELETE'});await loadBaseMappings()}catch(e){toast(e.message)}}
 async function previewScaleXlsx(){
  const f=$('xlsxFile').files[0];if(!f)return toast('ابتدا فایل صفحه‌گسترده را انتخاب کنید.');
  try{const fd=new FormData();fd.append('file',f);const r=await fetchWithTimeout('/api/import/scale-preview-xlsx',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd},60000);const x=await r.json();if(!r.ok)throw new Error(x.message||'اعتبارسنجی فایل ناموفق بود.');scaleImportDevices=x.devices||[];pellas=(x.pellas||[]).map(name=>({name}));baseMappings=await api('/api/base-mappings');renderScalePreview(x);toast('اطلاعات بارگذاری شد؛ ردیف‌های معتبر: '+fmt(x.ready)+' از '+fmt(x.total))}
