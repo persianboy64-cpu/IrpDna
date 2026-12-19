@@ -48,8 +48,8 @@ try {
         New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
         Copy-Item $file $dest
       }
-      $manifest = [ordered]@{ Files=$changed; Deleted=$deleted } | ConvertTo-Json -Depth 8
-      Set-Content -Path (Join-Path $stage 'arya-delta.json') -Value $manifest -Encoding UTF8
+      $manifest = [ordered]@{ Files=@($changed); Deleted=@($deleted) } | ConvertTo-Json -Depth 8
+      Set-Content -Path (Join-Path $stage 'arya-delta.json') -Value $manifest -Encoding utf8NoBOM
       Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $deltaPath -CompressionLevel Optimal
       if ((Get-Item $deltaPath).Length -lt ((Get-Item $payload).Length * 0.8)) { $deltaReady = $true }
     }
