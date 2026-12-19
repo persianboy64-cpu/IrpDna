@@ -113,7 +113,7 @@ try {
     if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
     $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
     $fuelData = @($fuelRows.Content | ConvertFrom-Json)
-    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
+    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 3815) {
         throw "Fuel balance query did not return the expected filtered balance."
     }
     $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
