@@ -448,7 +448,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><div class="notice">نرخ معتبر بر اساس تاریخ عملیات و تعرفه اختصاصی دستگاه یا تعرفه عمومی محاسبه می‌شود.</div>
     <form id="weightForm"><div class="form-grid">
      <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="date-field-1Display" class="date-display" data-date-key="date-field-1" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-1" data-date-required="true"></span></div>
-     <div class="field"><label>ساعت</label><input name="operationTime" type="time" required></div>
+     <div class="field"><label>ساعت</label><input name="operationTime" type="text" inputmode="decimal" data-time-entry="true" placeholder="مثلاً ۱ یا ۱.۱ یا ۱.۱.۱" autocomplete="off" required></div>
      <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="weightDevice" required><option value="">انتخاب کد دستگاه</option></select></div>
      <div class="field"><label>نوع بار</label><input name="cargoType" maxlength="200" required placeholder="مثلاً کلینکر"></div>
      <div class="field"><label id="weightInputLabel">وزن (تن)</label><input name="weight" type="number" min="0" step="0.001" required></div>
@@ -467,8 +467,8 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <div class="panel"><form id="hoursForm"><div class="form-grid">
     <div class="field"><label>تاریخ</label><span class="date-control"><input type="text" id="date-field-2Display" class="date-display" data-date-key="date-field-2" readonly placeholder="انتخاب تاریخ" required><input type="hidden" name="operationDate" data-date-value="date-field-2" data-date-required="true"></span></div>
     <div class="field"><label>کد دستگاه</label><select name="deviceCode" id="hoursDevice" required><option value="">انتخاب دستگاه</option></select></div>
-    <div class="field"><label>شروع</label><input name="startTime" type="time" required></div>
-    <div class="field"><label>پایان</label><input name="endTime" type="time" required></div>
+    <div class="field"><label>شروع</label><input name="startTime" type="text" inputmode="decimal" data-time-entry="true" placeholder="مثلاً ۱ یا ۱.۱ یا ۱.۱.۱" autocomplete="off" required></div>
+    <div class="field"><label>پایان</label><input name="endTime" type="text" inputmode="decimal" data-time-entry="true" placeholder="مثلاً ۱ یا ۱.۱ یا ۱.۱.۱" autocomplete="off" required></div>
     <div class="field"><label>توقف (ساعت)</label><input name="breakHours" type="number" min="0" step="0.25" value="0" required></div>
     <div class="field"><label>نوع کارکرد</label><input name="workType" maxlength="100" required placeholder="نوع کارکرد"></div>
     <div class="field"><label>تأیید</label><select name="isApproved"><option value="false">در انتظار تأیید</option><option value="true">تأیید شده</option></select></div>
@@ -688,6 +688,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
       <div class="field"><label>واحد وزن</label><select id="settingWeightUnit" name="weightUnit"><option value="ton">تن</option><option value="kg">کیلوگرم</option></select></div>
       <div class="field notranslate" translate="no"><label class="notranslate" translate="no">واحد پول</label><select id="settingCurrency" name="currencyUnit" lang="fa" dir="rtl" translate="no" class="notranslate"><option value="rial" lang="fa" translate="no">ریال</option><option value="toman" lang="fa" translate="no">تومان</option></select></div>
       <div class="field"><label>درصد حسن انجام کار</label><input id="settingRetention" name="retentionPercent" type="number" min="0" max="100" step="0.01" required></div>
+      <div class="field"><label>قالب نمایش ساعت</label><select id="settingTimeFormat" name="timeFormat"><option value="24">۲۴ ساعته</option><option value="12">۱۲ ساعته</option></select><small class="muted">این انتخاب روی همین دستگاه ذخیره می‌شود.</small></div>
      </div>
      <div class="notice" style="margin-top:18px">درصد حسن انجام کار در گزارش خالص و کسورات اعمال می‌شود. مقادیر مالی پایه در پایگاه داده به ریال نگهداری می‌شوند و انتخاب تومان صرفاً واحد نمایش است.</div>
      <p class="muted" style="font-size:11px;margin:12px 0 0">تغییرات پس از انتخاب یا ویرایش، به‌صورت خودکار ذخیره می‌شوند.</p>
@@ -1024,9 +1025,39 @@ function openDatePicker(input){activeDateInput=input;const hidden=document.query
 document.querySelectorAll('.date-display').forEach(input=>{input.removeAttribute('readonly');input.setAttribute('inputmode','numeric');input.setAttribute('placeholder','۱۴۰۵/۰۱/۰۱');const wrap=input.parentElement;if(!wrap.querySelector('.date-open-btn')){const btn=document.createElement('button');btn.type='button';btn.className='date-open-btn';btn.textContent='▦';btn.setAttribute('aria-label','باز کردن تقویم');btn.addEventListener('click',()=>openDatePicker(input));wrap.appendChild(btn)}/* Open calendar only through the dedicated icon. */input.addEventListener('change',()=>{const hidden=document.querySelector('[data-date-value="'+input.dataset.dateKey+'"]'),iso=parseManualDate(input.value);if(!input.value.trim()){if(hidden)hidden.value='';return}if(!iso){input.setCustomValidity('تاریخ شمسی را به صورت سال/ماه/روز وارد کنید.');input.reportValidity();return}input.setCustomValidity('');if(hidden){hidden.value=iso;hidden.dispatchEvent(new Event('change',{bubbles:true}))}input.value=jalaliInputValue(iso)});input.addEventListener('blur',()=>{if(input.value.trim()&&!parseManualDate(input.value)){input.setCustomValidity('تاریخ معتبر نیست؛ نمونه: ۱۴۰۵/۰۱/۰۱');input.reportValidity()}else input.setCustomValidity('')})});
 document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e.target.closest('.date-display'))datePopup.classList.add('hidden')});
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
-document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
+document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(()=>{refreshDateControls();form.querySelectorAll('[data-time-entry]').forEach(el=>{delete el.dataset.timeCanonical;el.setCustomValidity('')})},0)));
 
 // Minimal inline clear controls for text, number, time and date fields.
+// Time entry accepts hour, hour.minute, or hour.minute.second.
+const ARYA_TIME_FORMAT_KEY='arya_time_format';
+function getTimeFormat(){return localStorage.getItem(ARYA_TIME_FORMAT_KEY)==='12'?'12':'24'}
+function normalizeTimeDigits(value){return String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))}
+function parseTimeEntry(value){
+ const raw=normalizeTimeDigits(value).trim().replace(/:/g,'.');
+ if(!raw)return null;
+ const parts=raw.split('.');
+ if(parts.length<1||parts.length>3||parts.some(x=>x===''||!/^\\d{1,2}$/.test(x)))throw new Error('ساعت را به شکل ساعت، ساعت.دقیقه یا ساعت.دقیقه.ثانیه وارد کنید.');
+ let [h,m=0,sec=0]=parts.map(Number);
+ if(m>59||sec>59)throw new Error('دقیقه و ثانیه باید بین ۰ تا ۵۹ باشند.');
+ if(getTimeFormat()==='12'){if(h<1||h>12)throw new Error('در حالت ۱۲ ساعته، ساعت باید بین ۱ تا ۱۲ باشد.');if(h===12)h=0;}
+ else if(h>23)throw new Error('ساعت باید بین ۰ تا ۲۳ باشد.');
+ return [h,m,sec].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function formatTimeEntry(value){
+ if(!value)return '';
+ const m=String(value).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);if(!m)return value;
+ let h=Number(m[1]),minute=m[2],second=m[3]||'00';
+ if(getTimeFormat()==='12'){h=h%12||12;}
+ return [String(h).padStart(2,'0'),minute,second].join('.');
+}
+function prepareTimeEntries(){
+ document.querySelectorAll('[data-time-entry="true"]').forEach(el=>{
+  if(el.dataset.timeEntryReady)return;el.dataset.timeEntryReady='1';
+  el.addEventListener('blur',()=>{if(!el.value.trim())return;try{const v=parseTimeEntry(el.value);el.dataset.timeCanonical=v;el.value=formatTimeEntry(v);el.setCustomValidity('')}catch(e){el.setCustomValidity(e.message)}});
+  el.addEventListener('focus',()=>{if(el.dataset.timeCanonical)el.value=formatTimeEntry(el.dataset.timeCanonical)});
+ });
+}
+function readTimeEntry(el){if(!el||!el.value.trim())return null;return parseTimeEntry(el.value)}
 function clearControlValue(control){
  if(!control)return;
  if(control.matches('.date-display')){
@@ -1034,14 +1065,14 @@ function clearControlValue(control){
   control.value='';control.setCustomValidity('');if(hidden){hidden.value='';hidden.dispatchEvent(new Event('change',{bubbles:true}))}
   control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
  }else{
-  control.value='';control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+  control.value='';delete control.dataset.timeCanonical;control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
  }
  control.focus();
 }
 function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
 function attachClearButton(control){
  if(!control||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
- const date=control.matches('.date-display');const time=control.type==='time';const text=control.tagName==='TEXTAREA'||['text','number','search','email','tel','url','date','time'].includes(control.type);
+ const date=control.matches('.date-display');const time=control.type==='time'||control.dataset.timeEntry==='true';const text=control.tagName==='TEXTAREA'||['text','number','search','email','tel','url','date','time'].includes(control.type);
  if(!date&&!time&&!text)return;
  const host=date?control.parentElement:control.closest('.field');
  if(!host)return;
@@ -1373,6 +1404,8 @@ async function loadSettings(){
   normalizeCurrencyOptions();
   if(document.activeElement!==$('settingCurrency'))$('settingCurrency').value=companySettings.currencyUnit||'rial';
   if(document.activeElement!==$('settingRetention'))$('settingRetention').value=companySettings.retentionPercent??10;
+  const timeFormat=$('settingTimeFormat');if(timeFormat&&document.activeElement!==timeFormat)timeFormat.value=getTimeFormat();
+  prepareTimeEntries();
   refreshDateControls();
   $('settingsUpdated').textContent=companySettings.updatedAtUtc?'آخرین ذخیره: '+new Date(companySettings.updatedAtUtc).toLocaleString('fa-IR-u-nu-arabext'):'تنظیمات پیش‌فرض';
  }catch(e){toast(e.message)}
@@ -1383,6 +1416,9 @@ let companySettingsSaveQueue=Promise.resolve(),companySettingsInputTimer=null;
 async function writeCompanySettings(value){const saved=await api('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(companySettingsPayload(value))});companySettings=saved;await loadSettings();await loadSummary()}
 function scheduleCompanySettingsSave(){clearTimeout(companySettingsInputTimer);companySettingsInputTimer=setTimeout(()=>{companySettingsSaveQueue=companySettingsSaveQueue.then(async()=>{const before=companySettingsPayload(companySettings||{}),next=readCompanySettingsForm();if(JSON.stringify(before)===JSON.stringify(next))return;try{await writeCompanySettings(next);queueSettingsUndo('تنظیمات شرکت',()=>writeCompanySettings(before))}catch(err){await loadSettings();toast('ذخیره تنظیمات انجام نشد: '+err.message)}}).catch(err=>toast(err.message))},350)}
 $('settingsForm').addEventListener('submit',e=>e.preventDefault());
+$('settingTimeFormat').value=getTimeFormat();
+$('settingTimeFormat').addEventListener('change',()=>{localStorage.setItem(ARYA_TIME_FORMAT_KEY,$('settingTimeFormat').value==='12'?'12':'24');document.querySelectorAll('[data-time-entry="true"]').forEach(el=>{if(el.dataset.timeCanonical)el.value=formatTimeEntry(el.dataset.timeCanonical)});toast('قالب نمایش ساعت ذخیره شد.');});
+
 ['settingCompanyName','settingLanguage','settingCalendar','settingWeightUnit','settingCurrency','settingRetention'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('change',scheduleCompanySettingsSave);if(el.matches('input'))el.addEventListener('input',scheduleCompanySettingsSave)});
 ['uiFontFamily','uiFontSize','uiAnimationStyle','uiAnimationSpeed'].forEach(id=>$(id)?.addEventListener('change',saveUiPreferences));
 $('settingUndoSeconds')?.addEventListener('change',()=>{const before=undoDurationSeconds;undoDurationSeconds=Number($('settingUndoSeconds').value)||8;localStorage.setItem('irp_settings_undo_seconds',String(undoDurationSeconds));queueSettingsUndo('مهلت بازگردانی',()=>{undoDurationSeconds=before;localStorage.setItem('irp_settings_undo_seconds',String(before));$('settingUndoSeconds').value=String(before)})});
@@ -1463,7 +1499,7 @@ function emptyRow(n){return '<tr><td colspan="'+n+'" class="empty">اطلاعا�
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 let editingWeightId=null;
 function resetWeightForm(){editingWeightId=null;$('weightForm').reset();$('saveWeightBtn').textContent='ثبت و محاسبه عملیات';$('cancelWeightEdit').hidden=true;refreshDateControls()}
-$('weightForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),operationTime:f.get('operationTime')||null,deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:'',workGroup:f.get('cargoType'),cargoType:f.get('cargoType'),origin:f.get('origin'),pella:f.get('pella'),destination:f.get('destination'),weight:Number(f.get('weight')),services:1};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
+$('weightForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target);let operationTime=null;try{operationTime=readTimeEntry(e.target.elements.operationTime)}catch(err){e.target.elements.operationTime.setCustomValidity(err.message);e.target.elements.operationTime.reportValidity();return}const payload={operationDate:f.get('operationDate'),operationTime,deviceCode:f.get('deviceCode'),baseName:'',baseCategoryName:'',workGroup:f.get('cargoType'),cargoType:f.get('cargoType'),origin:f.get('origin'),pella:f.get('pella'),destination:f.get('destination'),weight:Number(f.get('weight')),services:1};try{const x=await api(editingWeightId?'/api/operations/weight/'+editingWeightId:'/api/operations/weight',{method:editingWeightId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingWeightId?'عملیات وزنی ویرایش شد.':'عملیات ثبت شد؛ مبلغ محاسبه‌شده: '+fmtMoney(x.amount)+' '+moneyUnit());resetWeightForm();await Promise.all([loadSummary(),loadRecords()])}catch(err){toast(err.message)}});
 $('fuelForm').addEventListener('submit',async e=>{
  e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),fuelType:f.get('fuelType'),purchase:0,consumption:Number(f.get('consumption'))};
  if(payload.consumption<=0)return toast('مقدار مصرف باید بیشتر از صفر باشد.');
@@ -1474,7 +1510,7 @@ $('fuelForm').addEventListener('submit',async e=>{
 });
 let editingHourId=null;
 function resetHourForm(){editingHourId=null;$('hoursForm').reset();$('saveHourBtn').textContent='ثبت ساعات کارکرد';$('cancelHourEdit').hidden=true;refreshDateControls()}
-$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),start=f.get('startTime'),end=f.get('endTime'),breakHours=Number(f.get('breakHours')||0);let total=0;if(start&&end){const [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);total=(eh*60+em-sh*60-sm)/60;if(total<0)total+=24;if(breakHours>total)return toast('مدت توقف نمی‌تواند از کل بازه بیشتر باشد.');total=Math.max(0,total-breakHours)}const payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:total,overtimeHours:0,startTime:start||null,endTime:end||null,breakHours,workType:f.get('workType'),isApproved:f.get('isApproved')==='true',notes:f.get('notes')};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
+$('hoursForm').addEventListener('submit',async e=>{e.preventDefault();if(e.target.dataset.loading==='true')return;const f=new FormData(e.target),startInput=e.target.elements.startTime,endInput=e.target.elements.endTime,breakHours=Number(f.get('breakHours')||0);let start=null,end=null,total=0;try{start=readTimeEntry(startInput);end=readTimeEntry(endInput)}catch(err){const bad=startInput.value&&!start?startInput:endInput;bad.setCustomValidity(err.message);bad.reportValidity();return}if(start&&end){const toSeconds=v=>{const [h,m,sec]=v.split(':').map(Number);return h*3600+m*60+sec};total=(toSeconds(end)-toSeconds(start))/3600;if(total<0)total+=24;if(breakHours>total)return toast('مدت توقف نمی‌تواند از کل بازه بیشتر باشد.');total=Math.max(0,total-breakHours)}const payload={operationDate:f.get('operationDate'),deviceCode:f.get('deviceCode'),regularHours:total,overtimeHours:0,startTime:start,endTime:end,breakHours,workType:f.get('workType'),isApproved:f.get('isApproved')==='true',notes:f.get('notes')};try{await api(editingHourId?'/api/operations/hours/'+editingHourId:'/api/operations/hours',{method:editingHourId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingHourId?'ساعات کارکرد ویرایش شد.':'ساعات کارکرد با موفقیت ثبت شد.');resetHourForm();await Promise.all([loadSummary(),loadHours()])}catch(err){toast(err.message)}});
 $('deviceIdentityMode').addEventListener('change',e=>{
  const byPlate=e.target.value==='plate';
  $('deviceNameField').style.display=byPlate?'none':'';
