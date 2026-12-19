@@ -195,8 +195,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   publish-release:
-    # Publishing remains disabled until the user explicitly approves the final release.
-    if: false
+    # Publish only after a push to the approved Windows PostgreSQL release branch.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/windows-postgresql'
     needs: build-test-package
     runs-on: ubuntu-latest
     permissions:
