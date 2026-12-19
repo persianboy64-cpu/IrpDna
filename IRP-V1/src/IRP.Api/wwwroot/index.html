@@ -329,7 +329,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .irp-form-base .field input.irp-control-number{width:100%;max-width:100%;height:32px;min-height:32px;padding:0 5px;border:0!important;background:transparent!important;box-shadow:none!important;text-align:center;direction:ltr}
 .irp-form-base .field input.irp-control-time{width:120px;max-width:100%}
 .irp-form-base .field input.irp-control-short{width:170px;max-width:100%}
-.irp-form-base .date-control.irp-date-control{width:148px!important;max-width:100%!important;min-width:0!important;height:34px;min-height:34px;padding:0 3px;border:1px solid var(--line);border-radius:7px}
+.irp-form-base .date-control.irp-date-control{width:138px!important;max-width:100%!important;min-width:0!important;height:34px;min-height:34px;padding:0 3px;border:1px solid var(--line);border-radius:7px}
 .irp-form-base .date-control .date-display{height:32px;min-height:32px;padding:0 30px 0 23px!important;font-size:11px!important;letter-spacing:0;white-space:nowrap}
 .irp-form-base .date-control .date-open-btn{width:22px;height:22px;min-height:22px;font-size:13px}
 .numeric-control-wrap{display:inline-flex;flex-direction:row;direction:rtl;align-items:stretch;vertical-align:middle;width:154px;max-width:100%;height:32px;min-height:32px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);overflow:hidden}
@@ -343,7 +343,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .numeric-control-wrap input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .irp-form-base .field:has(.numeric-control-wrap){min-width:0}
 @media(max-width:560px){
- .irp-form-base .date-control.irp-date-control{width:148px!important;max-width:100%!important}
+ .irp-form-base .date-control.irp-date-control{width:138px!important;max-width:100%!important}
  .irp-form-base .field input.irp-control-time{width:120px}
  .irp-form-base .field input.irp-control-short{width:160px}
  .numeric-control-wrap{width:150px}
@@ -1145,7 +1145,7 @@ function attachNumberControl(control){
  up.addEventListener('click',()=>{try{control.stepUp()}catch{}control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()});
  down.addEventListener('click',()=>{try{control.stepDown()}catch{}control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()});
  clear.addEventListener('click',()=>{clearControlValue(control);sync()});
- stepper.append(up,down);wrap.append(stepper,clear);control.dataset.numberControl='1';control.addEventListener('input',sync);control.addEventListener('change',sync);sync();
+ stepper.append(up,down);wrap.insertBefore(stepper,control);wrap.append(clear);control.dataset.numberControl='1';control.addEventListener('input',sync);control.addEventListener('change',sync);sync();
 }
 function attachClearButton(control){
  if(!control||control.type==='number'||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
