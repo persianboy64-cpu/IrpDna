@@ -10,6 +10,9 @@ using System.Text;
 using System.Net.Http.Json;
 using System.Reflection;
 
+if (args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+    return UpdaterSelfTest.Run();
+
 UpdaterDiagnostics.Start(args);
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 {
@@ -631,24 +634,9 @@ static bool CanWriteToDirectory(string directory)
     catch (IOException) { return false; }
 }
 
-static string SafeRelativePath(string value)
-{
-    if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("مسیر فایل در بسته خالی است.");
-    var normalized = value.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-    if (Path.IsPathRooted(normalized) || normalized.Split(Path.DirectorySeparatorChar).Any(x => x == ".." || x == ".") ||
-        normalized.Contains(':'))
-        throw new InvalidDataException("مسیر نامعتبر در بسته به‌روزرسانی وجود دارد.");
-    return normalized;
-}
+static string SafeRelativePath(string value) => UpdaterPackageRules.SafeRelativePath(value);
 
-static string SafeCombine(string root, string relative)
-{
-    var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-    var full = Path.GetFullPath(Path.Combine(fullRoot, relative));
-    if (!full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
-        throw new InvalidDataException("مسیر فایل از پوشه مقصد خارج می‌شود.");
-    return full;
-}
+static string SafeCombine(string root, string relative) => UpdaterPackageRules.SafeCombine(root, relative);
 
 sealed class DeltaManifest
 {
