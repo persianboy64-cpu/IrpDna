@@ -101,11 +101,15 @@ public sealed class MainWindow : Form
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            start.Environment["ASPNETCORE_URLS"] = _lanMode ? "http://0.0.0.0:5187" : LocalUrl;
+            var lanAddresses = _lanMode ? GetLanAddresses() : [];
+            var listenUrls = _lanMode
+                ? string.Join(";", new[] { LocalUrl }.Concat(lanAddresses.Select(address => "http://" + address + ":5187")))
+                : LocalUrl;
+            start.Environment["ASPNETCORE_URLS"] = listenUrls;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             start.Environment["IRP_STORAGE"] = "sqlite";
-            // Keep authentication disabled in the pre-release desktop build; the final release will restore it.
-            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "true";
+            // Windows builds must always use real per-user authentication. Preview bypass is reserved for the isolated hosted preview.
+            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "false";
             start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
@@ -193,7 +197,7 @@ public sealed class MainWindow : Form
 
             if (_lanMode)
             {
-                var addresses = GetLanAddresses();
+                var addresses = lanAddresses;
                 var message = addresses.Count == 0
                     ? "نشانی IPv4 شبکه پیدا نشد."
                     : string.Join(Environment.NewLine, addresses.Select(x => "http://" + x + ":5187"));
@@ -929,10 +933,25 @@ if ($LASTEXITCODE -le 7) {
     private static List<string> GetLanAddresses()
     {
         return NetworkInterface.GetAllNetworkInterfaces()
-            .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                n.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211)
             .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-            .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
-            .Select(a => a.Address.ToString()).Distinct().ToList();
+            .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                IsPrivateLanAddress(a.Address))
+            .Select(a => a.Address.ToString())
+            .Distinct()
+            .OrderBy(address => address, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static bool IsPrivateLanAddress(IPAddress address)
+    {
+        var bytes = address.GetAddressBytes();
+        if (IPAddress.IsLoopback(address) || bytes[0] == 169) return false;
+
+        return bytes[0] == 10 ||
+            (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+            (bytes[0] == 192 && bytes[1] == 168);
     }
 
     private async Task EnsureWebView2RuntimeAsync()

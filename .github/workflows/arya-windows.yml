@@ -85,10 +85,10 @@ jobs:
           3) برای دریافت WebView2 Runtime در اولین نصب، اتصال اینترنت لازم است. پس از نصب، اجرای آریا آفلاین خواهد بود.
           4) برای فعال‌کردن حالت میزبان شبکه محلی، در Command Prompt داخل پوشه برنامه دستور AryaContractorManagement.exe --lan را اجرا کنید. دستگاه‌های دیگر همان شبکه با آدرس نمایش‌داده‌شده و پورت 5187 متصل می‌شوند.
 
-          حالت نسخه آزمایشی:
-          برنامه بدون فرم ورود و مستقیماً وارد محیط می‌شود.
-          مدیریت کاربران و ورود با نام کاربری و رمز عبور در این نسخه غیرفعال است.
-          این محدودیت فقط برای نسخه آزمایشی است؛ نسخه نهایی با مدیریت کاربران و احراز هویت کامل منتشر خواهد شد.
+          امنیت و ورود:
+          ورود با نام کاربری و رمز عبور الزامی است.
+          برای ورود اولیه از حساب مدیر تعریف‌شده در راهنمای نصب استفاده کنید و بلافاصله رمز اولیه را تغییر دهید.
+          برای هر کاربر حساب جداگانه بسازید؛ حالت دسترسی آزمایشی و عبور از احراز هویت در بسته ویندوز فعال نیست.
 
           اطلاعات در پایگاه‌داده SQLite روی همین رایانه ذخیره می‌شود:
           %LOCALAPPDATA%\AryaContractorManagement\Data\arya.db
@@ -130,7 +130,7 @@ jobs:
           RestartApplications=no
           SetupLogging=yes
           Uninstallable=yes
-          Compression=lzma2
+          Compression=lzma2/ultra64
           SolidCompression=yes
           [Tasks]
           Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
@@ -367,8 +367,358 @@ jobs:
                   $changed += @{ Path = $rel; Sha256 = $hash }
                 }
               }
-              # Preserve installer-managed files such as Inno Setup uninstaller metadata.
-              $deleted = @()
+              # Remove obsolete application files, but never touch installer-owned uninstaller metadata.
+              $deleted = @($previousFiles.Keys | Where-Object {
+                $leaf = [System.IO.Path]::GetFileName($_)
+                (-not $currentFiles.ContainsKey($_)) -and
+                (-not $leaf.StartsWith("unins", [StringComparison]::OrdinalIgnoreCase))
+              })
+              $deltaScript = Get-Content "AryaSetup.iss" -Raw
+              $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
+              $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
+              $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
+              if ($deleted.Count -gt 0) {
+                $deleteLines = foreach ($relative in $deleted) {
+                  if ($relative -match '[";*?]') { throw "Unsafe deleted path in delta manifest: $relative" }
+                  'Type: files; Name: "{app}\' + $relative.Replace('/', '\') + '"'
+                }
+                $installDeleteSection = "[InstallDelete]`r`n" + ($deleteLines -join "`r`n") + "`r`n"
+                $deltaScript = $deltaScript.Replace("[Files]", $installDeleteSection + "[Files]")
+              }
+              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}', 'OutputBaseFilename=Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}')
+              $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+              if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+              & $iscc "AryaDeltaSetup.iss"
+              if ($LASTEXITCODE -ne 0) { throw "Delta installer compilation failed: $LASTEXITCODE" }
+              if (!(Test-Path $deltaArchive)) { throw "Delta installer output missing." }
+              $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $deltaSize = (Get-Item $deltaArchive).Length
+              $isDelta = $true
+              Write-Host "Delta: $($changed.Count) changed files, $($deleted.Count) deleted files, $deltaSize bytes."
+            }
+          } catch {
+            Write-Host "Delta build failed; falling back to full installer: $($_.Exception.Message)"
+          }
+          if ($isDelta -and $deltaSize -ge [long]($installerSize * 0.8)) {
+            Write-Host "Delta is too large; using full installer."
+            $isDelta = $false
+            $deltaFromVersion = ""
+          }
+          if (-not $isDelta) { $deltaFromVersion = ""; Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
+          "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SHA256=$installerHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SIZE=$installerSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Create installer update manifest
+        shell: pwsh
+        run: |
+          $tag = "arya-windows-v1.0.${{ github.run_number }}"
+          $installer = "Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $deltaAsset = "Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
+          $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
+          if ($env:IS_DELTA -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:DELTA_FROM_VERSION)) {
+            [void]$deltaFromVersions.Add($env:DELTA_FROM_VERSION)
+          }
+          $manifest = @{
+            version = "1.0.${{ github.run_number }}"
+            downloadUrl = if ($env:IS_DELTA -eq "true") { $deltaUrl } else { $installerUrl }
+            sha256 = $env:DELTA_SHA256
+            sizeBytes = [long]$env:DELTA_SIZE
+            isDelta = ($env:IS_DELTA -eq "true")
+            deltaFromVersion = $env:DELTA_FROM_VERSION
+            deltaFromVersions = $deltaFromVersions
+            fullDownloadUrl = $installerUrl
+            fullSha256 = $env:FULL_SHA256
+            fullSizeBytes = [long]$env:FULL_SIZE
+            releaseNotes = if ($env:IS_DELTA -eq "true") { "فقط فایل‌های تغییرکرده دریافت می‌شوند؛ فایل‌های ثابت و پیش‌نیازها دانلود نمی‌شوند." } else { "نصاب کامل ویندوز برای نصب اولیه یا بازیابی نسخه." }
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+          } | ConvertTo-Json -Depth 4
+          $manifest | Set-Content -Encoding UTF8 arya-update.json
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: |
+            Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            arya-update.json
+          if-no-files-found: error
+          retention-days: 30
+  publish-versioned-release:
+    if: github.event_name == 'push'
+    needs: publish-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Windows package and manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: release-assets
+      - name: Verify release is for current branch head
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.replace("refs/heads/", "");
+            const latest = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch
+            });
+            if (latest.data.commit.sha !== context.sha) {
+              core.setFailed("This build was superseded by a newer commit; skipping release publication.");
+            }
+      - name: Publish versioned update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arya-windows-v1.0.${{ github.run_number }}
+          name: "آریا نسخه 1.0.${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release-assets/Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/arya-update.json
+
+              })
+              $deltaScript = Get-Content "AryaSetup.iss" -Raw
+              $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
+              $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
+              $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
+              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}', 'OutputBaseFilename=Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}')
+              $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+              if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+              & $iscc "AryaDeltaSetup.iss"
+              if ($LASTEXITCODE -ne 0) { throw "Delta installer compilation failed: $LASTEXITCODE" }
+              if (!(Test-Path $deltaArchive)) { throw "Delta installer output missing." }
+              $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $deltaSize = (Get-Item $deltaArchive).Length
+              $isDelta = $true
+              Write-Host "Delta: $($changed.Count) changed files, $($deleted.Count) deleted files, $deltaSize bytes."
+            }
+          } catch {
+            Write-Host "Delta build failed; falling back to full installer: $($_.Exception.Message)"
+          }
+          if ($isDelta -and $deltaSize -ge [long]($installerSize * 0.8)) {
+            Write-Host "Delta is too large; using full installer."
+            $isDelta = $false
+            $deltaFromVersion = ""
+          }
+          if (-not $isDelta) { $deltaFromVersion = ""; Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
+          "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SHA256=$installerHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SIZE=$installerSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Create installer update manifest
+        shell: pwsh
+        run: |
+          $tag = "arya-windows-v1.0.${{ github.run_number }}"
+          $installer = "Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $deltaAsset = "Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
+          $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
+          if ($env:IS_DELTA -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:DELTA_FROM_VERSION)) {
+            [void]$deltaFromVersions.Add($env:DELTA_FROM_VERSION)
+          }
+          $manifest = @{
+            version = "1.0.${{ github.run_number }}"
+            downloadUrl = if ($env:IS_DELTA -eq "true") { $deltaUrl } else { $installerUrl }
+            sha256 = $env:DELTA_SHA256
+            sizeBytes = [long]$env:DELTA_SIZE
+            isDelta = ($env:IS_DELTA -eq "true")
+            deltaFromVersion = $env:DELTA_FROM_VERSION
+            deltaFromVersions = $deltaFromVersions
+            fullDownloadUrl = $installerUrl
+            fullSha256 = $env:FULL_SHA256
+            fullSizeBytes = [long]$env:FULL_SIZE
+            releaseNotes = if ($env:IS_DELTA -eq "true") { "فقط فایل‌های تغییرکرده دریافت می‌شوند؛ فایل‌های ثابت و پیش‌نیازها دانلود نمی‌شوند." } else { "نصاب کامل ویندوز برای نصب اولیه یا بازیابی نسخه." }
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+          } | ConvertTo-Json -Depth 4
+          $manifest | Set-Content -Encoding UTF8 arya-update.json
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: |
+            Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            arya-update.json
+          if-no-files-found: error
+          retention-days: 30
+  publish-versioned-release:
+    if: github.event_name == 'push'
+    needs: publish-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Windows package and manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: release-assets
+      - name: Verify release is for current branch head
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.replace("refs/heads/", "");
+            const latest = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch
+            });
+            if (latest.data.commit.sha !== context.sha) {
+              core.setFailed("This build was superseded by a newer commit; skipping release publication.");
+            }
+      - name: Publish versioned update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arya-windows-v1.0.${{ github.run_number }}
+          name: "آریا نسخه 1.0.${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release-assets/Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/arya-update.json
+
+              })
+              $deltaScript = Get-Content "AryaSetup.iss" -Raw
+              $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
+              $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
+              $deltaScript = $deltaScript.Replace('#define BaseVersion ""', ('#define BaseVersion "' + $deltaFromVersion + '"'))
+              if ($deleted.Count -gt 0) {
+                $deleteLines = foreach ($relative in $deleted) {
+                  if ($relative -match '[";*?]') { throw "Unsafe deleted path in delta manifest: $relative" }
+                  'Type: files; Name: "{app}\' + $relative.Replace('/', '\') + '"'
+                }
+                $installDeleteSection = "[InstallDelete]`r`n" + ($deleteLines -join "`r`n") + "`r`n"
+                $deltaScript = $deltaScript.Replace("[Files]", $installDeleteSection + "[Files]")
+              }
+              $deltaScript = $deltaScript.Replace('OutputBaseFilename=Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}', 'OutputBaseFilename=Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}')
+              $deltaScript | Set-Content -Encoding UTF8 "AryaDeltaSetup.iss"
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+              if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+              & $iscc "AryaDeltaSetup.iss"
+              if ($LASTEXITCODE -ne 0) { throw "Delta installer compilation failed: $LASTEXITCODE" }
+              if (!(Test-Path $deltaArchive)) { throw "Delta installer output missing." }
+              $deltaHash = (Get-FileHash $deltaArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+              $deltaSize = (Get-Item $deltaArchive).Length
+              $isDelta = $true
+              Write-Host "Delta: $($changed.Count) changed files, $($deleted.Count) deleted files, $deltaSize bytes."
+            }
+          } catch {
+            Write-Host "Delta build failed; falling back to full installer: $($_.Exception.Message)"
+          }
+          if ($isDelta -and $deltaSize -ge [long]($installerSize * 0.8)) {
+            Write-Host "Delta is too large; using full installer."
+            $isDelta = $false
+            $deltaFromVersion = ""
+          }
+          if (-not $isDelta) { $deltaFromVersion = ""; Copy-Item $installer $deltaArchive -Force; $deltaHash = $installerHash; $deltaSize = $installerSize }
+          "DELTA_FROM_VERSION=$deltaFromVersion" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "IS_DELTA=$($isDelta.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SHA256=$deltaHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "DELTA_SIZE=$deltaSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SHA256=$installerHash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FULL_SIZE=$installerSize" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Create installer update manifest
+        shell: pwsh
+        run: |
+          $tag = "arya-windows-v1.0.${{ github.run_number }}"
+          $installer = "Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $deltaAsset = "Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe"
+          $installerUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+          $deltaUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaAsset"
+          $deltaFromVersions = [System.Collections.Generic.List[string]]::new()
+          if ($env:IS_DELTA -eq "true" -and -not [string]::IsNullOrWhiteSpace($env:DELTA_FROM_VERSION)) {
+            [void]$deltaFromVersions.Add($env:DELTA_FROM_VERSION)
+          }
+          $manifest = @{
+            version = "1.0.${{ github.run_number }}"
+            downloadUrl = if ($env:IS_DELTA -eq "true") { $deltaUrl } else { $installerUrl }
+            sha256 = $env:DELTA_SHA256
+            sizeBytes = [long]$env:DELTA_SIZE
+            isDelta = ($env:IS_DELTA -eq "true")
+            deltaFromVersion = $env:DELTA_FROM_VERSION
+            deltaFromVersions = $deltaFromVersions
+            fullDownloadUrl = $installerUrl
+            fullSha256 = $env:FULL_SHA256
+            fullSizeBytes = [long]$env:FULL_SIZE
+            releaseNotes = if ($env:IS_DELTA -eq "true") { "فقط فایل‌های تغییرکرده دریافت می‌شوند؛ فایل‌های ثابت و پیش‌نیازها دانلود نمی‌شوند." } else { "نصاب کامل ویندوز برای نصب اولیه یا بازیابی نسخه." }
+            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
+          } | ConvertTo-Json -Depth 4
+          $manifest | Set-Content -Encoding UTF8 arya-update.json
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: |
+            Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            arya-update.json
+          if-no-files-found: error
+          retention-days: 30
+  publish-versioned-release:
+    if: github.event_name == 'push'
+    needs: publish-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified Windows package and manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: Arya-Windows-Installer
+          path: release-assets
+      - name: Verify release is for current branch head
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.ref.replace("refs/heads/", "");
+            const latest = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch
+            });
+            if (latest.data.commit.sha !== context.sha) {
+              core.setFailed("This build was superseded by a newer commit; skipping release publication.");
+            }
+      - name: Publish versioned update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arya-windows-v1.0.${{ github.run_number }}
+          name: "آریا نسخه 1.0.${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release-assets/Arya-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Delta-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/Arya-Online-Setup-Windows-x64-v1.0.${{ github.run_number }}.exe
+            release-assets/arya-update.json
+
+              })
               $deltaScript = Get-Content "AryaSetup.iss" -Raw
               $deltaScript = $deltaScript.Replace('#define SourceDir "package"', '#define SourceDir "delta-package"')
               $deltaScript = $deltaScript.Replace('#define IsDeltaBuild "no"', '#define IsDeltaBuild "yes"')
