@@ -1497,10 +1497,22 @@ async function manageDropdownOption(select,action,item,value){
  if(action!=='delete'&&!value)return;
  if(action!=='delete'){
   const normalizeName=v=>String(v??'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200c\u200f\u200e]/g,' ').replace(/\s+/g,' ').trim();
-  const duplicate=Array.from(select.options).some(o=>o.value&&normalizeName(o.textContent)===normalizeName(value)&&!(action==='edit'&&String(o.dataset.itemId||'')===String(item?.id||'')));
-  if(duplicate){toast('این گزینه قبلاً ثبت شده است. لطفاً نام دیگری وارد کنید.');return false;}
+  const duplicate=Array.from(select.options).some(o=>{
+   if(!o.value||String(o.dataset.itemId||'')===String(item?.id||''))return false;
+   const candidate=kind==='device'?(o.dataset.itemName||''):o.textContent;
+   return normalizeName(candidate)===normalizeName(value);
+  });
+  if(duplicate){toast(kind==='device'?'نام یا مدل این دستگاه با دستگاه دیگری تکراری است.':'این گزینه قبلاً ثبت شده است. لطفاً نام دیگری وارد کنید.');return false;}
  }
- if(action==='edit'&&kind==='device'){editDevice(Number(item.id));return}
+ if(action==='edit'&&kind==='device'){
+  const d=devices.find(x=>x.id===Number(item.id));if(!d){toast('اطلاعات دستگاه پیدا نشد؛ فهرست را به‌روزرسانی کنید.');return false;}
+  try{
+   await api(cfg.base+'/'+d.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:d.code,name:value,identityMode:d.identityMode||'name',licensePlate:d.licensePlate||'',type:d.type||'',workRole:d.workRole||'',contractorId:d.contractorId??null,ownerName:d.ownerName||null})});
+   await cfg.load();await loadSummary();
+   toast('نام دستگاه ویرایش شد؛ کد '+d.code+' بدون تغییر باقی ماند.');
+   return true;
+  }catch(e){toast(e.message||'ویرایش نام دستگاه انجام نشد.');return false;}
+ }
  if(action==='edit'&&kind==='contractor'){editContractor(Number(item.id));return}
  if(action==='delete'&&!await appConfirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;
  try{
@@ -1513,7 +1525,7 @@ async function manageDropdownOption(select,action,item,value){
   return true;
  }catch(e){toast(e.message||'عملیات فهرست انجام نشد.');return false}
 }
-function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind)select.dataset.listKind=listKind;select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0);return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
+function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind)select.dataset.listKind=listKind;select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0);return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+(item.name!=null?' data-item-name="'+esc(item.name)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
 function setDashboardAllOption(id,label='همه موارد'){const select=$(id);if(!select?.options?.length)return;const first=select.options[0],wasEmpty=select.value==='';first.value='__all__';first.textContent=label;if(wasEmpty)select.value='__all__';}
 let dashboardWorkPeriods=[];
 function dashboardYearText(year){return new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:false}).format(Number(year));}
@@ -2015,14 +2027,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const close=()=>{wrap.classList.remove('open');input.setAttribute('aria-expanded','false');active=-1;};
   const render=()=>{
    const q=normalize(input.value);
-   const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value,id:o.dataset.itemId})).filter(x=>!x.o.disabled&&x.label&&x.value);
+   const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value,id:o.dataset.itemId,name:o.dataset.itemName||'',code:o.value})).filter(x=>!x.o.disabled&&x.label&&x.value);
    shown=(q?options.map(x=>({...x,rank:score(x.label,q)})).filter(x=>x.rank>=0).sort((a,b)=>a.rank-b.rank||a.i-b.i):options).slice(0,100);
    list.replaceChildren();active=-1;
    
    if(!shown.length){const empty=document.createElement('div');empty.className='search-select-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return}
-   shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
+   shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label,name:x.name,code:x.code}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
   };
-  const beginInline=(action,item)=>{const row=document.createElement('div');row.className='search-select-inline';const field=document.createElement('input');field.type='text';field.value=action==='edit'?(item?.label||''):'';field.placeholder='عنوان مورد جدید';const ok=document.createElement('button');ok.type='button';ok.className='search-select-action';ok.textContent='✓';ok.title='تأیید';const cancel=document.createElement('button');cancel.type='button';cancel.className='search-select-action';cancel.textContent='×';cancel.title='انصراف';const save=()=>{const value=field.value.trim();if(!value){field.focus();return}manageDropdownOption(select,action,item,value)};ok.addEventListener('click',save);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')render()});cancel.addEventListener('click',render);row.append(field,ok,cancel);list.replaceChildren(row);field.focus();field.select()};
+  const beginInline=(action,item)=>{const row=document.createElement('div');row.className='search-select-inline';const field=document.createElement('input');field.type='text';field.value=action==='edit'?(select.dataset.listKind==='device'?(item?.name||''):(item?.label||'')):'';field.placeholder=select.dataset.listKind==='device'?'نام یا مدل دستگاه':'عنوان مورد جدید';const ok=document.createElement('button');ok.type='button';ok.className='search-select-action';ok.textContent='✓';ok.title='تأیید';const cancel=document.createElement('button');cancel.type='button';cancel.className='search-select-action';cancel.textContent='×';cancel.title='انصراف';const save=()=>{const value=field.value.trim();if(!value){field.focus();return}manageDropdownOption(select,action,item,value)};ok.addEventListener('click',save);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')render()});cancel.addEventListener('click',render);row.append(field,ok,cancel);list.replaceChildren(row);field.focus();field.select()};
   const choose=index=>{const x=shown[index];if(!x)return;select.selectedIndex=x.i;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));input.value=selectedText();close();input.focus()};
   const open=()=>{if(select.disabled)return;wrap.classList.add('open');input.setAttribute('aria-expanded','true');input.value='';render()};
   input.addEventListener('focus',open);
