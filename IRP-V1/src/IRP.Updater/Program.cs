@@ -11,8 +11,21 @@ using System.Net.Http.Json;
 using System.Reflection;
 
 UpdaterDiagnostics.Start(args);
+AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+{
+    if (e.ExceptionObject is Exception ex)
+        UpdaterDiagnostics.RecordException("updater.process.unhandled_exception", ex,
+            new { isTerminating = e.IsTerminating });
+};
+TaskScheduler.UnobservedTaskException += (_, e) =>
+{
+    UpdaterDiagnostics.RecordException("updater.task.unobserved_exception", e.Exception);
+    e.SetObserved();
+};
 UpdaterDiagnostics.Record("updater.process.started", new { mode = args.Length < 4 ? "manager" : "apply", staged = args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase) });
 ApplicationConfiguration.Initialize();
+Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+Application.ThreadException += (_, e) => UpdaterDiagnostics.RecordException("updater.ui.unhandled_exception", e.Exception);
 
 if (args.Length < 4)
 {
