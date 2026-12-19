@@ -37,6 +37,7 @@ Filename: "{app}\Prerequisites\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Pa
 Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Parameters: "{code:GetLaunchParameters}"; Check: ShouldLaunchApp; Flags: nowait runasoriginaluser
 [Registry]
 Root: HKLM64; Subkey: "Software\Arya\ContractorManagement"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue; Check: not IsExtractOnly
+Root: HKLM64; Subkey: "Software\Arya\ContractorManagement"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Flags: uninsdeletevalue; Check: not IsExtractOnly
 [Code]
 var
   InstallBackupReady: Boolean;
