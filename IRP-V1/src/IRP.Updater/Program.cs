@@ -689,8 +689,9 @@ internal static class UpdaterDiagnostics
     {
         try
         {
+            using var detailDocument = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(details));
             var item = new Event(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, Session, Version,
-                name, level, JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(details)).RootElement.Clone());
+                name, level, detailDocument.RootElement.Clone());
             var line = System.Text.Json.JsonSerializer.Serialize(item, Json);
             lock (Gate)
             {
