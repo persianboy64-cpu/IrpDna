@@ -71,7 +71,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet restore IRP-V1/src/IRP.Updater/IRP.Updater.csproj
-          dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/updater
+          dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=1.1.${{ github.run_number }} -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/updater
       - name: Run updater self-tests
         shell: pwsh
         run: |
