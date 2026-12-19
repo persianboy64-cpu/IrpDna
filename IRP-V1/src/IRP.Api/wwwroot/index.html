@@ -1379,7 +1379,7 @@ function exportDiagnostics(){
  const payload={generatedAt:new Date().toISOString(),client:window.irpClientDiagnostics||[],serverRows:$('diagServerRows')?.innerText||'',databaseBenchmark:$('diagDbDetail')?.innerText||''};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='گزارش-عیب‌یابی-آریا.json';a.click();URL.revokeObjectURL(url);
 }
-async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
+async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);await loadDashboardPeriods();initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
 $('selfPasswordForm').addEventListener('submit',async e=>{
  e.preventDefault();
@@ -1496,8 +1496,38 @@ async function manageDropdownOption(select,action,item,value){
  }catch(e){toast(e.message||'عملیات فهرست انجام نشد.');return false}
 }
 function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind)select.dataset.listKind=listKind;select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0);return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
-function initDashboardFilters(){const p=aryaJalaliParts(new Date());$('dashYear').innerHTML=[p.year,p.year-1,p.year-2,p.year-3].map(y=>'<option value="'+y+'" '+(y===p.year?'selected':'')+'>'+y.toLocaleString('fa-IR-u-nu-arabext')+'</option>').join('');$('dashMonth').innerHTML='<option value="">همه ماه‌های سال</option>'+aryaMonthNames.map((m,i)=>'<option value="'+(i+1)+'" '+(i+1===p.month?'selected':'')+'>'+m+'</option>').join('');setDataOptions('dashDevice','همه دستگاه‌ها',devices.filter(x=>x.isActive!==false),x=>x.code,x=>x.name||x.code,'device');setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories.filter(x=>x.isActive!==false),x=>x.name,x=>x.name,'base-category');setDataOptions('dashContractor','همه پیمانکاران',contractors.filter(x=>x.isActive!==false),x=>x.id,x=>x.name,'contractor');$('dashMonth').value=String(p.month);$('todayLabel').textContent=new Intl.DateTimeFormat(dateLocale(),{month:'long',year:'numeric'}).format(new Date())}
-function resetDashboardFilters(){const p=aryaJalaliParts(new Date());$('dashYear').value=p.year;$('dashMonth').value=p.month;$('dashDevice').value='';$('dashBase').value='';$('dashContractor').value='';loadExecutiveDashboard()}
+let dashboardWorkPeriods=[];
+function dashboardYearText(year){return new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:false}).format(Number(year));}
+function dashboardMonthsForYear(year){return [...new Set(dashboardWorkPeriods.filter(x=>x.year===Number(year)).map(x=>x.month))].sort((a,b)=>a-b);}
+function updateDashboardMonthOptions(year,preferredMonth=null){
+ const select=$('dashMonth'),now=aryaJalaliParts(new Date()),months=dashboardMonthsForYear(year);
+ const available=months.length?months:[(Number(year)===now.year?now.month:1)];
+ select.innerHTML='<option value="">همه ماه‌ها</option>'+available.map(m=>'<option value="'+m+'">'+aryaMonthNames[m-1]+'</option>').join('');
+ const wanted=preferredMonth!=null&&available.includes(Number(preferredMonth))?Number(preferredMonth):(Number(year)===now.year&&available.includes(now.month)?now.month:available[available.length-1]);
+ select.value=String(wanted);
+}
+async function loadDashboardPeriods(){
+ const response=await api('/api/reports/dashboard/periods');
+ dashboardWorkPeriods=(response.dates||[]).map(value=>{const parts=aryaJalaliParts(new Date(value+'T00:00:00Z'));return {year:parts.year,month:parts.month};});
+}
+function initDashboardFilters(){
+ const now=aryaJalaliParts(new Date()),years=[...new Set(dashboardWorkPeriods.map(x=>x.year))].sort((a,b)=>b-a);
+ if(!years.length)years.push(now.year);
+ const selectedYear=years.includes(now.year)?now.year:years[0];
+ $('dashYear').innerHTML=years.map(y=>'<option value="'+y+'" '+(y===selectedYear?'selected':'')+'>'+dashboardYearText(y)+'</option>').join('');
+ updateDashboardMonthOptions(selectedYear,selectedYear===now.year?now.month:null);
+ $('dashYear').onchange=()=>updateDashboardMonthOptions($('dashYear').value);
+ setDataOptions('dashDevice','همه دستگاه‌ها',devices.filter(x=>x.isActive!==false),x=>x.code,x=>x.name||x.code,'device');
+ setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories.filter(x=>x.isActive!==false),x=>x.name,x=>x.name,'base-category');
+ setDataOptions('dashContractor','همه پیمانکاران',contractors.filter(x=>x.isActive!==false),x=>x.id,x=>x.name,'contractor');
+ $('todayLabel').textContent=new Intl.DateTimeFormat(dateLocale(),{month:'long',year:'numeric'}).format(new Date());
+}
+function resetDashboardFilters(){
+ const now=aryaJalaliParts(new Date()),years=[...new Set(dashboardWorkPeriods.map(x=>x.year))].sort((a,b)=>b-a);
+ const year=years.includes(now.year)?now.year:(years[0]??now.year);
+ $('dashYear').value=String(year);updateDashboardMonthOptions(year,year===now.year?now.month:null);
+ $('dashDevice').value='';$('dashBase').value='';$('dashContractor').value='';loadExecutiveDashboard();
+}
 function aryaEmpty(t){return '<div class="empty">'+t+'</div>'}
 function renderAryaTrend(rows){
  const b=$('dashTrend');if(!rows?.length){b.innerHTML=aryaEmpty('داده‌ای برای نمایش در این بازه وجود ندارد.');return}
