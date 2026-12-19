@@ -48,6 +48,13 @@ try {
     $adminToken = ($login.Content | ConvertFrom-Json).accessToken
     if (!$adminToken) { throw "Admin login failed." }
 
+    $seedWeights = Invoke-Api GET "/api/operations/weight" $adminToken
+    $seedWeightRows = $seedWeights.Content | ConvertFrom-Json
+    if ($seedWeights.StatusCode -ne 200 -or @($seedWeightRows).Count -lt 300) { throw "The first-run PostgreSQL seed must contain at least 300 permanent weight operations." }
+    $seedFuelInventory = Invoke-Api GET "/api/fuel/inventory" $adminToken
+    $seedFuelRows = @($seedFuelInventory.Content | ConvertFrom-Json)
+    if ($seedFuelInventory.StatusCode -ne 200 -or $seedFuelRows.Count -lt 4 -or @($seedFuelRows | Where-Object { [decimal]$_.balance -lt 0 }).Count -gt 0) { throw "The sample fuel purchases and consumption must produce a non-negative inventory for all three fuel types." }
+
     $users = Invoke-Api GET "/api/users" $adminToken
     if ($users.StatusCode -ne 200) { throw "Admin user list access failed." }
 
