@@ -651,6 +651,7 @@ internal static class UpdaterDiagnostics
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly object Gate = new();
     private static bool _enabled = true;
+    private static int _sending;
 
     public static void Start(string[] args)
     {
@@ -712,7 +713,7 @@ internal static class UpdaterDiagnostics
 
     private static async Task FlushAsync()
     {
-        if (!_enabled) return;
+        if (!_enabled || Interlocked.Exchange(ref _sending, 1) != 0) return;
         try
         {
             string[] lines;
@@ -738,6 +739,7 @@ internal static class UpdaterDiagnostics
             }
         }
         catch { }
+        finally { Volatile.Write(ref _sending, 0); }
     }
 
     private sealed record Batch(string SessionId, string Version, IReadOnlyList<Event> Events);
