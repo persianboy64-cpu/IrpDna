@@ -88,6 +88,7 @@ internal sealed class UpdateManagerForm : Form
         _browse.Click += (_, _) => BrowseInstallDirectory();
         _close.Click += (_, _) => Close();
         Shown += (_, _) => DetectInstallDirectory();
+        UpdaterDiagnostics.Record("updater.manager.opened");
     }
 
     private Version CurrentVersion
@@ -183,6 +184,7 @@ internal sealed class UpdateManagerForm : Form
             return;
         }
         SetBusy(true, "در حال دریافت اطلاعات آخرین نسخه...");
+        UpdaterDiagnostics.Record("updater.check.started", new { currentVersion = CurrentVersion.ToString(3) });
         ResetSelection();
         try
         {
@@ -197,6 +199,7 @@ internal sealed class UpdateManagerForm : Form
             if (latest <= current)
             {
                 _status.Text = "این نصب از آخرین نسخه جدیدتر یا هم‌نسخه است.";
+                UpdaterDiagnostics.Record("updater.check.no_update", new { currentVersion = current.ToString(3), latestVersion = latest.ToString(3) });
                 PersianFormMessageBox.Show("نسخه نصب‌شده به‌روز است.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -242,6 +245,7 @@ internal sealed class UpdateManagerForm : Form
                         try { File.Delete(completedPartial); } catch { }
                 }
             }
+            UpdaterDiagnostics.Record("updater.check.available", new { currentVersion = current.ToString(3), latestVersion = latest.ToString(3), packageType = _isDelta ? "delta" : "full", expectedBytes = _selectedSize });
             if (await IsCachedFileValidAsync(_selectedFile))
             {
                 _status.Text = "فایل کامل این نسخه از قبل دریافت شده و صحت آن تأیید شد؛ آماده نصب است.";
@@ -257,6 +261,7 @@ internal sealed class UpdateManagerForm : Form
         }
         catch (Exception ex)
         {
+            UpdaterDiagnostics.RecordException("updater.check.failed", ex, new { currentVersion = CurrentVersion.ToString(3) });
             _status.Text = "بررسی نسخه ناموفق بود.";
             PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.\\n\\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -268,6 +273,7 @@ internal sealed class UpdateManagerForm : Form
     {
         if (_busy || string.IsNullOrWhiteSpace(_selectedFile)) return;
         SetBusy(true, "در حال دریافت بسته به‌روزرسانی...");
+        UpdaterDiagnostics.Record("updater.download.started", new { packageType = _isDelta ? "delta" : "full", expectedBytes = _selectedSize });
         _progress.Value = 0;
         try
         {
@@ -309,9 +315,11 @@ internal sealed class UpdateManagerForm : Form
             _status.Text = "دریافت و بررسی صحت فایل کامل شد؛ آماده اجرا است.";
             _install.Enabled = true;
             _download.Enabled = false;
+            UpdaterDiagnostics.Record("updater.download.completed", new { actualBytes = new FileInfo(_selectedFile).Length, packageType = _isDelta ? "delta" : "full" });
         }
         catch (Exception ex)
         {
+            UpdaterDiagnostics.RecordException("updater.download.failed", ex, new { packageType = _isDelta ? "delta" : "full", expectedBytes = _selectedSize });
             _status.Text = "دریافت کامل نشد؛ اجرای فایل ناقص مجاز نیست.";
             PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.\\n\\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -346,12 +354,14 @@ internal sealed class UpdateManagerForm : Form
             if (string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase))
                 start.ArgumentList.Add("--installer");
             _install.Enabled = false;
+            UpdaterDiagnostics.Record("updater.install.launching", new { packageType = string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase) ? "installer" : (_isDelta ? "delta" : "full"), version = _manifest?.Version });
             _status.Text = "نصب‌کننده مستقل در حال اجراست؛ بررسی آمادگی، مهلت پاسخ و در صورت نیاز توقف اجباری را خود نصب‌کننده مدیریت می‌کند.";
             _ = Process.Start(start) ?? throw new InvalidOperationException("فرایند نصب به‌روزرسانی اجرا نشد.");
             Close();
         }
         catch (Exception ex)
         {
+            UpdaterDiagnostics.RecordException("updater.install.launch_failed", ex, new { version = _manifest?.Version });
             _install.Enabled = File.Exists(_selectedFile);
             _status.Text = "آماده‌سازی یا اجرای نصب انجام نشد؛ آریا بسته نمی‌شود.";
             PersianFormMessageBox.Show("اجرای نصب‌کننده ناموفق بود.\n\n" + ex.Message, Text,
