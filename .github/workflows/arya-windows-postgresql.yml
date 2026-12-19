@@ -75,12 +75,25 @@ jobs:
       - name: Run updater self-tests
         shell: pwsh
         run: |
-          & artifacts/updater/AryaUpdater.exe --self-test
-          if ($LASTEXITCODE -ne 0) {
-            if (Test-Path artifacts/updater/updater-self-test.txt) { Get-Content artifacts/updater/updater-self-test.txt }
-            throw "Arya updater self-tests failed."
+          $selfTest = Start-Process -FilePath (Join-Path (Get-Location).Path 'artifacts/updater/AryaUpdater.exe') -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow
+          Write-Host "Updater self-test process exit code: $($selfTest.ExitCode)"
+          $report = Join-Path (Get-Location).Path 'artifacts/updater/updater-self-test.txt'
+          if (Test-Path $report) {
+            Write-Host "Updater self-test report:"
+            Get-Content $report
+          } else {
+            Write-Host "Updater self-test report was not created."
           }
-          Get-Content artifacts/updater/updater-self-test.txt
+          if ($selfTest.ExitCode -ne 0) {
+            throw "Arya updater self-tests failed with exit code $($selfTest.ExitCode)."
+          }
+          if (!(Test-Path $report)) {
+            throw "Arya updater self-test report is missing."
+          }
+          $reportText = Get-Content $report -Raw
+          if ($reportText -notmatch 'Failures:\s*0') {
+            throw "Arya updater self-test report does not confirm zero failures."
+          }
       - name: Download WebView2 Evergreen Standalone installer
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
