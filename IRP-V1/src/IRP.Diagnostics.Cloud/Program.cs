@@ -187,7 +187,7 @@ internal static class DiagnosticsSanitizer
 {
     private static bool IsSensitiveKey(string key) =>
         Regex.IsMatch(key,
-            "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+            "(^action$|password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
             RegexOptions.IgnoreCase);
 
     private static string Redact(string? value)
