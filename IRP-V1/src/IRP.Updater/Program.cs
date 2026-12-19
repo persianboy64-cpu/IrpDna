@@ -33,6 +33,7 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
     }
     catch (Exception ex)
     {
+        UpdaterDiagnostics.RecordException("updater.staging.failed", ex);
         var choice = PersianFormMessageBox.Show(
             "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\n\n" + ex.Message +
             "\n\nمی‌توانید با توقف اجباری فرایندهای آریا، آماده‌سازی نصب‌کننده را دوباره امتحان کنید.",
@@ -50,6 +51,7 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
         }
         catch (Exception retryError)
         {
+            UpdaterDiagnostics.RecordException("updater.staging.retry_failed", retryError);
             PersianFormMessageBox.Show(
                 "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\n\n" + retryError.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -398,10 +400,15 @@ void BackupBeforeChange(string relative, string destination)
 
 static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
 {
+    UpdaterDiagnostics.Record("updater.shutdown.prepare.started");
     var appProcesses = GetAryaProcesses(installDirectory, parentPid);
     var hasAppProcesses = appProcesses.Count > 0;
     foreach (var process in appProcesses) process.Dispose();
-    if (!hasAppProcesses) return true;
+    if (!hasAppProcesses)
+    {
+        UpdaterDiagnostics.Record("updater.shutdown.no_processes");
+        return true;
+    }
 
     var ready = false;
     var requestSent = false;
@@ -424,6 +431,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
             if (string.Equals(response, "READY", StringComparison.Ordinal))
             {
                 ready = true;
+                UpdaterDiagnostics.Record("updater.shutdown.ready");
                 await writer.WriteLineAsync("CLOSE");
             }
             else
@@ -451,6 +459,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
 
     if (!ready)
     {
+        UpdaterDiagnostics.Record("updater.shutdown.not_ready", new { requestSent, reasonCategory = failureReason?.Contains("یک دقیقه", StringComparison.Ordinal) == true ? "timeout" : "communication_or_rejection" }, "warning");
         var force = PersianFormMessageBox.Show(
             (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
             "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، اگر از وضعیت ذخیره اطلاعات مطمئن نیستید، لغو را انتخاب کنید.",
@@ -458,11 +467,15 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
             "فورس استاپ و ادامه نصب", "لغو");
         if (force != DialogResult.Yes) return false;
         await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+        UpdaterDiagnostics.Record("updater.shutdown.force_stopped", new { stage = "not_ready" }, "warning");
         return true;
     }
 
     if (await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(30)))
+    {
+        UpdaterDiagnostics.Record("updater.shutdown.completed");
         return true;
+    }
 
     var forceAfterReady = PersianFormMessageBox.Show(
         "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد. اگر نصب را ادامه دهید، فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته می‌شوند.",
@@ -471,6 +484,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
     if (forceAfterReady != DialogResult.Yes) return false;
 
     await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+    UpdaterDiagnostics.Record("updater.shutdown.force_stopped", new { stage = "exit_timeout" }, "warning");
     return true;
 }
 
