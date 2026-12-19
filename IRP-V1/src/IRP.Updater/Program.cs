@@ -221,7 +221,6 @@ try
     if (!packageReady)
     {
         UpdaterDiagnostics.Record("updater.apply.cancelled_before_file_changes", null, "warning");
-    {
         try { Directory.Delete(stageDirectory, recursive: true); } catch { }
         try { Directory.Delete(backupDirectory, recursive: true); } catch { }
         return 4;
