@@ -255,8 +255,8 @@ internal sealed class UpdateManagerForm : Form
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                using var health = await new HttpClient { Timeout = TimeSpan.FromSeconds(8) }
-                    .GetAsync("https://arya-diagnostics.onrender.com/health", timeout.Token);
+                using var healthClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                using var health = await healthClient.GetAsync("https://arya-diagnostics.onrender.com/health", timeout.Token);
                 Add("سرور تله‌متری", health.IsSuccessStatusCode, "HTTP " + (int)health.StatusCode);
             }
             catch (Exception ex) { Add("سرور تله‌متری", false, ex.GetType().Name); }
@@ -328,8 +328,7 @@ internal sealed class UpdateManagerForm : Form
                 throw new InvalidDataException("نشانی یا شناسه صحت بسته به‌روزرسانی معتبر نیست.");
 
             Directory.CreateDirectory(_cacheDirectory);
-            var safeVersion = string.Concat(_manifest.Version.Where(char.IsLetterOrDigit));
-            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + (_isDelta ? ".zip" : ".exe");
+            var fileName = UpdaterPackageRules.BuildCacheFileName(_isDelta, _manifest.Version);
             _selectedFile = Path.Combine(_cacheDirectory, fileName);
             if (!await IsCachedFileValidAsync(_selectedFile))
             {
@@ -459,7 +458,7 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(_selectedFile);
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
-            if (!_isDelta && string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase))
+            if (UpdaterPackageRules.IsInstallerMode(_isDelta, _selectedFile))
                 start.ArgumentList.Add("--installer");
             _install.Enabled = false;
             UpdaterDiagnostics.Record("updater.install.launching", new { packageType = string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase) ? "installer" : (_isDelta ? "delta" : "full"), version = _manifest?.Version });
@@ -501,7 +500,7 @@ internal sealed class UpdateManagerForm : Form
         return parts.Length == 3 ? value + ".0" : value;
     }
 
-    private static bool IsSha256(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+    private static bool IsSha256(string value) => UpdaterPackageRules.IsSha256(value);
 
     private static string PersianDigits(string value)
     {
