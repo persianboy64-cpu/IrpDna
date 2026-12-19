@@ -6,7 +6,7 @@ The supported desktop product is a Windows x64 application. Hosted/online deploy
 ## Runtime
 - Arya Desktop is a WinForms shell hosting the Persian RTL web interface in WebView2.
 - The desktop starts the local ASP.NET Core API as a child process.
-- PostgreSQL 18 is installed as the Windows service `AryaPostgreSQL`.
+- PostgreSQL 18 is installed as the Windows service `AryaPostgreSQL`, tuned for 50+ concurrent LAN users (150 server connections and a 100-connection API pool).
 - The database listens only on loopback at port 54329. LAN clients connect to the host API on port 5187; they never connect directly to PostgreSQL.
 - The API creates the schema on the first run and seeds one persistent acceptance dataset.
 

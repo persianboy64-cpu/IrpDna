@@ -22,7 +22,7 @@ var postgres = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
 {
     Pooling = true,
     MinPoolSize = 2,
-    MaxPoolSize = 30,
+    MaxPoolSize = 100,
     Timeout = 10,
     CommandTimeout = 30,
     KeepAlive = 30,
@@ -31,7 +31,7 @@ var postgres = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
 databaseConnection = postgres.ConnectionString;
 builder.Services.AddDbContextPool<IrpDb>(o =>
     o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null)),
-    poolSize: 64);
+    poolSize: 128);
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
