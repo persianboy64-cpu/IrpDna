@@ -320,6 +320,34 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .date-control>.control-clear-button:hover:not(:disabled){background:var(--surface-soft)!important;color:var(--ink)!important}
 .date-control .date-display{padding-left:25px!important}
 .pella-delete{min-width:28px;width:28px;height:28px;min-height:28px;padding:0!important;font-size:18px;line-height:1}
+</style><style id="arya-universal-compact-controls">
+/* One universal control system: compact widths, number stepper and clear actions. */
+.irp-form-base .field input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),
+.irp-form-base .field select,.irp-form-base .field textarea,.irp-form-control{height:34px;min-height:34px;padding:0 8px;font-size:11px;border-radius:7px}
+.irp-form-base .field label{margin-bottom:5px;font-size:10px}
+.irp-form-base .form-grid{gap:10px 12px}
+.irp-form-base .field input.irp-control-number{width:100%;max-width:100%;height:32px;min-height:32px;padding:0 5px;border:0!important;background:transparent!important;box-shadow:none!important;text-align:center;direction:ltr}
+.irp-form-base .field input.irp-control-time{width:120px;max-width:100%}
+.irp-form-base .field input.irp-control-short{width:170px;max-width:100%}
+.irp-form-base .date-control.irp-date-control{width:148px!important;max-width:100%!important;min-width:0!important;height:34px;min-height:34px;padding:0 3px;border:1px solid var(--line);border-radius:7px}
+.irp-form-base .date-control .date-display{height:32px;min-height:32px;padding:0 30px 0 23px!important;font-size:11px!important;letter-spacing:0;white-space:nowrap}
+.irp-form-base .date-control .date-open-btn{width:22px;height:22px;min-height:22px;font-size:13px}
+.numeric-control-wrap{display:inline-flex;flex-direction:row;direction:rtl;align-items:stretch;vertical-align:middle;width:154px;max-width:100%;height:32px;min-height:32px;border:1px solid var(--line);border-radius:7px;background:var(--input-bg);overflow:hidden}
+.numeric-control-wrap>input{flex:1 1 auto;min-width:0}
+.numeric-control-stepper{display:flex;flex:0 0 20px;flex-direction:column;align-items:stretch;justify-content:center}
+.numeric-control-step,.numeric-control-clear{display:grid;place-items:center;flex:1 1 50%;min-width:19px;width:20px;min-height:0;height:50%;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;font-size:13px;line-height:1;cursor:pointer}
+.numeric-control-step:hover:not(:disabled),.numeric-control-clear:hover:not(:disabled){color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 8%,transparent)!important}
+.numeric-control-step:disabled,.numeric-control-clear:disabled{opacity:.18;cursor:default}
+.numeric-control-clear{flex:0 0 21px;width:21px;font-size:17px}
+.numeric-control-wrap input[type=number]::-webkit-inner-spin-button,.numeric-control-wrap input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.numeric-control-wrap input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.irp-form-base .field:has(.numeric-control-wrap){min-width:0}
+@media(max-width:560px){
+ .irp-form-base .date-control.irp-date-control{width:148px!important;max-width:100%!important}
+ .irp-form-base .field input.irp-control-time{width:120px}
+ .irp-form-base .field input.irp-control-short{width:160px}
+ .numeric-control-wrap{width:150px}
+}
 </style></head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -878,7 +906,7 @@ if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='s
 applyAppearance();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 class FormBase{
- constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),select,textarea').forEach(control=>control.classList.add('irp-form-control'));form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>control.classList.add('irp-date-control'));form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
+ constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),select,textarea').forEach(control=>{control.classList.add('irp-form-control');if(control.type==='number')control.classList.add('irp-control-number');if(control.dataset.timeEntry==='true')control.classList.add('irp-control-time');if(control.inputMode==='numeric'&&control.type!=='number')control.classList.add('irp-control-short')});form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>{control.classList.add('irp-date-control');control.dataset.controlKind='date'});form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
  static enhance(form){if(!form||form.dataset.formBase==='true')return form;return new this(form)}
  static enhanceAll(root=document){root.querySelectorAll('form').forEach(form=>{const C=['weightForm','hoursForm','fuelForm'].includes(form.id)?OperationForm:FormBase;C.enhance(form)})}
  static create({id,fields=[],submitText='ذخیره'}) {
@@ -1106,8 +1134,21 @@ function clearControlValue(control){
  control.focus();
 }
 function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
+function attachNumberControl(control){
+ if(!control||control.type!=='number'||control.dataset.numberControl==='1'||control.disabled)return;
+ const wrap=document.createElement('span');wrap.className='numeric-control-wrap';control.parentNode.insertBefore(wrap,control);wrap.appendChild(control);
+ const stepper=document.createElement('span');stepper.className='numeric-control-stepper';
+ const up=document.createElement('button');up.type='button';up.className='numeric-control-step';up.textContent='⌃';up.title='افزایش عدد';up.setAttribute('aria-label','افزایش عدد');
+ const down=document.createElement('button');down.type='button';down.className='numeric-control-step';down.textContent='⌄';down.title='کاهش عدد';down.setAttribute('aria-label','کاهش عدد');
+ const clear=document.createElement('button');clear.type='button';clear.className='numeric-control-clear';clear.textContent='×';clear.title='پاک کردن';clear.setAttribute('aria-label','پاک کردن مقدار عددی');
+ const sync=()=>{clear.disabled=!String(control.value||'').trim();const value=Number(control.value),min=control.min===''?-Infinity:Number(control.min),max=control.max===''?Infinity:Number(control.max);down.disabled=control.value!==''&&value<=min;up.disabled=control.value!==''&&value>=max;};
+ up.addEventListener('click',()=>{try{control.stepUp()}catch{}control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()});
+ down.addEventListener('click',()=>{try{control.stepDown()}catch{}control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()});
+ clear.addEventListener('click',()=>{clearControlValue(control);sync()});
+ stepper.append(up,down);wrap.append(stepper,clear);control.dataset.numberControl='1';control.addEventListener('input',sync);control.addEventListener('change',sync);sync();
+}
 function attachClearButton(control){
- if(!control||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
+ if(!control||control.type==='number'||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
  const date=control.matches('.date-display');const time=control.type==='time'||control.dataset.timeEntry==='true';const text=control.tagName==='TEXTAREA'||['text','number','search','email','tel','url','date','time'].includes(control.type);
  if(!date&&!time&&!text)return;
  const host=date?control.parentElement:control.closest('.field');
@@ -1117,7 +1158,7 @@ function attachClearButton(control){
  if(date){host.append(button)}else{host.classList.add('has-clear-control');host.append(button)}
  control.dataset.clearControl='1';control.addEventListener('input',()=>updateClearButton(control,button));control.addEventListener('change',()=>updateClearButton(control,button));updateClearButton(control,button);
 }
-function refreshClearControls(root=document){root.querySelectorAll('input,textarea').forEach(attachClearButton)}
+function refreshClearControls(root=document){root.querySelectorAll('input,textarea').forEach(control=>{if(control.type==='number')attachNumberControl(control);else attachClearButton(control)})}
 refreshClearControls();
 document.addEventListener('reset',e=>setTimeout(()=>refreshClearControls(e.target),0),true);
 const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){if(node.matches?.('input,textarea'))attachClearButton(node);refreshClearControls(node)}})));
@@ -1499,7 +1540,7 @@ async function manageDropdownOption(select,action,item,value){
   const normalizeName=v=>String(v??'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200c\u200f\u200e]/g,' ').replace(/\s+/g,' ').trim();
   const duplicate=Array.from(select.options).some(o=>{
    if(!o.value||String(o.dataset.itemId||'')===String(item?.id||''))return false;
-   const candidate=kind==='device'?(o.dataset.itemName||''):o.textContent;
+   const candidate=o.dataset.editablePart||o.dataset.itemName||o.textContent;
    return normalizeName(candidate)===normalizeName(value);
   });
   if(duplicate){toast(kind==='device'?'نام یا مدل این دستگاه با دستگاه دیگری تکراری است.':'این گزینه قبلاً ثبت شده است. لطفاً نام دیگری وارد کنید.');return false;}
@@ -1513,7 +1554,13 @@ async function manageDropdownOption(select,action,item,value){
    return true;
   }catch(e){toast(e.message||'ویرایش نام دستگاه انجام نشد.');return false;}
  }
- if(action==='edit'&&kind==='contractor'){editContractor(Number(item.id));return}
+ if(action==='edit'&&kind==='contractor'){
+  const c=contractors.find(x=>x.id===Number(item.id));if(!c){toast('اطلاعات پیمانکار پیدا نشد؛ فهرست را به‌روزرسانی کنید.');return false;}
+  try{
+   await api(cfg.base+'/'+c.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:value,address:c.address||'',phone:c.phone||'',nationalId:c.nationalId||'',bankName:c.bankName||'',accountNumber:c.accountNumber||'',iban:c.iban||'',contractStartDate:c.contractStartDate||null,contractEndDate:c.contractEndDate||null})});
+   await cfg.load();await loadSummary();toast('نام پیمانکار ویرایش شد؛ شناسه و سوابق آن ثابت ماند.');return true;
+  }catch(e){toast(e.message||'ویرایش نام پیمانکار انجام نشد.');return false;}
+ }
  if(action==='delete'&&!await appConfirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;
  try{
   if(action==='add'&&kind==='device'){quickAdd('devices');const field=$('deviceForm')?.elements?.name;if(field)field.value=value;return}
@@ -1525,7 +1572,8 @@ async function manageDropdownOption(select,action,item,value){
   return true;
  }catch(e){toast(e.message||'عملیات فهرست انجام نشد.');return false}
 }
-function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind)select.dataset.listKind=listKind;select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0);return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+(item.name!=null?' data-item-name="'+esc(item.name)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
+const DEFINITION_CONTROL_SCHEMA={device:{fixedField:'code',editableField:'name',showFixed:true,fixedLabel:'کد'},contractor:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},pella:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'base-category':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'fuel-type':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'}};
+function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind){select.dataset.listKind=listKind;const schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name',showFixed:false};select.dataset.fixedPartField=schema.fixedField||'';select.dataset.editablePartField=schema.editableField||'name';select.dataset.showFixedPart=String(!!schema.showFixed)}select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0),schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name'};const fixed=item[schema.fixedField],editable=item[schema.editableField];return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+(item.name!=null?' data-item-name="'+esc(item.name)+'"':'')+(fixed!=null?' data-fixed-part="'+esc(fixed)+'"':'')+(editable!=null?' data-editable-part="'+esc(editable)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
 function setDashboardAllOption(id,label='همه موارد'){const select=$(id);if(!select?.options?.length)return;const first=select.options[0],wasEmpty=select.value==='';first.value='__all__';first.textContent=label;if(wasEmpty)select.value='__all__';}
 let dashboardWorkPeriods=[];
 function dashboardYearText(year){return new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:false}).format(Number(year));}
@@ -2027,14 +2075,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const close=()=>{wrap.classList.remove('open');input.setAttribute('aria-expanded','false');active=-1;};
   const render=()=>{
    const q=normalize(input.value);
-   const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value,id:o.dataset.itemId,name:o.dataset.itemName||'',code:o.value})).filter(x=>!x.o.disabled&&x.label&&x.value);
+   const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value,id:o.dataset.itemId,name:o.dataset.itemName||'',code:o.value,fixedPart:o.dataset.fixedPart||'',editablePart:o.dataset.editablePart||o.dataset.itemName||o.textContent.trim(),showFixed:select.dataset.showFixedPart==='true'})).filter(x=>!x.o.disabled&&x.label&&x.value);
    shown=(q?options.map(x=>({...x,rank:score(x.label,q)})).filter(x=>x.rank>=0).sort((a,b)=>a.rank-b.rank||a.i-b.i):options).slice(0,100);
    list.replaceChildren();active=-1;
    
    if(!shown.length){const empty=document.createElement('div');empty.className='search-select-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return}
    shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label,name:x.name,code:x.code}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
   };
-  const beginInline=(action,item)=>{const row=document.createElement('div');row.className='search-select-inline';const field=document.createElement('input');field.type='text';field.value=action==='edit'?(select.dataset.listKind==='device'?(item?.name||''):(item?.label||'')):'';field.placeholder=select.dataset.listKind==='device'?'نام یا مدل دستگاه':'عنوان مورد جدید';const ok=document.createElement('button');ok.type='button';ok.className='search-select-action';ok.textContent='✓';ok.title='تأیید';const cancel=document.createElement('button');cancel.type='button';cancel.className='search-select-action';cancel.textContent='×';cancel.title='انصراف';const save=()=>{const value=field.value.trim();if(!value){field.focus();return}manageDropdownOption(select,action,item,value)};ok.addEventListener('click',save);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')render()});cancel.addEventListener('click',render);row.append(field,ok,cancel);list.replaceChildren(row);field.focus();field.select()};
+  const beginInline=(action,item)=>{const row=document.createElement('div');row.className='search-select-inline';if(action==='edit'&&item?.showFixed&&item.fixedPart){const fixed=document.createElement('span');fixed.className='search-select-fixed-part';fixed.textContent=(DEFINITION_CONTROL_SCHEMA[select.dataset.listKind]?.fixedLabel||'شناسه')+' '+item.fixedPart;fixed.title='این بخش ثابت است و قابل ویرایش نیست';row.append(fixed)}const field=document.createElement('input');field.type='text';field.value=action==='edit'?(item?.editablePart||item?.name||item?.label||''):'';field.placeholder=action==='edit'?'فقط بخش قابل‌ویرایش را وارد کنید':'عنوان مورد جدید';field.setAttribute('aria-label','بخش قابل ویرایش');const ok=document.createElement('button');ok.type='button';ok.className='search-select-action';ok.textContent='✓';ok.title='تأیید';const cancel=document.createElement('button');cancel.type='button';cancel.className='search-select-action';cancel.textContent='×';cancel.title='انصراف';const save=()=>{const value=field.value.trim();if(!value){field.focus();return}manageDropdownOption(select,action,item,value)};ok.addEventListener('click',save);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')render()});cancel.addEventListener('click',render);row.append(field,ok,cancel);list.replaceChildren(row);field.focus();field.select()};
   const choose=index=>{const x=shown[index];if(!x)return;select.selectedIndex=x.i;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));input.value=selectedText();close();input.focus()};
   const open=()=>{if(select.disabled)return;wrap.classList.add('open');input.setAttribute('aria-expanded','true');input.value='';render()};
   input.addEventListener('focus',open);
@@ -2175,6 +2223,7 @@ function resetDashboardChartSettings(){
 
 </style>
 <style id="managed-dropdown-actions">
+.search-select-fixed-part{flex:0 0 auto;padding:0 7px;color:var(--muted);font-size:10px;white-space:nowrap;direction:rtl;user-select:none}
 .search-select-add-icon{position:absolute;right:7px;top:50%;transform:translateY(-50%);z-index:3;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0!important;border-radius:6px;background:transparent!important;color:var(--blue,#4778f5);box-shadow:none!important;font-size:21px;font-weight:400;line-height:1;cursor:pointer}
 .search-select-add-icon:hover{background:var(--surface-soft,#f8f9fc)!important;color:var(--ink,#17243a)}
 .search-select-wrap:has(.search-select-add-icon) .search-select-input{padding-right:36px}
