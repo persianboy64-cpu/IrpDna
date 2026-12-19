@@ -141,7 +141,11 @@ try
             throw new InvalidDataException("فایل انتخاب‌شده نصب‌کننده معتبر ویندوز نیست.");
 
         var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
-        if (!shutdownResult) return 4;
+        if (!shutdownResult)
+        {
+            UpdaterDiagnostics.Record("updater.install.cancelled_before_installer", null, "warning");
+            return 4;
+        }
 
         var setup = new ProcessStartInfo(archivePath)
         {
@@ -216,11 +220,14 @@ try
     var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
     if (!packageReady)
     {
+        UpdaterDiagnostics.Record("updater.apply.cancelled_before_file_changes", null, "warning");
+    {
         try { Directory.Delete(stageDirectory, recursive: true); } catch { }
         try { Directory.Delete(backupDirectory, recursive: true); } catch { }
         return 4;
     }
 
+    UpdaterDiagnostics.Record("updater.apply.file_changes.started", new { installCount = filesToInstall.Count, deleteCount = filesToDelete.Count });
     foreach (var relative in filesToInstall)
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -250,8 +257,12 @@ try
         UseShellExecute = true
     };
     if (restartWithLan) start.ArgumentList.Add("--lan");
-    Process.Start(start);
-    UpdaterDiagnostics.Record("updater.application.restarted", new { mode = "delta-or-full" });
+    using (var restarted = Process.Start(start)
+        ?? throw new InvalidOperationException("اجرای مجدد برنامه پس از به‌روزرسانی ناموفق بود."))
+    {
+        UpdaterDiagnostics.Record("updater.application.restarted", new { mode = deltaEntry is null ? "full" : "delta", processId = restarted.Id });
+    }
+    UpdaterDiagnostics.Record("updater.apply.completed", new { mode = deltaEntry is null ? "full" : "delta", installedFiles = filesToInstall.Count, deletedFiles = filesToDelete.Count });
 
     try { File.Delete(archivePath); } catch { }
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
