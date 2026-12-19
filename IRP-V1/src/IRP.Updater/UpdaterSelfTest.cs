@@ -4,7 +4,7 @@ using System.Text;
 
 internal static class UpdaterPackageRules
 {
-    public const string AppRegistryKey = @"Software\AryaContractorManagement";
+    public const string AppRegistryKey = @"Software\Arya\ContractorManagement";
     public const string UninstallRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 
     public static string BuildCacheFileName(bool isDelta, string version)
