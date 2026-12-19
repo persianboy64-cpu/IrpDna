@@ -31,6 +31,7 @@ internal sealed class UpdateManagerForm : Form
     private long _selectedSize;
     private string _selectedFile = "";
     private bool _isDelta;
+    private string _selectedBaseVersion = "";
     private bool _busy;
 
     public UpdateManagerForm()
@@ -327,16 +328,20 @@ internal sealed class UpdateManagerForm : Form
                 return;
             }
 
-            var baseMatches = _manifest.GetDeltaFromVersions().Any(x =>
+            var matchingDelta = _manifest.GetDeltaPackages().FirstOrDefault(x =>
+                Version.TryParse(NormalizeVersion(x.BaseVersion), out var baseVersion) && baseVersion == current);
+            var legacyBaseMatches = _manifest.GetDeltaFromVersions().Any(x =>
                 Version.TryParse(NormalizeVersion(x), out var baseVersion) && baseVersion == current) ||
                 (Version.TryParse(NormalizeVersion(_manifest.DeltaFromVersion), out var legacy) && legacy == current);
-            _isDelta = _manifest.IsDelta && baseMatches;
-            _selectedUrl = _isDelta ? _manifest.DownloadUrl :
-                (!string.IsNullOrWhiteSpace(_manifest.FullDownloadUrl) ? _manifest.FullDownloadUrl : _manifest.DownloadUrl);
-            _selectedHash = _isDelta ? _manifest.Sha256 :
-                (!string.IsNullOrWhiteSpace(_manifest.FullSha256) ? _manifest.FullSha256 : _manifest.Sha256);
-            _selectedSize = _isDelta ? _manifest.SizeBytes :
-                (_manifest.FullSizeBytes > 0 ? _manifest.FullSizeBytes : _manifest.SizeBytes);
+
+            _isDelta = matchingDelta is not null || (_manifest.IsDelta && legacyBaseMatches);
+            _selectedBaseVersion = matchingDelta?.BaseVersion ?? (_isDelta ? current.ToString(3) : "");
+            _selectedUrl = matchingDelta?.DownloadUrl ?? (_isDelta ? _manifest.DownloadUrl :
+                (!string.IsNullOrWhiteSpace(_manifest.FullDownloadUrl) ? _manifest.FullDownloadUrl : _manifest.DownloadUrl));
+            _selectedHash = matchingDelta?.Sha256 ?? (_isDelta ? _manifest.Sha256 :
+                (!string.IsNullOrWhiteSpace(_manifest.FullSha256) ? _manifest.FullSha256 : _manifest.Sha256));
+            _selectedSize = matchingDelta?.SizeBytes ?? (_isDelta ? _manifest.SizeBytes :
+                (_manifest.FullSizeBytes > 0 ? _manifest.FullSizeBytes : _manifest.SizeBytes));
             if (!Uri.TryCreate(_selectedUrl, UriKind.Absolute, out var uri) ||
                 uri.Scheme != Uri.UriSchemeHttps || uri.Host != "github.com" ||
                 !IsSha256(_selectedHash))
@@ -473,6 +478,8 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(_selectedFile);
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
+            if (_isDelta && !string.IsNullOrWhiteSpace(_selectedBaseVersion))
+                start.ArgumentList.Add("--base-version=" + _selectedBaseVersion);
             if (UpdaterPackageRules.IsInstallerMode(_isDelta, _selectedFile))
                 start.ArgumentList.Add("--installer");
             _install.Enabled = false;
@@ -494,7 +501,7 @@ internal sealed class UpdateManagerForm : Form
     private void ResetSelection()
     {
         _manifest = null;
-        _selectedUrl = _selectedHash = _selectedFile = "";
+        _selectedUrl = _selectedHash = _selectedFile = _selectedBaseVersion = "";
         _selectedSize = 0;
         _download.Enabled = false;
         _install.Enabled = false;
@@ -541,6 +548,14 @@ internal sealed class UpdateManagerForm : Form
         return PersianDigits(size.ToString("0.0")) + " " + units[unit];
     }
 
+    private sealed class DeltaPackageOption
+    {
+        public string BaseVersion { get; set; } = "";
+        public string DownloadUrl { get; set; } = "";
+        public string Sha256 { get; set; } = "";
+        public long SizeBytes { get; set; }
+    }
+
     private sealed class UpdateManifest
     {
         public string Version { get; set; } = "";
@@ -553,6 +568,23 @@ internal sealed class UpdateManagerForm : Form
         public string FullDownloadUrl { get; set; } = "";
         public string FullSha256 { get; set; } = "";
         public long FullSizeBytes { get; set; }
+        public JsonElement DeltaPackages { get; set; }
+
+        public IReadOnlyList<DeltaPackageOption> GetDeltaPackages()
+        {
+            if (DeltaPackages.ValueKind != JsonValueKind.Array) return [];
+            return DeltaPackages.EnumerateArray()
+                .Select(x => new DeltaPackageOption
+                {
+                    BaseVersion = x.TryGetProperty("baseVersion", out var b) ? b.GetString() ?? "" : "",
+                    DownloadUrl = x.TryGetProperty("downloadUrl", out var u) ? u.GetString() ?? "" : "",
+                    Sha256 = x.TryGetProperty("sha256", out var h) ? h.GetString() ?? "" : "",
+                    SizeBytes = x.TryGetProperty("sizeBytes", out var s) && s.TryGetInt64(out var n) ? n : 0
+                })
+                .Where(x => !string.IsNullOrWhiteSpace(x.BaseVersion) &&
+                    !string.IsNullOrWhiteSpace(x.DownloadUrl) && IsSha256(x.Sha256) && x.SizeBytes > 0)
+                .ToArray();
+        }
 
         public IReadOnlyList<string> GetDeltaFromVersions()
         {
