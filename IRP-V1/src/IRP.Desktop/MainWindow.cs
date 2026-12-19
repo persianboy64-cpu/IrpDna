@@ -37,6 +37,7 @@ public sealed class MainWindow : Form
         "AryaContractorManagement", "Data");
     private Process? _server;
     private bool _updateCheckRunning;
+    private string _declinedAutomaticUpdateVersion = "";
     private int _webRecoveryAttempts;
     private const string LocalUrl = "http://127.0.0.1:5187";
     private const string UpdateManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
@@ -326,13 +327,44 @@ public sealed class MainWindow : Form
                 }
             }
 
+            var versionText = latest.ToString(3);
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            _updateDetails.Text = "نسخه جدید " + FormMessageBox.PersianDigits(latest.ToString(3)) + " · " + updateKind;
+            _updateDetails.Text = "نسخه جدید " + FormMessageBox.PersianDigits(versionText) + " · " + updateKind;
+
+            // Scheduled checks may discover an update, but they must never authorize a download.
+            // A declined automatic offer is suppressed for this version until the user checks manually.
+            if (automatic && string.Equals(_declinedAutomaticUpdateVersion, versionText, StringComparison.OrdinalIgnoreCase))
+            {
+                _status.Text = "نسخه جدید شناسایی شده است؛ دانلود آن قبلاً رد شده و بدون تأیید شما آغاز نمی‌شود.";
+                DiagnosticService.Record("update.download.declined_previously", new { version = versionText, automatic = true });
+                return;
+            }
+
+            var sizeText = selectedSize > 0 ? FormatBytes(selectedSize) : "نامشخص";
+            var cachedText = cachedIsValid
+                ? "فایل این نسخه از قبل دریافت و صحت‌سنجی شده است."
+                : "حجم دریافت: " + sizeText;
+            var approval = FormMessageBox.Show(this,
+                "نسخه جدید آریا " + FormMessageBox.PersianDigits(versionText) + " در دسترس است.\n\n" +
+                updateKind + "\n" + cachedText + "\n\n" +
+                "شرح تغییرات:\n" + notes + "\n\n" +
+                "آیا اجازه می‌دهید دانلود به‌روزرسانی آغاز و پس از دریافت، نصب‌کننده اجرا شود؟",
+                "تأیید دانلود به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (approval != DialogResult.Yes)
+            {
+                if (automatic) _declinedAutomaticUpdateVersion = versionText;
+                _status.Text = "دانلود آغاز نشد؛ برنامه بدون تغییر به کار خود ادامه می‌دهد.";
+                DiagnosticService.Record("update.download.declined", new { version = versionText, automatic });
+                return;
+            }
+
+            _declinedAutomaticUpdateVersion = "";
             _status.Text = cachedIsValid
-                ? "نسخه جدید از قبل دریافت و صحت‌سنجی شده است؛ آماده اجرای نصب‌کننده."
-                : "نسخه جدید شناسایی شد؛ دریافت در پس‌زمینه آغاز می‌شود و برنامه قابل استفاده می‌ماند.";
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, useDelta, latest.ToString(3));
+                ? "تأیید شد؛ فایل موجود بررسی و نصب‌کننده اجرا می‌شود."
+                : "تأیید شد؛ دانلود به‌روزرسانی آغاز می‌شود و برنامه قابل استفاده می‌ماند.";
+            DiagnosticService.Record("update.download.approved", new { version = versionText, automatic, cached = cachedIsValid });
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, silent: false, useDelta, versionText);
         }
         catch (HttpRequestException)
         {
