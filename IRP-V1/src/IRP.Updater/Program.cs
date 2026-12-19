@@ -7,7 +7,11 @@ using System.Text.Json;
 using System.Windows.Forms;
 using System.IO.Pipes;
 using System.Text;
+using System.Net.Http.Json;
+using System.Reflection;
 
+UpdaterDiagnostics.Start(args);
+UpdaterDiagnostics.Record("updater.process.started", new { mode = args.Length < 4 ? "manager" : "apply", staged = args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase) });
 ApplicationConfiguration.Initialize();
 
 if (args.Length < 4)
@@ -22,7 +26,9 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
 {
     try
     {
+        UpdaterDiagnostics.Record("updater.staging.started");
         LaunchStagedUpdater(args);
+        UpdaterDiagnostics.Record("updater.staging.launched");
         return 0;
     }
     catch (Exception ex)
@@ -100,6 +106,7 @@ try
     }
 
     Directory.CreateDirectory(workRoot);
+    UpdaterDiagnostics.Record("updater.apply.started", new { installerMode, forceStopRetry, lanMode = restartWithLan });
 
     // Validate the downloaded package before asking Arya to close.
     await using (var stream = File.OpenRead(archivePath))
@@ -107,6 +114,7 @@ try
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
         if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("صحت فایل به‌روزرسانی تأیید نشد؛ نصب انجام نشد.");
+        UpdaterDiagnostics.Record("updater.package.hash_verified");
     }
 
     if (installerMode)
@@ -131,8 +139,10 @@ try
         using var setupProcess = Process.Start(setup)
             ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
         await setupProcess.WaitForExitAsync();
+        UpdaterDiagnostics.Record("updater.installer.exited", new { exitCode = setupProcess.ExitCode });
         if (setupProcess.ExitCode != 0)
             throw new InvalidOperationException("نصب‌کننده ویندوز با کد خروج " + setupProcess.ExitCode + " متوقف شد. گزارش نصب در پوشه Updates ذخیره شده است.");
+        UpdaterDiagnostics.Record("updater.apply.completed", new { mode = "installer" });
         return 0;
     }
 
@@ -140,6 +150,7 @@ try
     Directory.CreateDirectory(backupDirectory);
 
     using var package = ZipFile.OpenRead(archivePath);
+    UpdaterDiagnostics.Record("updater.package.opened");
     var deltaEntry = package.GetEntry("arya-delta.json");
     List<string> filesToInstall;
     List<string> filesToDelete;
@@ -183,6 +194,7 @@ try
         !File.Exists(Path.Combine(installDirectory, "AryaContractorManagement.exe")))
         throw new InvalidDataException("فایل اجرایی اصلی در بسته یا نسخه نصب‌شده پیدا نشد.");
 
+    UpdaterDiagnostics.Record("updater.package.validated", new { filesToInstall = filesToInstall.Count, filesToDelete = filesToDelete.Count, packageType = deltaEntry is null ? "full" : "delta" });
     var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
     if (!packageReady)
     {
@@ -221,6 +233,7 @@ try
     };
     if (restartWithLan) start.ArgumentList.Add("--lan");
     Process.Start(start);
+    UpdaterDiagnostics.Record("updater.application.restarted", new { mode = "delta-or-full" });
 
     try { File.Delete(archivePath); } catch { }
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
@@ -229,6 +242,7 @@ try
 }
 catch (Exception ex)
 {
+    UpdaterDiagnostics.RecordException("updater.apply.failed", ex, new { installerMode, forceStopRetry, touchedFileCount = touchedFiles.Count });
     var rollbackErrors = new List<string>();
     foreach (var relative in touchedFiles.AsEnumerable().Reverse())
     {
@@ -251,6 +265,7 @@ catch (Exception ex)
         }
     }
 
+    UpdaterDiagnostics.Record(rollbackErrors.Count == 0 ? "updater.rollback.completed" : "updater.rollback.failed", new { errorCount = rollbackErrors.Count, touchedFileCount = touchedFiles.Count }, rollbackErrors.Count == 0 ? "warning" : "critical");
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
 
     var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
@@ -620,4 +635,112 @@ sealed class DeltaFile
 {
     public string Path { get; set; } = "";
     public string Sha256 { get; set; } = "";
+}
+
+
+internal static class UpdaterDiagnostics
+{
+    private const string Endpoint = "https://arya-diagnostics.onrender.com/v1/diagnostics/ingest";
+    private static readonly string Root = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Diagnostics");
+    private static readonly string Spool = Path.Combine(Root, "updater-outbox.jsonl");
+    private static readonly string Session = Guid.NewGuid().ToString("N");
+    private static readonly string Version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly object Gate = new();
+    private static bool _enabled = true;
+
+    public static void Start(string[] args)
+    {
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var consent = Path.Combine(Root, "cloud-consent.json");
+            if (File.Exists(consent))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(consent));
+                if (doc.RootElement.TryGetProperty("enabled", out var enabled))
+                    _enabled = enabled.GetBoolean();
+            }
+            Record("updater.session.started", new { version = Version, architecture = Environment.Is64BitProcess ? "x64" : "x86" });
+            _ = FlushAsync();
+        }
+        catch { }
+    }
+
+    public static void Record(string name, object? details = null, string level = "info")
+    {
+        try
+        {
+            var item = new Event(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, Session, Version,
+                name, level, JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(details)).RootElement.Clone());
+            var line = System.Text.Json.JsonSerializer.Serialize(item, Json);
+            lock (Gate)
+            {
+                Directory.CreateDirectory(Root);
+                if (File.Exists(Spool) && new FileInfo(Spool).Length > 5 * 1024 * 1024)
+                {
+                    var keep = File.ReadLines(Spool).TakeLast(2000).ToArray();
+                    File.WriteAllLines(Spool, keep, new UTF8Encoding(false));
+                }
+                File.AppendAllText(Spool, line + Environment.NewLine, new UTF8Encoding(false));
+            }
+            if (_enabled) _ = FlushAsync();
+        }
+        catch { }
+    }
+
+    public static void RecordException(string name, Exception ex, object? context = null)
+    {
+        Record(name, new
+        {
+            errorType = ex.GetType().FullName,
+            errorMessage = SafeMessage(ex.Message),
+            context
+        }, "error");
+    }
+
+    private static string SafeMessage(string value)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)C:\\Users\\[^\\]+", @"C:\\Users\\[user]");
+        return text.Length > 700 ? text[..700] : text;
+    }
+
+    private static async Task FlushAsync()
+    {
+        if (!_enabled) return;
+        try
+        {
+            string[] lines;
+            lock (Gate)
+            {
+                if (!File.Exists(Spool)) return;
+                lines = File.ReadLines(Spool).Where(x => !string.IsNullOrWhiteSpace(x)).Take(50).ToArray();
+            }
+            if (lines.Length == 0) return;
+            var events = new List<Event>();
+            foreach (var line in lines)
+            {
+                try { var item = System.Text.Json.JsonSerializer.Deserialize<Event>(line, Json); if (item is not null) events.Add(item); }
+                catch { }
+            }
+            if (events.Count == 0) return;
+            using var response = await Http.PostAsJsonAsync(Endpoint, new Batch(Session, Version, events), Json);
+            if (!response.IsSuccessStatusCode) return;
+            lock (Gate)
+            {
+                if (!File.Exists(Spool)) return;
+                File.WriteAllLines(Spool, File.ReadLines(Spool).Skip(lines.Length), new UTF8Encoding(false));
+            }
+        }
+        catch { }
+    }
+
+    private sealed record Batch(string SessionId, string Version, IReadOnlyList<Event> Events);
+    private sealed record Event(string EventId, DateTimeOffset AtUtc, string SessionId, string Version,
+        string EventName, string Level, JsonElement? Details);
 }
