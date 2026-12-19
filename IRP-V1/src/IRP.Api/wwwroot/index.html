@@ -1422,7 +1422,7 @@ async function toggleUserStatus(id,isActive){
  try{await api('/api/users/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadUsers();toast('وضعیت حساب به‌روزرسانی شد.')}catch(e){toast(e.message)}
 }
 async function resetUserPassword(id){
- const value=prompt('رمز عبور جدید را وارد کنید (حداقل ۱۰ نویسه):');if(value===null)return;
+ const value=await appPrompt('رمز عبور جدید را وارد کنید (حداقل ۱۰ نویسه):','','تغییر رمز عبور');if(value===null)return;
  try{await post('/api/users/'+id+'/password',{newPassword:value});toast('رمز عبور تغییر کرد.')}catch(e){toast(e.message)}
 }
 async function downloadAdminBackup(){
@@ -1630,13 +1630,13 @@ function filterUnifiedHistory(){
 function sortUnifiedHistory(key){if(historySortKey===key)historySortDesc=!historySortDesc;else{historySortKey=key;historySortDesc=true}filterUnifiedHistory()}
 function changeUnifiedHistoryPage(delta){historyPage=Math.max(0,Math.min(Math.ceil(filteredHistoryRows.length/historyPageSize)-1,historyPage+delta));renderUnifiedHistory()}
 function resetUnifiedHistoryFilters(){['historySearch','historyType','historyAction','historyFrom','historyTo'].forEach(id=>{const el=$(id);if(el)el.value=''});refreshDateControls();filterUnifiedHistory()}
-async function showHistoryDiff(id){
+async async function showHistoryDiff(id){
  const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row)return;
  const before=historySnapshot({...row,afterJson:null}),after=historySnapshot(row);
  const keys=[...new Set([...Object.keys(before),...Object.keys(after)])];
  const labels={operationDate:'تاریخ عملیات',deviceCode:'دستگاه',baseName:'مبنا',baseCategoryName:'دسته‌بندی',workGroup:'گروه کاری',weight:'وزن',services:'خدمات',regularHours:'موظفی',overtimeHours:'اضافه‌کاری',purchase:'خرید سوخت',consumption:'مصرف سوخت',amount:'مبلغ'};
  const lines=keys.filter(k=>String(before[k]??'')!==String(after[k]??'')).map(k=>(labels[k]||k)+': '+String(before[k]??'—')+' ← '+String(after[k]??'—'));
- alert(lines.join('\n')||'تغییری ثبت نشده است.');
+ await appNotice(lines.join('\\n')||'تغییری ثبت نشده است.','جزئیات تغییرات');
 }
 function editHistoryRecord(id){
  const row=unifiedHistoryRows.find(x=>Number(x.id)===Number(id));if(!row||row.action==='delete')return;
