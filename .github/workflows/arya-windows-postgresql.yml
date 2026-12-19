@@ -72,6 +72,15 @@ jobs:
         run: |
           dotnet restore IRP-V1/src/IRP.Updater/IRP.Updater.csproj
           dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/updater
+      - name: Run updater self-tests
+        shell: pwsh
+        run: |
+          & artifacts/updater/AryaUpdater.exe --self-test
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path artifacts/updater/updater-self-test.txt) { Get-Content artifacts/updater/updater-self-test.txt }
+            throw "Arya updater self-tests failed."
+          }
+          Get-Content artifacts/updater/updater-self-test.txt
       - name: Download WebView2 Evergreen Standalone installer
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
