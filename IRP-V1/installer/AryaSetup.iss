@@ -1,6 +1,6 @@
 
 #define MyAppVersion GetEnv("ARYA_VERSION")
-#define SourceDir "package"
+#define SourceDir "..\\..\\package"
 #define IsDeltaBuild "no"
 #define BaseVersion ""
 [Setup]
