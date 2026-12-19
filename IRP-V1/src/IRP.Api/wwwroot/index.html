@@ -299,7 +299,18 @@ button,input,select,textarea{font-family:var(--ui-font)}
 @media(max-width:760px){.sidebar-collapse{display:none}}
 .content:has(#page-dashboard.active){width:100%;max-width:100%;min-width:0;overflow-x:hidden}.arya-dashboard-shell{width:100%;max-width:100%;min-width:0;grid-template-columns:minmax(190px,218px) minmax(0,1fr)}.arya-dashboard-main,.arya-dashboard-side{min-width:0}@media(max-width:1050px){.arya-dashboard-shell{grid-template-columns:minmax(0,1fr)}.arya-dashboard-side{position:static;order:2}.arya-dashboard-main{order:1}}
 </style>
-</head>
+<style id="arya-clear-controls">
+.field.has-clear-control{position:relative}
+.field.has-clear-control>.control-clear-button{position:absolute;left:8px;top:31px;width:25px;height:25px;min-height:25px;padding:0;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;font-size:19px;line-height:1;display:grid;place-items:center;z-index:2}
+.field.has-clear-control>.control-clear-button:hover:not(:disabled){background:var(--surface-soft)!important;color:var(--ink)!important}
+.control-clear-button:disabled{opacity:.22;cursor:default}
+.field.has-clear-control>input,.field.has-clear-control>textarea{padding-left:34px!important}
+.date-control{position:relative}
+.date-control>.control-clear-button{position:absolute;left:30px;top:50%;transform:translateY(-50%);width:22px;height:22px;min-height:22px;padding:0;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;font-size:18px;line-height:1;display:grid;place-items:center;z-index:2}
+.date-control>.control-clear-button:hover:not(:disabled){background:var(--surface-soft)!important;color:var(--ink)!important}
+.date-control .date-display{padding-left:25px!important}
+.pella-delete{min-width:28px;width:28px;height:28px;min-height:28px;padding:0!important;font-size:18px;line-height:1}
+</style></head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
 <defs>
@@ -1014,6 +1025,37 @@ document.querySelectorAll('.date-display').forEach(input=>{input.removeAttribute
 document.addEventListener('pointerdown',e=>{if(!datePopup.contains(e.target)&&!e.target.closest('.date-display'))datePopup.classList.add('hidden')});
 window.addEventListener('resize',()=>{if(!datePopup.classList.contains('hidden'))renderDatePicker()});
 document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()=>setTimeout(refreshDateControls,0)));
+
+// Minimal inline clear controls for text, number, time and date fields.
+function clearControlValue(control){
+ if(!control)return;
+ if(control.matches('.date-display')){
+  const hidden=document.querySelector('[data-date-value="'+control.dataset.dateKey+'"]');
+  control.value='';control.setCustomValidity('');if(hidden){hidden.value='';hidden.dispatchEvent(new Event('change',{bubbles:true}))}
+  control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+ }else{
+  control.value='';control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ control.focus();
+}
+function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
+function attachClearButton(control){
+ if(!control||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
+ const date=control.matches('.date-display');const time=control.type==='time';const text=control.tagName==='TEXTAREA'||['text','number','search','email','tel','url','date','time'].includes(control.type);
+ if(!date&&!time&&!text)return;
+ const host=date?control.parentElement:control.closest('.field');
+ if(!host)return;
+ const button=document.createElement('button');button.type='button';button.className='control-clear-button';button.textContent='×';button.title='پاک کردن';button.setAttribute('aria-label','پاک کردن مقدار');
+ button.addEventListener('click',()=>clearControlValue(control));
+ if(date){host.append(button)}else{host.classList.add('has-clear-control');host.append(button)}
+ control.dataset.clearControl='1';control.addEventListener('input',()=>updateClearButton(control,button));control.addEventListener('change',()=>updateClearButton(control,button));updateClearButton(control,button);
+}
+function refreshClearControls(root=document){root.querySelectorAll('input,textarea').forEach(attachClearButton)}
+refreshClearControls();
+document.addEventListener('reset',e=>setTimeout(()=>refreshClearControls(e.target),0),true);
+const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){if(node.matches?.('input,textarea'))attachClearButton(node);refreshClearControls(node)}})));
+clearControlObserver.observe(document.body,{childList:true,subtree:true});
+
 FormBase.enhanceAll();
 const formBaseObserver=new MutationObserver(changes=>changes.forEach(change=>change.addedNodes.forEach(node=>{
  if(node.nodeType!==1)return;
@@ -1597,7 +1639,8 @@ function filterRecords(){const term=($('recordSearch')?.value||'').toLowerCase()
 async function exportXlsx(){try{let q=new URLSearchParams();if($('reportFrom').value)q.set('from',$('reportFrom').value);if($('reportTo').value)q.set('to',$('reportTo').value);const b=await api('/api/export/weight-xlsx?'+q);downloadBlob(b,'گزارش-عملیات-وزنی.xlsx');toast('فایل صفحه‌گسترده آماده شد.')}catch(e){toast(e.message)}}
 
 let pellas=[],baseCategories=[],editingPellaId=null,editingBaseCategoryId=null;
-async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');setDataOptions('weightPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
+async function loadPellas(){try{pellas=await api('/api/pellas');const activePellas=pellas.filter(x=>x.isActive);setDataOptions('mapPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');setDataOptions('weightPella','انتخاب پله',activePellas,x=>x.name,x=>x.name,'pella');$('pellaRows').innerHTML=pellas.map(x=>'<tr><td>'+esc(x.name)+'</td><td><span class="pill">'+(x.isActive?'فعال':'غیرفعال')+'</span></td><td><button class="btn ghost" onclick="editPella('+x.id+')">ویرایش</button> '+(x.canDelete?'<button class="btn ghost pella-delete" title="حذف پله" aria-label="حذف پله" onclick="deletePella('+x.id+')">×</button>':'')+' <button class="btn secondary" onclick="setPellaStatus('+x.id+','+(!x.isActive)+')">'+(x.isActive?'غیرفعال‌سازی':'فعال‌سازی')+'</button></td></tr>').join('')||emptyRow(3);$('mapPella').value=$('mapPella').value}catch(e){toast(e.message)}}
+async function deletePella(id){const item=pellas.find(x=>x.id===id);if(!item||!item.canDelete)return;if(!confirm('پله «'+item.name+'» حذف شود؟'))return;try{await api('/api/pellas/'+id,{method:'DELETE'});await loadPellas();toast('پله حذف شد.')}catch(e){toast(e.message||'حذف پله انجام نشد.')}}
 function resetPellaForm(){editingPellaId=null;$('pellaForm').reset();$('savePellaBtn').textContent='ثبت پله';$('cancelPellaEdit').style.display='none'}
 function editPella(id){const x=pellas.find(y=>y.id===id);if(!x)return;editingPellaId=id;$('pellaName').value=x.name;$('savePellaBtn').textContent='ذخیره تغییرات';$('cancelPellaEdit').style.display=''}
 async function setPellaStatus(id,isActive){try{await api('/api/pellas/'+id+'/status',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive})});await loadPellas();toast(isActive?'پله فعال شد.':'پله غیرفعال شد؛ سوابق قبلی بدون تغییر می‌مانند.')}catch(e){toast(e.message)}}
