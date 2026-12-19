@@ -5,15 +5,15 @@ if (!(Test-Path $server)) { throw "Published local API executable was not found:
 
 $temp = Join-Path $env:TEMP ("arya-smoke-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $temp | Out-Null
-$db = Join-Path $temp "smoke.db"
 $stdout = Join-Path $temp "api.out.log"
 $stderr = Join-Path $temp "api.err.log"
 $port = 5197
 $url = "http://127.0.0.1:$port"
 $env:ASPNETCORE_URLS = $url
 $env:ASPNETCORE_ENVIRONMENT = "Production"
-$env:IRP_STORAGE = "sqlite"
-$env:ConnectionStrings__Irp = "Data Source=$db"
+$databaseConfigPath = Join-Path $env:ProgramData "AryaContractorManagement\database.json"
+if (!(Test-Path $databaseConfigPath)) { throw "Local PostgreSQL connection configuration is missing." }
+$env:ConnectionStrings__Irp = (Get-Content $databaseConfigPath -Raw | ConvertFrom-Json).connectionString
 $env:Jwt__Issuer = "Arya.Smoke"
 $env:Jwt__Audience = "Arya.Smoke.Client"
 $env:Jwt__SigningKey = "smoke-test-signing-key-which-is-longer-than-thirty-two-characters"
@@ -47,6 +47,13 @@ try {
     $login = Invoke-Api POST "/api/auth/login" $null @{ username = "admin"; password = "SmokeAdmin@12345" }
     $adminToken = ($login.Content | ConvertFrom-Json).accessToken
     if (!$adminToken) { throw "Admin login failed." }
+
+    $seedWeights = Invoke-Api GET "/api/operations/weight" $adminToken
+    $seedWeightRows = $seedWeights.Content | ConvertFrom-Json
+    if ($seedWeights.StatusCode -ne 200 -or @($seedWeightRows).Count -lt 300) { throw "The first-run PostgreSQL seed must contain at least 300 permanent weight operations." }
+    $seedFuelInventory = Invoke-Api GET "/api/fuel/inventory" $adminToken
+    $seedFuelRows = @($seedFuelInventory.Content | ConvertFrom-Json)
+    if ($seedFuelInventory.StatusCode -ne 200 -or $seedFuelRows.Count -lt 4 -or @($seedFuelRows | Where-Object { [decimal]$_.balance -lt 0 }).Count -gt 0) { throw "The sample fuel purchases and consumption must produce a non-negative inventory for all three fuel types." }
 
     $users = Invoke-Api GET "/api/users" $adminToken
     if ($users.StatusCode -ne 200) { throw "Admin user list access failed." }
@@ -113,13 +120,13 @@ try {
     if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
     $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
     $fuelData = @($fuelRows.Content | ConvertFrom-Json)
-    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 90) {
+    if ($fuelRows.StatusCode -ne 200 -or $fuelData.Count -ne 1 -or [decimal]$fuelData[0].balance -ne 3815) {
         throw "Fuel balance query did not return the expected filtered balance."
     }
     $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
     if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3) { throw "Default fuel types were not seeded." }
     $financeSummary = Invoke-Api GET "/api/finance/summary" $managerToken
-    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 100000) { throw "Fuel purchase was not recorded in finance expenses." }
+    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 330100000) { throw "Fuel purchase was not recorded in finance expenses." }
     $incomeEntry = Invoke-Api POST "/api/finance/transactions" $managerToken @{
         transactionDate = "2026-12-09"; direction = "income"; category = "Smoke income"; amount = 250000; party = "SMOKE"
     }
@@ -174,7 +181,6 @@ try {
         $process.WaitForExit(5000)
     }
     $env:IRP_PREVIEW_AUTH_BYPASS = "true"
-    $env:ConnectionStrings__Irp = "Data Source=" + (Join-Path $temp "preview.db")
     $previewStdout = Join-Path $temp "preview-api.out.log"
     $previewStderr = Join-Path $temp "preview-api.err.log"
     $process = Start-Process -FilePath $server -WorkingDirectory (Split-Path $server) -PassThru -WindowStyle Hidden -RedirectStandardOutput $previewStdout -RedirectStandardError $previewStderr
@@ -215,5 +221,5 @@ try {
 finally {
     if ($process -and !$process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item Env:ASPNETCORE_URLS, Env:ASPNETCORE_ENVIRONMENT, Env:IRP_STORAGE, Env:IRP_PREVIEW_AUTH_BYPASS, Env:ConnectionStrings__Irp, Env:Jwt__Issuer, Env:Jwt__Audience, Env:Jwt__SigningKey, Env:IRP_ADMIN_USERNAME, Env:IRP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:ASPNETCORE_URLS, Env:ASPNETCORE_ENVIRONMENT, Env:IRP_PREVIEW_AUTH_BYPASS, Env:ConnectionStrings__Irp, Env:Jwt__Issuer, Env:Jwt__Audience, Env:Jwt__SigningKey, Env:IRP_ADMIN_USERNAME, Env:IRP_ADMIN_PASSWORD -ErrorAction SilentlyContinue
 }

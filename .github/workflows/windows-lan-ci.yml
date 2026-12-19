@@ -1,25 +1,21 @@
-name: Windows LAN Development CI
-# Includes the Render PostgreSQL diagnostics receiver build gate and validates current delta-updater sources.
+name: Arya Windows PostgreSQL CI
 
 on:
   push:
-    branches: ["windows-lan"]
+    branches: ["windows-postgresql"]
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
-      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
-      - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/Directory.Build.props"
+      - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - "scripts/smoke-test-offline.ps1"
       - ".github/workflows/windows-lan-ci.yml"
   pull_request:
-    branches: ["irp-v1-mvp"]
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
-      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
-      - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/Directory.Build.props"
+      - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - "scripts/smoke-test-offline.ps1"
       - ".github/workflows/windows-lan-ci.yml"
   workflow_dispatch:
@@ -28,81 +24,36 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-lan-ci-${{ github.ref }}
+  group: arya-windows-postgresql-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-and-smoke-test:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-
+      - name: Download PostgreSQL 18 installer
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe" -OutFile "artifacts-postgresql-installer.exe"
+      - name: Provision local PostgreSQL
+        shell: pwsh
+        run: ./IRP-V1/scripts/Install-LocalPostgreSQL.ps1 -InstallerPath (Join-Path (Get-Location).Path 'artifacts-postgresql-installer.exe')
       - name: Restore API
         run: dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
-
       - name: Build API
         run: dotnet build IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --no-restore
-
-      - name: Restore diagnostics receiver
-        run: dotnet restore IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj
-
-      - name: Build diagnostics receiver
-        run: dotnet build IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj --configuration Release --no-restore
-
       - name: Restore Windows desktop
         run: dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
-
       - name: Build Windows desktop
         run: dotnet build IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --no-restore
-
       - name: Publish local API
         run: dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/local-server
-
-      - name: Smoke test SQLite, login, roles, reports and backup
+      - name: Smoke test PostgreSQL, login, roles, reports and backup
         shell: pwsh
         run: ./scripts/smoke-test-offline.ps1
-
-      - name: Smoke test live diagnostics PostgreSQL ingestion
-        shell: pwsh
-        env:
-          ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
-        run: |
-          $ErrorActionPreference = "Stop"
-          $health = Invoke-RestMethod -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/health/ready" -TimeoutSec 30
-          if ($health.status -ne "ready" -or $health.storage -ne "postgresql") {
-            throw "Diagnostics PostgreSQL readiness check did not return ready."
-          }
-
-          $sessionId = "ci-" + [guid]::NewGuid().ToString("N")
-          $eventId = [guid]::NewGuid().ToString("N")
-          $body = @{
-            sessionId = $sessionId
-            version = "ci-smoke"
-            events = @(@{
-              eventId = $eventId
-              atUtc = (Get-Date).ToUniversalTime().ToString("o")
-              sessionId = $sessionId
-              version = "ci-smoke"
-              eventName = "ci.smoke"
-              level = "info"
-              details = @{ source = "github-actions"; synthetic = $true }
-            })
-          } | ConvertTo-Json -Depth 6
-
-          $first = Invoke-RestMethod -Method Post -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/ingest" -ContentType "application/json" -Body $body -TimeoutSec 30
-          if ($first.accepted -ne 1 -or -not $first.duplicateSafe) {
-            throw "Diagnostics ingestion did not accept the synthetic event."
-          }
-
-          $second = Invoke-RestMethod -Method Post -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/ingest" -ContentType "application/json" -Body $body -TimeoutSec 30
-          if ($second.accepted -ne 0 -or -not $second.duplicateSafe) {
-            throw "Diagnostics event idempotency check failed."
-          }
-          Write-Host "Diagnostics PostgreSQL readiness, insert and duplicate suppression passed."
