@@ -1556,7 +1556,7 @@ function renderAryaTrend(rows){
  const cfg=dashboardChartSettings('trend'),b=$('dashTrend');if(!rows?.length){b.innerHTML=aryaEmpty('داده‌ای برای نمایش در این بازه وجود ندارد.');return}
  const d=rows.slice(-cfg.maxItems),W=620,H=185,L=45,R=10,T=14,B=29,maxW=Math.max(...d.map(x=>+x.weight||0),1),maxS=Math.max(...d.map(x=>+x.services||0),1),xAt=i=>L+i*(W-L-R)/Math.max(d.length-1,1),yAt=(v,m)=>T+(H-T-B)*(1-(+v||0)/m),weightPts=d.map((x,i)=>[xAt(i),yAt(x.weight,maxW)]),servicePts=d.map((x,i)=>[xAt(i),yAt(x.services,maxS)]),path=pts=>pts.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
  const grid=[0,1,2,3].map(i=>{const y=T+i*(H-T-B)/3;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="9" fill="var(--muted)">'+fmt(maxW*(1-i/3))+'</text><text x="'+(W-R+5)+'" y="'+(y+3)+'" text-anchor="start" font-size="9" fill="#d47a2c">'+fmt(maxS*(1-i/3))+'</text>'}).join('');
- const points=d.map((x,i)=>'<circle class="trend-point" tabindex="0" cx="'+weightPts[i][0]+'" cy="'+weightPts[i][1]+'" r="3.5" fill="var(--surface)" stroke="#1872c9" stroke-width="2" title="'+esc(cfg.valueLabel||'تناژ')+' '+fmtWeight(x.weight)+' · '+esc(cfg.secondaryLabel||'خدمات')+' '+fmt(x.services)+' · '+dateFmt(x.date)+'" onclick="selectDashboardMonth(\''+x.date+'\')"><title>'+fmtWeight(x.weight)+' · '+fmt(x.services)+' خدمات · '+dateFmt(x.date)+'</title></circle>').join('');
+ const points=d.map((x,i)=>(cfg.showValues?'<text x="'+weightPts[i][0]+'" y="'+(weightPts[i][1]-8)+'" text-anchor="middle" font-size="8" fill="var(--muted)">'+fmtWeight(x.weight)+'</text>':'')+'<circle class="trend-point" tabindex="0" cx="'+weightPts[i][0]+'" cy="'+weightPts[i][1]+'" r="3.5" fill="var(--surface)" stroke="#1872c9" stroke-width="2" title="'+esc(cfg.valueLabel||'تناژ')+' '+fmtWeight(x.weight)+' · '+esc(cfg.secondaryLabel||'خدمات')+' '+fmt(x.services)+' · '+dateFmt(x.date)+'" onclick="selectDashboardMonth(\''+x.date+'\')"><title>'+fmtWeight(x.weight)+' · '+fmt(x.services)+' خدمات · '+dateFmt(x.date)+'</title></circle>').join('');
  const labels=d.map((x,i)=>'<text x="'+xAt(i)+'" y="'+(H-5)+'" text-anchor="middle" font-size="8" fill="var(--muted)">'+dateFmt(x.date,{month:'short'})+'</text>').join('');
  const area=cfg.type==='area'?'<path d="'+path(weightPts)+' L '+weightPts[weightPts.length-1][0]+' '+(H-B)+' L '+weightPts[0][0]+' '+(H-B)+' Z" fill="#1872c9" opacity=".13"/>':'';
  const legend=cfg.showLegend?'<div class="arya-chart-legend"><span><i style="background:#1872c9"></i>'+esc(cfg.valueLabel||'تناژ')+'</span><span><i style="background:#f28b35"></i>'+esc(cfg.secondaryLabel||'تعداد سرویس')+'</span></div>':'';
@@ -1566,7 +1566,7 @@ function renderAryaBases(rows,total){
  const cfg=dashboardChartSettings('bases'),b=$('dashBaseChart');if(!rows?.length||!total){b.innerHTML=aryaEmpty('توزیع دسته‌بندی ثبت نشده است.');return}
  const visible=rows.slice(0,cfg.maxItems),colors=['#2874c8','#f18b35','#42a66b','#8556c6','#24a9b5','#9aa4b2','#c6a342'];let a=0;
  const stops=visible.map((x,i)=>{const start=a;a+=+x.weight/total*100;return colors[i%colors.length]+' '+start+'% '+a+'%'}).join(',');
- b.innerHTML='<div class="arya-donut '+(cfg.type==='pie'?'arya-pie-solid':'')+'" style="background:conic-gradient('+stops+')" title="برای فیلتر دسته‌بندی روی راهنما کلیک کنید"><div class="arya-donut-center">'+fmtWeight(total)+'<small>'+weightUnit()+'</small></div></div><div class="arya-legend">'+visible.map((x,i)=>'<button type="button" onclick="selectDashboardCategory(\''+esc(x.category||'')+'\')" title="فیلتر بر اساس '+esc(x.category||'بدون دسته‌بندی')+'"><i style="background:'+colors[i%colors.length]+'"></i>'+esc(x.category||'بدون دسته‌بندی')+(cfg.showValues?' · '+Math.round(+x.weight/total*100).toLocaleString('fa-IR-u-nu-arabext')+'٪':'')+'</button>').join('')+'</div>';
+ b.innerHTML='<div class="arya-donut '+(cfg.type==='pie'?'arya-pie-solid':'')+'" style="background:conic-gradient('+stops+')" title="برای فیلتر دسته‌بندی روی راهنما کلیک کنید"><div class="arya-donut-center">'+fmtWeight(total)+'<small>'+weightUnit()+'</small></div></div><div class="arya-legend">'+visible.map((x,i)=>'<button type="button" onclick="selectDashboardCategory(\''+esc(x.category||'')+'\')" title="فیلتر بر اساس '+esc(x.category||'بدون دسته‌بندی')+'"><i style="background:'+colors[i%colors.length]+'"></i>'+esc(x.category||'بدون دسته‌بندی')+(cfg.showValues?' · '+Math.round(+x.weight/total*100).toLocaleString('fa-IR-u-nu-arabext')+'٪':'')+'</button>').join('')+'</div>':'');
 }
 function renderAryaDevices(rows){
  const cfg=dashboardChartSettings('devices'),b=$('dashDeviceChart');if(!rows?.length){b.innerHTML=aryaEmpty('عملکرد دستگاهی ثبت نشده است.');return}
@@ -2072,7 +2072,7 @@ function initDashboardChartCustomization(){
 function applyDashboardChartSettings(key){
  const cfg=dashboardChartSettings(key),ids={trend:'dashTrend',bases:'dashBaseChart',devices:'dashDeviceChart',daily:'dashDaily',fuel:'dashFuelValue'};if(!cfg)return;
  const panel=$(ids[key])?.closest('.arya-panel');if(!panel)return;
- const heading=panel.querySelector('header b'),sub=panel.querySelector('header span');if(heading)heading.textContent=cfg.title;if(sub)sub.textContent=cfg.subtitle;
+ const heading=panel.querySelector('header b'),sub=panel.querySelector('header span');if(heading)heading.textContent=cfg.title;if(sub)sub.textContent=cfg.subtitle;if(key==='fuel'){const unit=panel.querySelector('.arya-gauge small');if(unit)unit.textContent=cfg.valueLabel||'لیتر مصرف';}
  panel.dataset.chartType=cfg.type;const chart=$(ids[key]);if(chart){chart.classList.toggle('arya-chart-hide-values',!cfg.showValues);chart.classList.toggle('arya-chart-hide-legend',!cfg.showLegend);}
  if(key==='fuel')panel.classList.toggle('arya-fuel-summary-mode',cfg.type==='summary');
 }
@@ -2081,7 +2081,7 @@ function openDashboardChartSettings(key){
  const cfg=dashboardChartSettings(key);if(!cfg)return;activeDashboardChartKey=key;
  $('aryaChartSettingsTitle').textContent='شخصی‌سازی نمودار';$('aryaChartSettingsDescription').textContent=cfg.title;
  $('aryaChartTitle').value=cfg.title;$('aryaChartSubtitle').value=cfg.subtitle;$('aryaChartValueLabel').value=cfg.valueLabel||'';$('aryaChartSecondaryLabel').value=cfg.secondaryLabel||'';
- $('aryaChartSecondaryLabelWrap').hidden=key!=='trend';$('aryaChartShowLegendWrap').hidden=!['trend','bases','fuel'].includes(key);$('aryaChartMaxItemsWrap').hidden=key==='fuel';
+ $('aryaChartSecondaryLabelWrap').hidden=key!=='trend';$('aryaChartShowLegendWrap').hidden=!['trend','bases'].includes(key);$('aryaChartMaxItemsWrap').hidden=key==='fuel';
  $('aryaChartType').innerHTML=cfg.types.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');$('aryaChartType').value=cfg.type;
  $('aryaChartMaxItems').value=cfg.maxItems;$('aryaChartShowValues').checked=!!cfg.showValues;$('aryaChartShowLegend').checked=!!cfg.showLegend;
  $('dashboardChartSettingsBackdrop').hidden=false;document.body.classList.add('arya-chart-settings-open');$('aryaChartTitle').focus();
@@ -2181,7 +2181,7 @@ function resetDashboardChartSettings(){
 .arya-chart-settings>header{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);background:var(--surface)}
 .arya-chart-settings>header h3{margin:0;font-size:15px}.arya-chart-settings>header p{margin:5px 0 0;color:var(--muted);font-size:10px}
 .arya-chart-settings-close{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:21px;line-height:1}
-.arya-chart-settings form{display:grid;gap:12px;padding:16px 18px}.arya-chart-settings form>label:not(.arya-chart-setting-check){display:grid;gap:6px;font-size:11px;font-weight:700}
+.arya-chart-settings form{display:grid;gap:12px;padding:16px 18px}.arya-chart-settings [hidden]{display:none!important}.arya-chart-settings form>label:not(.arya-chart-setting-check){display:grid;gap:6px;font-size:11px;font-weight:700}
 .arya-chart-settings input:not([type=checkbox]),.arya-chart-settings select{width:100%;min-height:37px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:11px}
 .arya-chart-setting-check{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.arya-chart-setting-check input{accent-color:var(--blue)}
 .arya-chart-settings-actions{display:flex;flex-wrap:wrap;gap:7px;padding-top:8px;border-top:1px solid var(--line)}.arya-chart-settings-actions button{flex:1;min-width:90px;padding:9px 10px;font-size:10px}
