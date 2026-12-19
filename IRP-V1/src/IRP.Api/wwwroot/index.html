@@ -377,6 +377,53 @@ button,input,select,textarea{font-family:var(--ui-font)}
  .irp-form-base .field input.irp-control-time{width:108px!important}
  .irp-form-base .field input.irp-control-short{width:124px!important}
 }
+</style>
+<style id="arya-unified-control-polish">
+/* یکپارچه‌سازی نهایی کنترل‌ها؛ آیکون‌ها داخل کادر و هم‌تراز */
+.field.has-clear-control,.field.has-select-clear-control,.field.has-time-picker-control{position:relative}
+.field.has-clear-control>.control-clear-button,
+.field.has-select-clear-control>.control-clear-button,
+.date-control>.control-clear-button{
+ position:absolute;left:7px;top:31px;transform:none;width:28px;height:28px;min-width:28px;min-height:28px;
+ display:grid;place-items:center;padding:0!important;margin:0;border:1px solid transparent!important;
+ border-radius:50%!important;background:transparent!important;color:var(--muted)!important;
+ box-shadow:none!important;font-size:19px;line-height:1;z-index:4;transition:border-color .12s,background .12s,color .12s;
+}
+.date-control>.control-clear-button{left:6px;top:50%;transform:translateY(-50%);width:27px;height:27px;min-height:27px}
+.field.has-clear-control>.control-clear-button:hover:not(:disabled),
+.field.has-select-clear-control>.control-clear-button:hover:not(:disabled),
+.date-control>.control-clear-button:hover:not(:disabled),
+.numeric-control-clear:hover:not(:disabled){
+ border-color:var(--line)!important;background:var(--input-bg,#fff)!important;color:var(--blue)!important;
+}
+.field.has-clear-control>input,.field.has-clear-control>textarea,
+.field.has-time-picker-control>input{padding-left:42px!important}
+.field.has-select-clear-control>select{padding-left:42px!important}
+.date-control{position:relative;display:inline-block;vertical-align:middle}
+.date-control .date-display{box-sizing:border-box;width:100%;padding-right:34px!important;padding-left:38px!important}
+.date-control>.date-open-btn{
+ position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:3;
+ width:27px;height:27px;min-width:27px;min-height:27px;padding:0!important;
+ display:grid;place-items:center;border:0!important;border-radius:50%!important;
+ background:transparent!important;color:var(--blue)!important;box-shadow:none!important;
+}
+.date-control>.date-open-btn:hover{border:1px solid var(--line)!important;background:var(--input-bg,#fff)!important}
+.numeric-control-wrap{direction:rtl;display:inline-flex;align-items:center;gap:0;overflow:visible}
+.numeric-control-wrap>.numeric-control-stepper{order:0;flex:0 0 20px;width:20px;align-self:stretch}
+.numeric-control-wrap>input.irp-control-number{order:1;min-width:0;text-align:center;padding:0 3px!important;border:0!important;background:transparent!important}
+.numeric-control-wrap>.numeric-control-clear{order:2;flex:0 0 28px;width:28px;min-width:28px;height:28px;min-height:28px;align-self:center;
+ border:1px solid transparent!important;border-radius:50%!important;background:transparent!important;color:var(--muted)!important;
+ display:grid;place-items:center;padding:0!important;font-size:18px;line-height:1}
+.numeric-control-wrap>.numeric-control-step{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.numeric-control-wrap>.numeric-control-step:hover:not(:disabled){color:var(--blue)!important;background:transparent!important}
+.numeric-control-wrap>.numeric-control-step:disabled,.numeric-control-wrap>.numeric-control-clear:disabled{opacity:.18}
+.time-picker-trigger{position:absolute;right:7px;top:31px;width:27px;height:27px;min-width:27px;min-height:27px;padding:0!important;
+ display:grid;place-items:center;border:1px solid transparent!important;border-radius:50%!important;
+ background:transparent!important;color:var(--blue)!important;box-shadow:none!important;z-index:3;font-size:17px}
+.time-picker-trigger:hover{border-color:var(--line)!important;background:var(--input-bg,#fff)!important}
+.time-native-picker{position:fixed!important;left:-10000px!important;top:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.field.has-time-picker-control>input{padding-right:40px!important}
+.control-clear-button:disabled,.numeric-control-clear:disabled{opacity:.18;cursor:default}
 </style></head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -1128,23 +1175,23 @@ function parseTimeEntry(value){
  const raw=normalizeTimeDigits(value).trim().replace(/:/g,'.');
  if(!raw)return null;
  const parts=raw.split('.');
- if(parts.length<1||parts.length>3||parts.some(x=>x===''||!/^\\d{1,2}$/.test(x)))throw new Error('ساعت را به شکل ساعت، ساعت.دقیقه یا ساعت.دقیقه.ثانیه وارد کنید.');
+ if(parts.length<1||parts.length>3||parts.some(x=>x===''||!/^\\d{1,2}$/.test(x)))throw new Error('زمان واردشده معتبر نیست.');
  let [h,m=0,sec=0]=parts.map(Number);
- if(m>59||sec>59)throw new Error('دقیقه و ثانیه باید بین ۰ تا ۵۹ باشند.');
- if(h>23)throw new Error('ساعت باید بین ۰ تا ۲۳ باشد.');
+ if(m>59||sec>59)throw new Error('زمان واردشده معتبر نیست.');
+ if(h<1||h>24||(h===24&&(m!==0||sec!==0)))throw new Error('زمان واردشده معتبر نیست.');
  return [h,m,sec].map(x=>String(x).padStart(2,'0')).join(':');
 }
 function formatTimeEntry(value){
  if(!value)return '';
  const m=String(value).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);if(!m)return value;
- let h=Number(m[1]),minute=m[2],second=m[3]||'00';
- return [String(h).padStart(2,'0'),minute,second].join('.');
+ return [String(Number(m[1])).padStart(2,'0'),m[2],m[3]||'00'].join(':');
 }
 function prepareTimeEntries(){
  document.querySelectorAll('[data-time-entry="true"]').forEach(el=>{
   if(el.dataset.timeEntryReady)return;el.dataset.timeEntryReady='1';
-  el.title='ورود ساعت به قالب ۲۴ ساعته: فقط «۱» یعنی ۰۱:۰۰ (یک بامداد). برای دقیقه از نقطه استفاده کنید؛ نمونه: ۱.۳۰ یعنی ۰۱:۳۰ و ۱۳.۴۵ یعنی ۱۳:۴۵.';
-  el.setAttribute('aria-label','ساعت، قالب ۲۴ ساعته؛ یک یعنی یک بامداد');
+  el.removeAttribute('title');el.removeAttribute('aria-label');
+  el.placeholder='';
+  el.addEventListener('input',()=>{delete el.dataset.timeCanonical;});
   el.addEventListener('blur',()=>{if(!el.value.trim())return;try{const v=parseTimeEntry(el.value);el.dataset.timeCanonical=v;el.value=formatTimeEntry(v);el.setCustomValidity('')}catch(e){el.setCustomValidity(e.message)}});
   el.addEventListener('focus',()=>{if(el.dataset.timeCanonical)el.value=formatTimeEntry(el.dataset.timeCanonical)});
  });
@@ -1160,6 +1207,7 @@ function clearControlValue(control){
  }else{
   control.value='';delete control.dataset.timeCanonical;control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));
  }
+ if(control.tagName==='SELECT'){control.value='';control.dispatchEvent(new Event('change',{bubbles:true}));}
  control.focus();
 }
 function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
@@ -1181,20 +1229,41 @@ function attachNumberControl(control){
  stepper.append(up,down);wrap.insertBefore(stepper,control);wrap.append(clear);control.dataset.numberControl='1';control.addEventListener('input',sync);control.addEventListener('change',sync);sync();
 }
 function attachClearButton(control){
- if(!control||control.type==='number'||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit'||control.tagName==='SELECT')return;
- const date=control.matches('.date-display');const time=control.type==='time'||control.dataset.timeEntry==='true';const text=control.tagName==='TEXTAREA'||['text','number','search','email','tel','url','date','time'].includes(control.type);
+ if(!control||control.type==='number'||control.dataset.clearControl==='1'||control.disabled||control.type==='hidden'||control.type==='checkbox'||control.type==='radio'||control.type==='file'||control.type==='range'||control.type==='button'||control.type==='submit')return;
+ const date=control.matches('.date-display');const time=control.dataset.timeEntry==='true';const text=control.tagName==='TEXTAREA'||['text','search','email','tel','url','date','time'].includes(control.type);
  if(!date&&!time&&!text)return;
  const host=date?control.parentElement:control.closest('.field');
  if(!host)return;
- const button=document.createElement('button');button.type='button';button.className='control-clear-button';button.textContent='×';button.title='پاک کردن';button.setAttribute('aria-label','پاک کردن مقدار');
+ const button=document.createElement('button');button.type='button';button.className='control-clear-button';button.textContent='×';button.setAttribute('aria-label','پاک کردن مقدار');
  button.addEventListener('click',()=>clearControlValue(control));
  if(date){host.append(button)}else{host.classList.add('has-clear-control');host.append(button)}
  control.dataset.clearControl='1';control.addEventListener('input',()=>updateClearButton(control,button));control.addEventListener('change',()=>updateClearButton(control,button));updateClearButton(control,button);
 }
-function refreshClearControls(root=document){const controls=[];if(root.matches?.('input,textarea'))controls.push(root);root.querySelectorAll?.('input,textarea').forEach(control=>controls.push(control));controls.forEach(control=>{if(control.type==='number')attachNumberControl(control);else attachClearButton(control)})}
+function attachSelectClearButton(control){
+ if(!control||control.tagName!=='SELECT'||control.disabled||control.dataset.clearControl==='1'||control.multiple)return;
+ const host=control.closest('.field');if(!host)return;
+ const button=document.createElement('button');button.type='button';button.className='control-clear-button';button.textContent='×';button.setAttribute('aria-label','پاک کردن انتخاب');
+ button.addEventListener('click',()=>clearControlValue(control));
+ host.classList.add('has-select-clear-control');host.append(button);control.dataset.clearControl='1';
+ const sync=()=>updateClearButton(control,button);control.addEventListener('change',sync);sync();
+}
+function attachTimePicker(control){
+ if(!control||control.dataset.timePickerReady==='1'||control.dataset.timeEntry!=='true')return;
+ const host=control.closest('.field');if(!host)return;
+ const trigger=document.createElement('button');trigger.type='button';trigger.className='time-picker-trigger';trigger.textContent='◷';trigger.setAttribute('aria-label','انتخاب ساعت');
+ const native=document.createElement('input');native.type='time';native.step='1';native.className='time-native-picker';native.tabIndex=-1;native.setAttribute('aria-hidden','true');
+ trigger.addEventListener('click',()=>{try{if(control.dataset.timeCanonical)native.value=control.dataset.timeCanonical;else if(control.value.trim())native.value=parseTimeEntry(control.value);else native.value='00:00:00';if(native.showPicker)native.showPicker();else native.click()}catch{}});
+ native.addEventListener('change',()=>{if(!native.value)return;control.value=formatTimeEntry(native.value);control.dataset.timeCanonical=native.value;control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));});
+ host.classList.add('has-time-picker-control');host.append(trigger,native);control.dataset.timePickerReady='1';
+}
+function refreshClearControls(root=document){
+ const controls=[];if(root.matches?.('input,textarea,select'))controls.push(root);
+ root.querySelectorAll?.('input,textarea,select').forEach(control=>controls.push(control));
+ controls.forEach(control=>{if(control.type==='number')attachNumberControl(control);else if(control.tagName==='SELECT')attachSelectClearButton(control);else{attachClearButton(control);attachTimePicker(control)}});
+}
 refreshClearControls();
 document.addEventListener('reset',e=>setTimeout(()=>refreshClearControls(e.target),0),true);
-const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)refreshClearControls(node)})));
+const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){refreshClearControls(node);node.querySelectorAll?.('form').forEach(form=>FormBase.enhance(form))}})));
 clearControlObserver.observe(document.body,{childList:true,subtree:true});
 
 FormBase.enhanceAll();
