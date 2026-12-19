@@ -1119,7 +1119,7 @@ api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? de
      allOperationDates.UnionWith(await db.HourOperations.AsNoTracking().Select(x => x.OperationDate).Distinct().ToListAsync());
      allOperationDates.UnionWith(await db.FuelOperations.AsNoTracking().Select(x => x.OperationDate).Distinct().ToListAsync());
      var calendar = new System.Globalization.PersianCalendar();
-     jalaliMonthDates = allOperationDates.Where(d => calendar.GetMonth(d.ToDateTime(TimeOnly.MinValue)) == jalaliMonth.Value).ToList();
+     jalaliMonthDates = allOperationDates.Where(d => d.Year is >= 1300 and <= 1500 ? d.Month == jalaliMonth.Value : calendar.GetMonth(d.ToDateTime(TimeOnly.MinValue)) == jalaliMonth.Value).ToList();
      w = w.Where(x => jalaliMonthDates.Contains(x.OperationDate));
  }
  if(!string.IsNullOrWhiteSpace(pella))
