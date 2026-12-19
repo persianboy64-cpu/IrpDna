@@ -446,7 +446,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
   <label>پله<select id="dashPella"><option value="">همه پله‌ها</option></select></label>
   <button class="btn ghost" onclick="resetDashboardFilters()">بازنشانی فیلترها</button>
  </div>
- <div class="arya-side-settings"><b>تنظیمات نمایش</b><label class="arya-motion-toggle"><input type="checkbox" id="dashMotionToggle" checked onchange="toggleDashboardMotion(this.checked)"><span>انیمیشن نمودارها</span></label><button type="button" onclick="go('settings')">⚙ تنظیمات</button></div>
+ <div class="arya-side-settings"><b>تنظیمات نمایش</b><label class="arya-motion-toggle"><input type="checkbox" id="dashMotionToggle" checked onchange="toggleDashboardMotion(this.checked)"><span>انیمیشن نمودارها</span></label><button type="button" onclick="openDashboardAnimationSettings()">⚙ تنظیمات</button></div>
  <div class="arya-side-art"><svg viewBox="0 0 220 112" aria-hidden="true"><path d="M15 86h170l-14 13H25z" fill="#243f58"/><path d="M38 81h60l28-38 28-17" fill="none" stroke="#e8a52c" stroke-width="10" stroke-linecap="round"/><path d="m126 43 30 7 26-18 20 9" fill="none" stroke="#e8a52c" stroke-width="8" stroke-linecap="round"/><circle cx="58" cy="100" r="10" fill="#172d43"/><circle cx="160" cy="100" r="10" fill="#172d43"/></svg><b>مدیریت هوشمند عملیات معدن</b><small>آمار دقیق، تصمیم‌گیری سریع</small></div>
 </aside>
 </div>
@@ -772,7 +772,7 @@ button,input,select,textarea{font-family:var(--ui-font)}
      <div class="field"><label for="uiFontSize">اندازه پایه نوشته‌ها</label><select id="uiFontSize"><option value="12">کوچک · ۱۲</option><option value="13">۱۳</option><option value="14">استاندارد · ۱۴</option><option value="15">۱۵</option><option value="16">بزرگ · ۱۶</option><option value="18">خیلی بزرگ · ۱۸</option></select></div>
     </div>
    </div>
-   <div class="panel" style="margin-bottom:16px">
+   <div class="panel" id="settingsAnimationPanel" style="margin-bottom:16px">
     <div class="panel-head"><h3>حرکت و انیمیشن</h3><small>قابل تنظیم و ذخیره در همین دستگاه</small></div>
     <div class="form-grid">
      <div class="field"><label for="uiAnimationStyle">سبک جابه‌جایی</label><select id="uiAnimationStyle"><option value="slide">حرکت نرم</option><option value="fade">محو شدن</option><option value="zoom">بزرگ‌نمایی ملایم</option><option value="none">بدون انیمیشن</option></select></div>
@@ -1500,10 +1500,10 @@ let dashboardWorkPeriods=[];
 function dashboardYearText(year){return new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:false}).format(Number(year));}
 function dashboardMonthsForYear(year){return [...new Set(dashboardWorkPeriods.filter(x=>x.year===Number(year)).map(x=>x.month))].sort((a,b)=>a-b);}
 function updateDashboardMonthOptions(year,preferredMonth=null){
- const select=$('dashMonth'),now=aryaJalaliParts(new Date()),months=dashboardMonthsForYear(year);
+ const select=$('dashMonth'),now=aryaJalaliParts(new Date()),months=year?dashboardMonthsForYear(year):[1,2,3,4,5,6,7,8,9,10,11,12];
  const available=months.length?months:[(Number(year)===now.year?now.month:1)];
  select.innerHTML='<option value="">همه ماه‌ها</option>'+available.map(m=>'<option value="'+m+'">'+aryaMonthNames[m-1]+'</option>').join('');
- const wanted=preferredMonth!=null&&available.includes(Number(preferredMonth))?Number(preferredMonth):(Number(year)===now.year&&available.includes(now.month)?now.month:available[available.length-1]);
+ const wanted=preferredMonth!=null&&available.includes(Number(preferredMonth))?Number(preferredMonth):(year?(Number(year)===now.year&&available.includes(now.month)?now.month:available[available.length-1]):'');
  select.value=String(wanted);
 }
 async function loadDashboardPeriods(){
@@ -1516,13 +1516,13 @@ function initDashboardFilters(){
  const now=aryaJalaliParts(new Date()),years=[...new Set(dashboardWorkPeriods.map(x=>x.year))].sort((a,b)=>b-a);
  if(!years.length)years.push(now.year);
  const selectedYear=years.includes(now.year)?now.year:years[0];
- $('dashYear').innerHTML=years.map(y=>'<option value="'+y+'" '+(y===selectedYear?'selected':'')+'>'+dashboardYearText(y)+'</option>').join('');
+ $('dashYear').innerHTML='<option value="">همه سال‌ها</option>'+years.map(y=>'<option value="'+y+'" '+(y===selectedYear?'selected':'')+'>'+dashboardYearText(y)+'</option>').join('');
  updateDashboardMonthOptions(selectedYear,selectedYear===now.year?now.month:null);
  $('dashYear').onchange=()=>{updateDashboardMonthOptions($('dashYear').value);scheduleDashboardRefresh();};
- setDataOptions('dashDevice','همه دستگاه‌ها',devices.filter(x=>x.isActive!==false),x=>x.code,x=>x.name||x.code,'device');
- setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories.filter(x=>x.isActive!==false),x=>x.name,x=>x.name,'base-category');
- setDataOptions('dashContractor','همه پیمانکاران',contractors.filter(x=>x.isActive!==false),x=>x.id,x=>x.name,'contractor');
- setDataOptions('dashPella','همه پله‌ها',pellas.filter(x=>x.isActive),x=>x.name,x=>x.name);
+ setDataOptions('dashDevice','همه دستگاه‌ها',devices,x=>x.code,x=>x.name||x.code,'device');
+ setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories,x=>x.name,x=>x.name,'base-category');
+ setDataOptions('dashContractor','همه پیمانکاران',contractors,x=>x.id,x=>x.name,'contractor');
+ setDataOptions('dashPella','همه پله‌ها',pellas,x=>x.name,x=>x.name);
  ['dashMonth','dashDevice','dashBase','dashContractor','dashPella'].forEach(id=>$(id).onchange=scheduleDashboardRefresh);
  $('todayLabel').textContent=new Intl.DateTimeFormat(dateLocale(),{month:'long',year:'numeric'}).format(new Date());
 }
@@ -1552,12 +1552,13 @@ function renderAryaContractors(rows){$('dashContractors').innerHTML=rows?.length
 // Dashboard animation helpers are defensive because navigation can detach the dashboard during async refreshes.
 function animateDashboardNumber(id,value,formatter){const el=$(id),dashboard=$('#page-dashboard');if(!el)return;const target=Number(value)||0;if(!dashboard||dashboard.classList.contains('motion-off')){el.textContent=formatter(target);return}const start=performance.now(),duration=720;function tick(now){if(!el.isConnected)return;const p=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-p,3);el.textContent=formatter(target*ease);if(p<1)requestAnimationFrame(tick)}requestAnimationFrame(tick)}
 function toggleDashboardMotion(enabled){const dashboard=$('#page-dashboard');if(dashboard)dashboard.classList.toggle('motion-off',!enabled)}
+function openDashboardAnimationSettings(){go('settings');requestAnimationFrame(()=>{openSettingsDetail('appearance');requestAnimationFrame(()=>{const target=$('uiAnimationStyle');if(target){target.scrollIntoView({behavior:uiPreferences.animation==='none'?'auto':'smooth',block:'center'});target.focus({preventScroll:true});}});});}
 function selectDashboardMonth(date){const p=aryaJalaliParts(new Date(date+'T00:00:00'));$('dashMonth').value=String(p.month);loadExecutiveDashboard(true)}
 function selectDashboardDay(date){const p=aryaJalaliParts(new Date(date+'T00:00:00'));$('dashMonth').value=String(p.month);loadExecutiveDashboard(true)}
 function selectDashboardCategory(name){const el=$('dashBase');const option=[...el.options].find(x=>x.value===name);if(option){el.value=name;loadExecutiveDashboard(true)}}
 function selectDashboardDevice(code){const el=$('dashDevice');const option=[...el.options].find(x=>x.value===code);if(option){el.value=code;loadExecutiveDashboard(true)}}
 function updateDashboardGauge(value,purchase){const ratio=Math.max(0,Math.min(1,(Number(value)||0)/Math.max(Number(purchase)||Number(value)||1,1)));const fill=$('dashGaugeFill'),needle=$('dashGaugeNeedle');if(fill)fill.style.strokeDashoffset=String(236*(1-ratio));if(needle)needle.style.transform='rotate('+(-90+180*ratio)+'deg)'}
-async function loadExecutiveDashboard(showToast=false,silent=false){const button=document.querySelector('.arya-refresh');if(button)button.classList.add('is-loading');try{const y=Number($('dashYear').value),m=$('dashMonth').value,first=aryaJalaliRange(y,m?Number(m):1),last=m?first:aryaJalaliRange(y,12),q=new URLSearchParams();if(first)q.set('from',first.from);if(last)q.set('to',last.to);for(const [id,key] of [['dashDevice','deviceCode'],['dashBase','baseCategoryName'],['dashContractor','contractorId'],['dashPella','pella']])if($(id).value)q.set(key,$(id).value);const x=await api('/api/reports/dashboard?'+q);animateDashboardNumber('dkServices',x.services,fmt);animateDashboardNumber('dkWeight',x.weight,fmtWeight);animateDashboardNumber('dkHours',+x.regularHours + +x.overtimeHours,fmt);animateDashboardNumber('dkFuel',x.fuelConsumption,fmt);animateDashboardNumber('dkAmount',x.grossAmount,fmtMoney);setDashboardChange('dkServicesChange',x.servicesChangePercent);setDashboardChange('dkWeightChange',x.weightChangePercent);setDashboardChange('dkFuelChange',x.fuelChangePercent);setDashboardChange('dkHoursChange',x.hoursChangePercent);setDashboardChange('dkAmountChange',x.amountChangePercent);const dashMoneyUnit=$('dashMoneyUnit');if(dashMoneyUnit)dashMoneyUnit.textContent=moneyUnit()+' · مبلغ ناخالص';$('dashWeightLabel').textContent='تناژ حمل‌شده ('+weightUnit()+')';$('dashFuelValue').textContent=fmt(x.fuelConsumption);$('dashFuelPurchase').textContent=fmt(x.fuelPurchase);$('dashFuelConsumption').textContent=fmt(x.fuelConsumption);$('dashFuelBalance').textContent=fmt(+x.fuelPurchase- +x.fuelConsumption);updateDashboardGauge(x.fuelConsumption,x.fuelPurchase);$('dashActiveDevices').textContent=fmt(x.activeDevices);$('dashActiveContractors').textContent=fmt(x.activeContractors);$('dashOperationRows').textContent=fmt(x.operationRows);renderAryaTrend(x.daily);renderAryaBases(x.bases,x.weight);renderAryaDevices(x.devices);renderAryaDaily(x.daily);renderAryaContractors(x.contractors);$('dashLastRefresh').textContent='آخرین بروزرسانی: '+new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});$('dashDataNote').textContent='داده‌ها از پایگاه داده سامانه و بر اساس فیلترهای انتخابی دریافت شدند.';if(showToast)toast('داشبورد با فیلترهای انتخابی به‌روزرسانی شد.')}catch(e){if(!silent)toast('بارگذاری داشبورد انجام نشد: '+e.message)}finally{if(button)button.classList.remove('is-loading')}}
+async function loadExecutiveDashboard(showToast=false,silent=false){const button=document.querySelector('.arya-refresh');if(button)button.classList.add('is-loading');try{const yearValue=$('dashYear').value,m=$('dashMonth').value,q=new URLSearchParams();if(yearValue){const y=Number(yearValue),first=aryaJalaliRange(y,m?Number(m):1),last=m?first:aryaJalaliRange(y,12);if(first)q.set('from',first.from);if(last)q.set('to',last.to);}else if(m)q.set('jalaliMonth',m);for(const [id,key] of [['dashDevice','deviceCode'],['dashBase','baseCategoryName'],['dashContractor','contractorId'],['dashPella','pella']])if($(id).value)q.set(key,$(id).value);const x=await api('/api/reports/dashboard?'+q);animateDashboardNumber('dkServices',x.services,fmt);animateDashboardNumber('dkWeight',x.weight,fmtWeight);animateDashboardNumber('dkHours',+x.regularHours + +x.overtimeHours,fmt);animateDashboardNumber('dkFuel',x.fuelConsumption,fmt);animateDashboardNumber('dkAmount',x.grossAmount,fmtMoney);setDashboardChange('dkServicesChange',x.servicesChangePercent);setDashboardChange('dkWeightChange',x.weightChangePercent);setDashboardChange('dkFuelChange',x.fuelChangePercent);setDashboardChange('dkHoursChange',x.hoursChangePercent);setDashboardChange('dkAmountChange',x.amountChangePercent);const dashMoneyUnit=$('dashMoneyUnit');if(dashMoneyUnit)dashMoneyUnit.textContent=moneyUnit()+' · مبلغ ناخالص';$('dashWeightLabel').textContent='تناژ حمل‌شده ('+weightUnit()+')';$('dashFuelValue').textContent=fmt(x.fuelConsumption);$('dashFuelPurchase').textContent=fmt(x.fuelPurchase);$('dashFuelConsumption').textContent=fmt(x.fuelConsumption);$('dashFuelBalance').textContent=fmt(+x.fuelPurchase- +x.fuelConsumption);updateDashboardGauge(x.fuelConsumption,x.fuelPurchase);$('dashActiveDevices').textContent=fmt(x.activeDevices);$('dashActiveContractors').textContent=fmt(x.activeContractors);$('dashOperationRows').textContent=fmt(x.operationRows);renderAryaTrend(x.daily);renderAryaBases(x.bases,x.weight);renderAryaDevices(x.devices);renderAryaDaily(x.daily);renderAryaContractors(x.contractors);$('dashLastRefresh').textContent='آخرین بروزرسانی: '+new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});$('dashDataNote').textContent='داده‌ها از پایگاه داده سامانه و بر اساس فیلترهای انتخابی دریافت شدند.';if(showToast)toast('داشبورد با فیلترهای انتخابی به‌روزرسانی شد.')}catch(e){if(!silent)toast('بارگذاری داشبورد انجام نشد: '+e.message)}finally{if(button)button.classList.remove('is-loading')}}
 
 
 async function loadSummary(){try{let q=new URLSearchParams();const from=$('reportFrom')?.value,to=$('reportTo')?.value;if(from)q.set('from',from);if(to)q.set('to',to);const x=await api('/api/reports/summary'+(q.size?'?'+q:''));$('kWeight').textContent=fmtWeight(x.weight);$('kServices').textContent=fmt(x.services);$('kHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('kGross').textContent=fmtMoney(x.grossAmount);$('kRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('kNet').textContent=fmtMoney(x.netAmount);$('kOvertime').textContent=fmt(x.overtimeHours);$('scopeNote').textContent=x.amountScope;$('rWeight').textContent=fmtWeight(x.weight);$('rServices').textContent=fmt(x.services);$('rHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('rGross').textContent=fmtMoney(x.grossAmount);$('rRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('rNet').textContent=fmtMoney(x.netAmount);$('reportScope').textContent=x.amountScope;drawChart();}catch(e){toast(e.message)}}
@@ -2071,3 +2072,15 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 .search-select-inline{direction:rtl}
 .search-select-inline input{text-align:right}
 .search-select-add{font-weight:700;color:var(--blue,#4778f5);border-bottom:1px solid var(--line,#e8edf4);border-radius:0;margin-bottom:4px}.search-select-row{display:flex;align-items:center;gap:4px;padding:1px 2px;border-radius:7px}.search-select-row>.search-select-option{flex:1;min-width:0}.search-select-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}.search-select-action{width:25px;height:25px;border:1px solid var(--line,#e8edf4);border-radius:6px;background:var(--surface-soft,#f8f9fc);color:var(--muted,#758198);font-size:15px;line-height:1}.search-select-action:hover{border-color:var(--blue,#4778f5);color:var(--blue,#4778f5)}.search-select-action[aria-label^="حذف"]{color:var(--red,#d85c65)}</style></body></html>
+<style id="dashboard-fuel-gauge-repair">
+.arya-fuel{display:flex;align-items:center;justify-content:center;gap:18px;min-width:0;overflow:hidden}
+.arya-gauge{position:relative;display:grid;grid-template-rows:76px auto auto;align-content:center;justify-items:center;flex:0 1 180px;width:180px;height:auto;min-width:0;max-width:180px;border-radius:0;background:transparent!important;text-align:center;overflow:visible}
+.arya-gauge:after{display:none!important;content:none!important}
+.arya-gauge svg{display:block;width:100%;height:76px;overflow:visible;grid-row:1}
+.arya-gauge strong{grid-row:2;position:relative;z-index:1;margin:0!important;font-size:17px;line-height:1.35;color:var(--ink)}
+.arya-gauge small{grid-row:3;position:relative;z-index:1;font-size:9px;color:var(--muted)}
+.arya-fuel-stats{flex:0 1 105px;min-width:82px}
+.arya-fuel-stats p{margin:7px 0;font-size:9px;white-space:nowrap}
+.arya-fuel-stats p b{font-size:11px}
+@media(max-width:620px){.arya-fuel{gap:9px}.arya-gauge{flex-basis:150px;max-width:150px;grid-template-rows:68px auto auto}.arya-gauge svg{height:68px}.arya-fuel-stats{flex-basis:88px}}
+</style>
