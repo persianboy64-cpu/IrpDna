@@ -125,7 +125,7 @@ jobs:
         with:
           name: Arya-Windows-PostgreSQL-Installer
           path: |
-            Arya-Setup-Windows-x64-v1.0.*.exe
+            Arya-Setup-Windows-x64-v*.exe
             arya-update.json
           if-no-files-found: error
           retention-days: 30
