@@ -667,7 +667,7 @@ api.MapGet("/contractors/{id:int}/status-history", async (int id, IrpDb db) => {
 api.MapDelete("/contractors/{id:int}", async (int id, IrpDb db) => {
     var entity=await db.Contractors.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
     var assignedCodes=await db.Devices.Where(x=>x.ContractorId==id).Select(x=>x.Code).ToListAsync();
-    if(await db.WeightOperations.AnyAsync(x=>assignedCodes.Contains(x.DeviceCode))||await db.HourOperations.AnyAsync(x=>assignedCodes.Contains(x.DeviceCode)))return Results.Conflict("این پیمانکار از طریق دستگاه‌های متصل سابقه کارکرد دارد؛ حذف مجاز نیست و باید غیرفعال شود.");
+    if(await db.WeightOperations.AnyAsync(x=>assignedCodes.Contains(x.DeviceCode))||await db.HourOperations.AnyAsync(x=>assignedCodes.Contains(x.DeviceCode))||await db.FuelOperations.AnyAsync(x=>assignedCodes.Contains(x.DeviceCode))||await db.RawScaleRecords.AnyAsync(x=>assignedCodes.Contains(x.CarrierDeviceCode)||assignedCodes.Contains(x.LoadingDeviceCode)))return Results.Conflict("این پیمانکار از طریق دستگاه‌های متصل سابقه عملیات دارد؛ حذف مجاز نیست و باید غیرفعال شود.");
     var assignedDevices=await db.Devices.Where(x=>x.ContractorId==id).ToListAsync();
     foreach(var device in assignedDevices)device.ContractorId=null;
     if(await db.ContractorStatusHistories.AnyAsync(x=>x.ContractorId==id))db.ContractorStatusHistories.RemoveRange(db.ContractorStatusHistories.Where(x=>x.ContractorId==id));
@@ -710,7 +710,7 @@ api.MapPut("/devices/{id:int}", async (int id, DeviceInput input, IrpDb db) => {
     var entity = await db.Devices.SingleOrDefaultAsync(x => x.Id == id);
     if (entity is null) return Results.NotFound();
     var code = input.Code?.Trim(); var mode = (input.IdentityMode ?? "name").Trim().ToLowerInvariant(); var plate = input.LicensePlate?.Trim();
-    if(entity.Code!=code && (await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.Code)))return Results.Conflict("کد دستگاه دارای سابقه کارکرد است و برای حفظ سوابق قابل تغییر نیست.");
+    if(entity.Code!=code && (await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.FuelOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.RawScaleRecords.AnyAsync(x=>x.CarrierDeviceCode==entity.Code||x.LoadingDeviceCode==entity.Code)))return Results.Conflict("کد دستگاه دارای سابقه عملیات است و برای حفظ سوابق قابل تغییر نیست.");
     if (string.IsNullOrWhiteSpace(code) || mode is not ("name" or "plate") || (mode == "name" && string.IsNullOrWhiteSpace(input.Name)) || (mode == "plate" && string.IsNullOrWhiteSpace(plate))) return Results.BadRequest("اطلاعات شناسایی دستگاه کامل نیست.");
     if (input.ContractorId is int cid && !await db.Contractors.AnyAsync(x => x.Id == cid)) return Results.BadRequest("پیمانکار معتبر نیست.");
     var normalized = mode == "plate" ? DevicePlateNormalizer.Normalize(plate!) : null;
@@ -726,7 +726,7 @@ api.MapPut("/devices/{id:int}/status", async (int id, DeviceStatusInput input, I
 });
 api.MapDelete("/devices/{id:int}", async (int id, IrpDb db) => {
     var entity=await db.Devices.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
-    var used=await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.Code);
+    var used=await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.FuelOperations.AnyAsync(x=>x.DeviceCode==entity.Code)||await db.RawScaleRecords.AnyAsync(x=>x.CarrierDeviceCode==entity.Code||x.LoadingDeviceCode==entity.Code);
     if(used)return Results.Conflict("این دستگاه سابقه کارکرد دارد؛ حذف مجاز نیست و باید غیرفعال شود.");
     db.Rates.RemoveRange(db.Rates.Where(x=>x.DeviceCode==entity.Code));
     db.Devices.Remove(entity); await db.SaveChangesAsync(); return Results.NoContent();
