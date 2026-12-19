@@ -52,7 +52,7 @@ app.Use(async (context, next) =>
         {
             new Claim(ClaimTypes.NameIdentifier, "0"),
             new Claim(ClaimTypes.Name, "preview-user"),
-            new Claim(ClaimTypes.Role, "Manager")
+            new Claim(ClaimTypes.Role, "Admin")
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "IRP-Preview"));
     }
