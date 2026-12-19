@@ -195,7 +195,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   publish-release:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    # Publishing is intentionally disabled while the user is still reviewing changes.
+    if: false
     needs: build-test-package
     runs-on: ubuntu-latest
     permissions:
