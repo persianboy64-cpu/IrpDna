@@ -86,11 +86,17 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
+      - name: Publish online setup bootstrapper
+        shell: pwsh
+        run: |
+          dotnet restore IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj
+          dotnet publish IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/online-setup
+          Copy-Item artifacts/online-setup/AryaOnlineSetup.exe Arya-Online-Setup-Windows-x64.exe
       - name: Compile offline Windows EXE
         shell: pwsh
         run: |
           $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $iscc = "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc IRP-V1/installer/AryaSetup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
@@ -100,33 +106,68 @@ jobs:
           $installer = Join-Path (Get-Location).Path $installerName
           if ($foundInstaller.FullName -ne $installer) { Copy-Item $foundInstaller.FullName $installer -Force }
           if ((Get-Item $installer).Length -lt 100MB) { throw "Installer output is unexpectedly small." }
-          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          $size = (Get-Item $installer).Length
-          $tag = "arya-windows-v$env:ARYA_VERSION"
-          $url = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$installer"
+      - name: Build payload archive and delta package
+        id: delta
+        shell: pwsh
+        run: ./IRP-V1/scripts/Build-DeltaPackage.ps1 -CurrentDirectory package -OutputDirectory release-staging -Version "1.1.${{ github.run_number }}"
+      - name: Create update manifest
+        id: manifest
+        shell: pwsh
+        run: |
+          $version = "1.1.${{ github.run_number }}"
+          $installer = Get-ChildItem -Path . -Filter "Arya-Setup-Windows-x64-v$version.exe" -File -Recurse | Select-Object -First 1
+          if ($null -eq $installer) { throw "Full installer missing." }
+          $fullHash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $fullSize = (Get-Item $installer.FullName).Length
+          $tag = "arya-windows-v$version"
+          $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($installer.Name)"
+          $deltaReady = "${{ steps.delta.outputs.DELTA_READY }}" -eq "true"
+          $downloadUrl = $fullUrl
+          $hash = $fullHash
+          $size = $fullSize
+          $isDelta = $false
+          $baseVersion = ""
+          $deltaVersions = @()
+          if ($deltaReady) {
+            $deltaFile = Get-ChildItem release-staging -Filter "Arya-Delta-Windows-x64-v$version.zip" -File | Select-Object -First 1
+            if ($deltaFile) {
+              $downloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($deltaFile.Name)"
+              $hash = (Get-FileHash $deltaFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              $size = (Get-Item $deltaFile.FullName).Length
+              $isDelta = $true
+              $baseVersion = "${{ steps.delta.outputs.DELTA_BASE_VERSION }}"
+              $deltaVersions = @($baseVersion)
+            }
+          }
           $manifest = @{
-            version = $env:ARYA_VERSION
-            downloadUrl = $url
+            version = $version
+            downloadUrl = $downloadUrl
             sha256 = $hash
             sizeBytes = [long]$size
-            isDelta = $false
-            deltaFromVersion = ""
-            deltaFromVersions = @()
-            fullDownloadUrl = $url
-            fullSha256 = $hash
-            fullSizeBytes = [long]$size
-            releaseNotes = "نسخه ویندوز با PostgreSQL محلی؛ نصب و اجرای آفلاین، بهبود پایداری و داده‌های آزمایشی اولیه."
+            isDelta = $isDelta
+            deltaFromVersion = $baseVersion
+            deltaFromVersions = $deltaVersions
+            fullDownloadUrl = $fullUrl
+            fullSha256 = $fullHash
+            fullSizeBytes = [long]$fullSize
+            releaseNotes = "نسخه ویندوز آریا؛ نصب آنلاین، نصاب آفلاین و به‌روزرسانی کم‌حجم در صورت سازگاری نسخه پایه."
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
-          } | ConvertTo-Json -Depth 4
+          } | ConvertTo-Json -Depth 5
           $manifest | Set-Content -Encoding UTF8 arya-update.json
-          "ARYA_VERSION=$env:ARYA_VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append
-      - name: Upload Windows installer artifact
+      - name: Stage release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          Copy-Item (Get-ChildItem -Path . -Filter "Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe" -File -Recurse | Select-Object -First 1).FullName release-assets/
+          Copy-Item Arya-Online-Setup-Windows-x64.exe release-assets/
+          Copy-Item arya-update.json release-assets/
+          Copy-Item release-staging/arya-payload.zip release-assets/
+          Copy-Item release-staging/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.zip release-assets/ -ErrorAction SilentlyContinue
+      - name: Upload Windows installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Arya-Windows-PostgreSQL-Installer
-          path: |
-            Arya-Setup-Windows-x64-v*.exe
-            arya-update.json
+          path: release-assets/*
           if-no-files-found: error
           retention-days: 30
   publish-release:
