@@ -260,14 +260,21 @@ internal sealed class UpdateManagerForm : Form
             }
             catch (Exception ex) { Add("دسترسی و اعتبار مانیفست", false, ex.GetType().Name); }
 
-            try
+            if (!UpdaterDiagnostics.CloudEnabled)
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                using var healthClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-                using var health = await healthClient.GetAsync("https://arya-diagnostics.onrender.com/health", timeout.Token);
-                Add("سرور تله‌متری", health.IsSuccessStatusCode, "HTTP " + (int)health.StatusCode);
+                Add("سرور تله‌متری", true, "ارسال ابری غیرفعال است؛ هیچ درخواست شبکه‌ای برای تله‌متری ارسال نشد");
             }
-            catch (Exception ex) { Add("سرور تله‌متری", false, ex.GetType().Name); }
+            else
+            {
+                try
+                {
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                    using var healthClient = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+                    using var health = await healthClient.GetAsync("https://arya-diagnostics.onrender.com/health", timeout.Token);
+                    Add("سرور تله‌متری", health.IsSuccessStatusCode, "HTTP " + (int)health.StatusCode);
+                }
+                catch (Exception ex) { Add("سرور تله‌متری", false, ex.GetType().Name); }
+            }
 
             var failed = checks.Count(x => !x.Passed);
             UpdaterDiagnostics.Record("updater.self_test.completed",
