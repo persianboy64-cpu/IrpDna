@@ -86,6 +86,8 @@ var archivePath = Path.GetFullPath(args[1]);
 var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
 var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
+var expectedBaseVersion = args.FirstOrDefault(x => x.StartsWith("--base-version=", StringComparison.OrdinalIgnoreCase))
+    ?.Split('=', 2).Last();
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
 var forceStopRetry = args.Contains("--force-stop-retry", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
@@ -182,6 +184,12 @@ try
         await using var metadataStream = deltaEntry.Open();
         var delta = await JsonSerializer.DeserializeAsync<DeltaManifest>(metadataStream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("فهرست تغییرات بسته معتبر نیست.");
+        if (!string.IsNullOrWhiteSpace(expectedBaseVersion) &&
+            !string.Equals(delta.BaseVersion, expectedBaseVersion, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("نسخه پایه بسته تغییرات با نسخه نصب‌شده مطابقت ندارد؛ هیچ فایلی تغییر نکرد.");
+        if (!string.IsNullOrWhiteSpace(delta.Version) &&
+            !Version.TryParse(delta.Version, out _))
+            throw new InvalidDataException("شماره نسخه مقصد در بسته تغییرات معتبر نیست.");
 
         filesToInstall = new List<string>();
         foreach (var item in delta.Files)
