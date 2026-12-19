@@ -18,44 +18,20 @@ if (signingKey.Length < 32 || signingKey.StartsWith("CHANGE_", StringComparison.
     throw new InvalidOperationException("Set Jwt:SigningKey to a random secret of at least 32 characters.");
 var databaseConnection = builder.Configuration.GetConnectionString("Irp")
     ?? throw new InvalidOperationException("ConnectionStrings:Irp is required.");
-if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
-    && (databaseUri.Scheme == "postgres" || databaseUri.Scheme == "postgresql"))
+var postgres = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
 {
-    var userInfo = databaseUri.UserInfo.Split(':', 2);
-    var npgsql = new Npgsql.NpgsqlConnectionStringBuilder
-    {
-        Host = databaseUri.Host,
-        Port = databaseUri.IsDefaultPort ? 5432 : databaseUri.Port,
-        Database = Uri.UnescapeDataString(databaseUri.AbsolutePath.TrimStart('/')),
-        Username = Uri.UnescapeDataString(userInfo[0]),
-        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
-        SslMode = Npgsql.SslMode.Require,
-        GssEncryptionMode = Npgsql.GssEncryptionMode.Disable,
-        Timeout = 15,
-        CommandTimeout = 30
-    };
-    databaseConnection = npgsql.ConnectionString;
-}
-var useSqlite = string.Equals(builder.Configuration["IRP_STORAGE"], "sqlite", StringComparison.OrdinalIgnoreCase)
-    || databaseConnection.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase);
-if (!useSqlite)
-{
-    var pool = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
-    {
-        Pooling = true,
-        MinPoolSize = 2,
-        MaxPoolSize = 50,
-        Timeout = 10,
-        CommandTimeout = 30,
-        KeepAlive = 30
-    };
-    databaseConnection = pool.ConnectionString;
-}
+    Pooling = true,
+    MinPoolSize = 2,
+    MaxPoolSize = 80,
+    Timeout = 10,
+    CommandTimeout = 30,
+    KeepAlive = 30,
+    SslMode = Npgsql.SslMode.Disable
+};
+databaseConnection = postgres.ConnectionString;
 builder.Services.AddDbContextPool<IrpDb>(o =>
-{
-    if (useSqlite) o.UseSqlite(databaseConnection);
-    else o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null));
-}, poolSize: 128);
+    o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null)),
+    poolSize: 128);
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
@@ -177,10 +153,6 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
-    if (useSqlite)
-        await SqliteSchemaCompatibility.EnsureAsync(db);
-    await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Username\" ON \"Users\" (\"Username\");");
-    if (!useSqlite)
     {
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
@@ -205,11 +177,6 @@ await using (var scope = app.Services.CreateAsyncScope()) {
             "CreatedAtUtc" timestamp with time zone NOT NULL
         );
         CREATE INDEX IF NOT EXISTS "IX_ContractorStatusHistories_ContractorId_EffectiveFrom" ON "ContractorStatusHistories" ("ContractorId", "EffectiveFrom" DESC);
-        INSERT INTO "ContractorStatusHistories" ("ContractorId", "IsActive", "EffectiveFrom", "CreatedAtUtc")
-        SELECT c."Id", FALSE, CURRENT_DATE, NOW()
-        FROM "Contractors" c
-        WHERE c."IsActive" = FALSE
-          AND NOT EXISTS (SELECT 1 FROM "ContractorStatusHistories" h WHERE h."ContractorId" = c."Id");
         """);
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "WeightOperations" ADD COLUMN IF NOT EXISTS "LoadingDeviceCode" character varying(100) NOT NULL DEFAULT '';
@@ -262,14 +229,6 @@ await using (var scope = app.Services.CreateAsyncScope()) {
             "CreatedAtUtc" timestamp with time zone NOT NULL
         );
         CREATE INDEX IF NOT EXISTS "IX_FuelPurchases_OperationDate_FuelType" ON "FuelPurchases" ("OperationDate","FuelType");
-        INSERT INTO "FuelPurchases" ("OperationDate","FuelType","Quantity","UnitPrice","TotalAmount","Supplier","InvoiceNumber","Notes","CreatedAtUtc")
-        SELECT f."OperationDate",f."FuelType",f."Purchase",0,0,'سوابق قبلی',NULL,'مهاجرت خودکار خریدهای قدیمی',f."CreatedAtUtc"
-        FROM "FuelOperations" f
-        WHERE f."Purchase">0 AND NOT EXISTS (
-            SELECT 1 FROM "FuelPurchases" p
-            WHERE p."CreatedAtUtc"=f."CreatedAtUtc" AND p."OperationDate"=f."OperationDate"
-              AND p."Quantity"=f."Purchase" AND p."Notes"='مهاجرت خودکار خریدهای قدیمی'
-        );
         CREATE TABLE IF NOT EXISTS "FinancialTransactions" (
             "Id" bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
             "TransactionDate" date NOT NULL,
@@ -324,6 +283,86 @@ await using (var scope = app.Services.CreateAsyncScope()) {
             new FuelTypeDefinition { Name = "سوخت آزاد" });
         await db.SaveChangesAsync();
     }
+    // Seed a persistent, internally consistent Windows acceptance dataset once.
+    if (!await db.WeightOperations.AnyAsync() && !await db.Contractors.AnyAsync())
+    {
+        var contractors = new[]
+        {
+            new Contractor { Name = "پیمانکار نمونه آریا ۱", Phone = "09120000001", IsActive = true },
+            new Contractor { Name = "پیمانکار نمونه آریا ۲", Phone = "09120000002", IsActive = true },
+            new Contractor { Name = "پیمانکار نمونه آریا ۳", Phone = "09120000003", IsActive = true }
+        };
+        db.Contractors.AddRange(contractors);
+        await db.SaveChangesAsync();
+        var devices = new[]
+        {
+            new Device { Code = "ARYA-TR-001", Name = "کامیون نمونه ۱", Type = "کامیون", WorkRole = "بارگیرنده", ContractorId = contractors[0].Id },
+            new Device { Code = "ARYA-TR-002", Name = "کامیون نمونه ۲", Type = "کامیون", WorkRole = "بارگیرنده", ContractorId = contractors[1].Id },
+            new Device { Code = "ARYA-EX-001", Name = "بیل نمونه ۱", Type = "بیل", WorkRole = "بارکننده", ContractorId = contractors[2].Id },
+            new Device { Code = "ARYA-LD-001", Name = "لودر نمونه ۱", Type = "لودر", WorkRole = "بارکننده", ContractorId = contractors[0].Id }
+        };
+        db.Devices.AddRange(devices);
+        db.Pellas.AddRange(new Pella { Name = "پله آزمایشی ۱" }, new Pella { Name = "پله آزمایشی ۲" });
+        db.BaseCategories.AddRange(new BaseCategory { Name = "سنگ آهک" }, new BaseCategory { Name = "مارن" }, new BaseCategory { Name = "باطله" });
+        db.Rates.AddRange(
+            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), DeviceCode = "", RateType = "وزنی", Amount = 85000m },
+            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), DeviceCode = "", RateType = "ساعتی", Amount = 1200000m });
+        await db.SaveChangesAsync();
+
+        var weightRows = new List<WeightOperation>(300);
+        var hourRows = new List<HourOperation>(90);
+        var fuelRows = new List<FuelOperation>(90);
+        var fuelTypesForSeed = new[] { "سوخت دولتی از شرکت نفت", "سوخت دولتی از جایگاه خاص", "سوخت آزاد" };
+        var carriers = new[] { "ARYA-TR-001", "ARYA-TR-002" };
+        var loaders = new[] { "ARYA-EX-001", "ARYA-LD-001" };
+        for (var i = 0; i < 300; i++)
+        {
+            var date = new DateOnly(2026, 1, 1).AddDays(i % 330);
+            var weight = 18m + (i % 13) * 1.25m;
+            var baseName = i % 3 == 0 ? "سنگ آهک" : i % 3 == 1 ? "مارن" : "باطله";
+            weightRows.Add(new WeightOperation
+            {
+                OperationDate = date, OperationTime = new TimeOnly(7 + (i % 10), (i * 7) % 60),
+                CargoType = baseName, Origin = i % 2 == 0 ? "معدن شمالی" : "معدن جنوبی",
+                Pella = i % 2 == 0 ? "پله آزمایشی ۱" : "پله آزمایشی ۲",
+                Destination = "کارخانه سیمان", DeviceCode = carriers[i % carriers.Length],
+                LoadingDeviceCode = loaders[i % loaders.Length], BaseName = baseName,
+                BaseCategoryName = baseName, WorkGroup = "عملیات آزمایشی",
+                Weight = weight, Services = 1 + (i % 4), UnitRate = 85000m, Amount = weight * 85000m
+            });
+            if (i < 90)
+            {
+                hourRows.Add(new HourOperation
+                {
+                    OperationDate = date, DeviceCode = devices[i % devices.Length].Code,
+                    StartTime = new TimeOnly(7, 0), EndTime = new TimeOnly(16, 0),
+                    BreakHours = 1m, WorkType = i % 2 == 0 ? "موظفی" : "اضافه‌کار",
+                    IsApproved = true, Notes = "داده آزمایشی پایدار",
+                    RegularHours = 8m, OvertimeHours = i % 2 == 0 ? 0m : 1m,
+                    Amount = i % 2 == 0 ? 9600000m : 10800000m
+                });
+                fuelRows.Add(new FuelOperation
+                {
+                    OperationDate = date, DeviceCode = devices[i % devices.Length].Code,
+                    FuelType = fuelTypesForSeed[i % fuelTypesForSeed.Length],
+                    Purchase = 0m, Consumption = 35m + (i % 18)
+                });
+            }
+        }
+        db.WeightOperations.AddRange(weightRows);
+        db.HourOperations.AddRange(hourRows);
+        db.FuelOperations.AddRange(fuelRows);
+        db.FuelPurchases.AddRange(
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[0], Quantity = 5000m, UnitPrice = 30000m, TotalAmount = 150000000m, Supplier = "شرکت نفت - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" },
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[1], Quantity = 3000m, UnitPrice = 30000m, TotalAmount = 90000000m, Supplier = "جایگاه خاص - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" },
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[2], Quantity = 3000m, UnitPrice = 30000m, TotalAmount = 90000000m, Supplier = "بازار آزاد - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" });
+        db.FinancialTransactions.AddRange(
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 150000000m, Party = "شرکت نفت", Description = "ثبت نمونه برای آزمایش حسابداری" },
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 90000000m, Party = "جایگاه خاص", Description = "ثبت نمونه برای آزمایش حسابداری" },
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 90000000m, Party = "بازار آزاد", Description = "ثبت نمونه برای آزمایش حسابداری" });
+        await db.SaveChangesAsync();
+    }
+
     var username = app.Configuration["IRP_ADMIN_USERNAME"];
     var password = app.Configuration["IRP_ADMIN_PASSWORD"];
     if (!string.IsNullOrWhiteSpace(username) && !string.IsNullOrWhiteSpace(password) && !await db.Users.AnyAsync()) {

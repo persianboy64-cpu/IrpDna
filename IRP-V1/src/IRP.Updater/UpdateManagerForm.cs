@@ -343,7 +343,8 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(_selectedFile);
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
-            start.ArgumentList.Add("--installer");
+            if (string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add("--installer");
             _install.Enabled = false;
             _status.Text = "نصب‌کننده مستقل در حال اجراست؛ بررسی آمادگی، مهلت پاسخ و در صورت نیاز توقف اجباری را خود نصب‌کننده مدیریت می‌کند.";
             _ = Process.Start(start) ?? throw new InvalidOperationException("فرایند نصب به‌روزرسانی اجرا نشد.");
