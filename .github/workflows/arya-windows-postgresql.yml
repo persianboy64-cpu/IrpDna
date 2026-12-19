@@ -94,8 +94,11 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc IRP-V1/installer/AryaSetup.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
-          $installer = "Arya-Setup-Windows-x64-v$env:ARYA_VERSION.exe"
-          if (!(Test-Path $installer)) { throw "Installer output missing: $installer" }
+          $installerName = "Arya-Setup-Windows-x64-v$env:ARYA_VERSION.exe"
+          $foundInstaller = Get-ChildItem -Path . -Filter $installerName -File -Recurse | Select-Object -First 1
+          if ($null -eq $foundInstaller) { throw "Installer output missing: $installerName" }
+          $installer = Join-Path (Get-Location).Path $installerName
+          if ($foundInstaller.FullName -ne $installer) { Copy-Item $foundInstaller.FullName $installer -Force }
           if ((Get-Item $installer).Length -lt 100MB) { throw "Installer output is unexpectedly small." }
           $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item $installer).Length

@@ -33,7 +33,6 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Check: not IsExtractOnly
 Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon; Check: not IsExtractOnly
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Install-LocalPostgreSQL.ps1"" -InstallerPath ""{app}\Prerequisites\postgresql-18.4-1-windows-x64.exe"""; StatusMsg: "در حال نصب و آماده‌سازی پایگاه‌داده PostgreSQL..."; Check: not IsExtractOnly; Flags: runhidden waituntilterminated
 Filename: "{app}\Prerequisites\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "در حال نصب پیش‌نیاز نمایش رابط برنامه..."; Check: not IsExtractOnly; Flags: runhidden waituntilterminated
 Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Parameters: "{code:GetLaunchParameters}"; Check: ShouldLaunchApp; Flags: nowait runasoriginaluser
 [Registry]
@@ -148,9 +147,24 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Params: String;
 begin
   if (CurStep = ssInstall) and not IsExtractOnly() then
     CreatePreUpdateBackup();
+  if (CurStep = ssPostInstall) and not IsExtractOnly() then
+  begin
+    Params := '-NoProfile -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{app}\Install-LocalPostgreSQL.ps1') +
+      '" -InstallerPath "' +
+      ExpandConstant('{app}\Prerequisites\postgresql-18.4-1-windows-x64.exe') + '"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      RaiseException('اجرای نصب PostgreSQL امکان‌پذیر نشد.');
+    if ResultCode <> 0 then
+      RaiseException('راه‌اندازی PostgreSQL ناموفق بود. کد خطا: ' + IntToStr(ResultCode));
+  end;
   if CurStep = ssPostInstall then
     InstallCompleted := True;
 end;

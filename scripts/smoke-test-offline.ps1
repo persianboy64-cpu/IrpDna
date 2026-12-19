@@ -119,7 +119,7 @@ try {
     $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
     if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3) { throw "Default fuel types were not seeded." }
     $financeSummary = Invoke-Api GET "/api/finance/summary" $managerToken
-    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 150100000) { throw "Fuel purchase was not recorded in finance expenses." }
+    if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) -ne 330100000) { throw "Fuel purchase was not recorded in finance expenses." }
     $incomeEntry = Invoke-Api POST "/api/finance/transactions" $managerToken @{
         transactionDate = "2026-12-09"; direction = "income"; category = "Smoke income"; amount = 250000; party = "SMOKE"
     }

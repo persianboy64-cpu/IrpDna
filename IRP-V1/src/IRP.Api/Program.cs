@@ -352,18 +352,14 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         db.WeightOperations.AddRange(weightRows);
         db.HourOperations.AddRange(hourRows);
         db.FuelOperations.AddRange(fuelRows);
-        db.FuelPurchases.Add(new FuelPurchase
-        {
-            OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[0],
-            Quantity = 5000m, UnitPrice = 30000m, TotalAmount = 150000000m,
-            Supplier = "شرکت نفت - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی"
-        });
-        db.FinancialTransactions.Add(new FinancialTransaction
-        {
-            TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense",
-            Category = "خرید سوخت آزمایشی", Amount = 150000000m,
-            Party = "شرکت نفت", Description = "ثبت نمونه برای آزمایش حسابداری"
-        });
+        db.FuelPurchases.AddRange(
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[0], Quantity = 5000m, UnitPrice = 30000m, TotalAmount = 150000000m, Supplier = "شرکت نفت - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" },
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[1], Quantity = 3000m, UnitPrice = 30000m, TotalAmount = 90000000m, Supplier = "جایگاه خاص - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" },
+            new FuelPurchase { OperationDate = new DateOnly(2026, 1, 1), FuelType = fuelTypesForSeed[2], Quantity = 3000m, UnitPrice = 30000m, TotalAmount = 90000000m, Supplier = "بازار آزاد - داده آزمایشی", Notes = "شارژ اولیه مخزن آزمایشی" });
+        db.FinancialTransactions.AddRange(
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 150000000m, Party = "شرکت نفت", Description = "ثبت نمونه برای آزمایش حسابداری" },
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 90000000m, Party = "جایگاه خاص", Description = "ثبت نمونه برای آزمایش حسابداری" },
+            new FinancialTransaction { TransactionDate = new DateOnly(2026, 1, 1), Direction = "expense", Category = "خرید سوخت آزمایشی", Amount = 90000000m, Party = "بازار آزاد", Description = "ثبت نمونه برای آزمایش حسابداری" });
         await db.SaveChangesAsync();
     }
 
