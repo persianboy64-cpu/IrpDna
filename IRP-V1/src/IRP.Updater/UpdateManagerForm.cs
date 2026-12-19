@@ -112,7 +112,7 @@ internal sealed class UpdateManagerForm : Form
         {
             try
             {
-                using var root = hive.OpenSubKey(@"SoftwareAryaContractorManagement");
+                using var root = hive.OpenSubKey(@"Software\\AryaContractorManagement");
                 var path = root?.GetValue("InstallLocation") as string;
                 if (!string.IsNullOrWhiteSpace(path)) candidates.Add(path);
             }
@@ -122,7 +122,7 @@ internal sealed class UpdateManagerForm : Form
                 try
                 {
                     using var viewRoot = RegistryKey.OpenBaseKey(hive == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view);
-                    using var uninstall = viewRoot.OpenSubKey(@"SoftwareMicrosoftWindowsCurrentVersionUninstall");
+                    using var uninstall = viewRoot.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
                     if (uninstall is null) continue;
                     foreach (var name in uninstall.GetSubKeyNames())
                     {
@@ -221,7 +221,7 @@ internal sealed class UpdateManagerForm : Form
 
             Directory.CreateDirectory(_cacheDirectory);
             var safeVersion = string.Concat(_manifest.Version.Where(char.IsLetterOrDigit));
-            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + ".exe";
+            var fileName = (_isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + (_isDelta ? ".zip" : ".exe");
             _selectedFile = Path.Combine(_cacheDirectory, fileName);
             if (!await IsCachedFileValidAsync(_selectedFile))
             {
@@ -351,7 +351,7 @@ internal sealed class UpdateManagerForm : Form
             start.ArgumentList.Add(_selectedFile);
             start.ArgumentList.Add(Path.GetFullPath(_installPath.Text));
             start.ArgumentList.Add(_selectedHash);
-            if (string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase))
+            if (!_isDelta && string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase))
                 start.ArgumentList.Add("--installer");
             _install.Enabled = false;
             UpdaterDiagnostics.Record("updater.install.launching", new { packageType = string.Equals(Path.GetExtension(_selectedFile), ".exe", StringComparison.OrdinalIgnoreCase) ? "installer" : (_isDelta ? "delta" : "full"), version = _manifest?.Version });
