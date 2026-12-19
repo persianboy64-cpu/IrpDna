@@ -723,8 +723,8 @@ internal static class UpdaterDiagnostics
     {
         var text = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
-        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\\b[A-Z]:\\\\(?:[^\\\\\r\\n]+\\\\)*[^\\\\\r\\n]*", "[path]");
-        text = System.Text.RegularExpressions.Regex.Replace(text, @"\\\\\\\\[^\\\\\r\\n]+", "[network-path]");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\b[A-Z]:\\(?:[^\\\r\n]+\\)*[^\\\r\n]*", "[path]");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\\\\[^\\\r\n]+", "[network-path]");
         return text.Length > 700 ? text[..700] : text;
     }
 
