@@ -1848,5 +1848,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  .content:has(#page-dashboard.active) .arya-refresh{width:23px;height:23px;font-size:17px}
  .content:has(#page-dashboard.active) .arya-hero-scene{opacity:.28}
 }
+
+/* Restore dashboard and settings to the normal application workspace (not viewport overlays). */
+#page-settings.active{
+ position:relative!important;inset:auto!important;z-index:auto!important;
+ display:block;width:auto!important;max-width:none!important;
+ height:auto!important;min-height:0!important;max-height:none!important;
+ overflow:visible!important;overscroll-behavior:auto!important;
+ box-sizing:border-box;padding:0!important;background:transparent!important;
+}
+#page-settings.active #settingsHomeView,
+#page-settings.active #settingsDetailView{width:100%;max-width:1280px;margin:0 auto}
+.content:has(#page-dashboard.active){max-width:1500px;padding:30px 34px 50px}
+
 </style>
 </body></html>
