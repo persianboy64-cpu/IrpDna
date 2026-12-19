@@ -87,7 +87,6 @@ begin
 end;
 
 procedure CreatePreUpdateBackup();
-var
 begin
   if not DirExists(ExpandConstant('{app}')) then
     exit;
