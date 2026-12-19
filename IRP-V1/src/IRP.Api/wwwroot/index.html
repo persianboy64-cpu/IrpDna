@@ -1507,8 +1507,10 @@ function updateDashboardMonthOptions(year,preferredMonth=null){
  select.value=String(wanted);
 }
 async function loadDashboardPeriods(){
- const response=await api('/api/reports/dashboard/periods');
- dashboardWorkPeriods=(response.dates||[]).map(value=>{const parts=aryaJalaliParts(new Date(value+'T00:00:00Z'));return {year:parts.year,month:parts.month};});
+ try{
+  const response=await api('/api/reports/dashboard/periods');
+  dashboardWorkPeriods=(response.dates||[]).map(value=>{const parts=aryaJalaliParts(new Date(value+'T00:00:00Z'));return {year:parts.year,month:parts.month};});
+ }catch(error){dashboardWorkPeriods=[];}
 }
 function initDashboardFilters(){
  const now=aryaJalaliParts(new Date()),years=[...new Set(dashboardWorkPeriods.map(x=>x.year))].sort((a,b)=>b-a);
