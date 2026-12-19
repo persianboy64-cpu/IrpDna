@@ -265,9 +265,7 @@ public sealed class MainWindow : Form
             if (latest <= current)
             {
                 _status.Text = "نسخه آریا به‌روز است.";
-                if (showNoUpdate)
-                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + FormMessageBox.PersianDigits(current.ToString(3)),
-                        "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (showNoUpdate) _updateDetails.Text = "نسخه " + FormMessageBox.PersianDigits(current.ToString(3)) + " به‌روز است.";
                 return;
             }
 
@@ -330,22 +328,10 @@ public sealed class MainWindow : Form
 
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            var answer = FormMessageBox.Show(this,
-                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + FormMessageBox.PersianDigits(current.ToString(3))
-                + "\nنسخه جدید: " + latest.ToString(3)
-                + "\nروش دریافت: " + updateKind
-                + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
-                + "\n\nتغییرات:\n" + notes
-                + (cachedIsValid
-                    ? "\n\nفایل کامل این نسخه قبلاً دریافت شده است؛ صحت آن بررسی و تأیید شد و دانلود مجدد لازم نیست.\n\nاکنون نصب شود؟"
-                    : "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت و نصب شود؟"),
-                "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (answer != DialogResult.Yes)
-            {
-                _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
-                return;
-            }
-
+            _updateDetails.Text = "نسخه جدید " + FormMessageBox.PersianDigits(latest.ToString(3)) + " · " + updateKind;
+            _status.Text = cachedIsValid
+                ? "نسخه جدید از قبل دریافت و صحت‌سنجی شده است؛ آماده اجرای نصب‌کننده."
+                : "نسخه جدید شناسایی شد؛ دریافت در پس‌زمینه آغاز می‌شود و برنامه قابل استفاده می‌ماند.";
             await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, useDelta, latest.ToString(3));
         }
         catch (HttpRequestException)
@@ -353,8 +339,7 @@ public sealed class MainWindow : Form
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) FormMessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (showNoUpdate) _updateDetails.Text = "اتصال اینترنت در دسترس نیست.";
         }
         catch (TaskCanceledException)
         {
@@ -375,8 +360,7 @@ public sealed class MainWindow : Form
             _updateDownloadCts?.Dispose();
             _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
-            if (showNoUpdate) FormMessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (showNoUpdate) _updateDetails.Text = "خطا در بررسی نسخه جدید: " + ex.Message;
         }
         finally
         {
