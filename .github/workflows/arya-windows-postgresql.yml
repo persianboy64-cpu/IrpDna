@@ -195,8 +195,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   publish-release:
-    # Publishing is intentionally disabled while the user is still reviewing changes.
-    if: false
+    # Publish only after the Windows PostgreSQL package and acceptance tests succeed.
     needs: build-test-package
     runs-on: ubuntu-latest
     permissions:
