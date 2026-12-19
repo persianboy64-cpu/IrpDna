@@ -20,6 +20,53 @@ internal static class UpdaterPackageRules
     public static bool IsSha256(string value) =>
         value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
+    public static Version ReadInstalledVersion(string installDirectory, Action<Exception>? onUnexpectedError = null)
+    {
+        var managedAssembly = Path.Combine(installDirectory, "AryaContractorManagement.dll");
+        if (File.Exists(managedAssembly))
+        {
+            try
+            {
+                var version = System.Reflection.AssemblyName.GetAssemblyName(managedAssembly).Version;
+                if (version is not null) return version;
+            }
+            catch (BadImageFormatException) { }
+            catch (Exception ex) { onUnexpectedError?.Invoke(ex); }
+        }
+
+        // .NET self-contained applications use a native apphost EXE. It is not a
+        // managed PE assembly, so AssemblyName.GetAssemblyName(EXE) throws
+        // BadImageFormatException. Prefer the managed DLL, then read the EXE's
+        // Windows version resource as a fallback for older/single-file installs.
+        var executable = Path.Combine(installDirectory, "AryaContractorManagement.exe");
+        if (File.Exists(executable))
+        {
+            try
+            {
+                var version = System.Reflection.AssemblyName.GetAssemblyName(executable).Version;
+                if (version is not null) return version;
+            }
+            catch (BadImageFormatException)
+            {
+                try
+                {
+                    var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(executable);
+                    var text = info.ProductVersion;
+                    if (string.IsNullOrWhiteSpace(text)) text = info.FileVersion;
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        var candidate = text.Split('+', 2)[0].Trim();
+                        if (Version.TryParse(candidate, out var fileVersion)) return fileVersion;
+                    }
+                }
+                catch (Exception ex) { onUnexpectedError?.Invoke(ex); }
+            }
+            catch (Exception ex) { onUnexpectedError?.Invoke(ex); }
+        }
+
+        return new Version(0, 0, 0, 0);
+    }
+
     public static string SafeRelativePath(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("مسیر فایل در بسته خالی است.");
@@ -95,6 +142,22 @@ internal static class UpdaterSelfTest
                 UpdaterPackageRules.IsSha256(new string('a', 64)));
             Check("SHA-256 rejects malformed value",
                 !UpdaterPackageRules.IsSha256("not-a-hash"));
+
+            var versionTestRoot = Path.Combine(Path.GetTempPath(), "AryaVersionSelfTest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(versionTestRoot);
+            try
+            {
+                File.WriteAllText(Path.Combine(versionTestRoot, "AryaContractorManagement.exe"), "native apphost placeholder");
+                var reportedErrors = 0;
+                var detected = UpdaterPackageRules.ReadInstalledVersion(versionTestRoot, _ => reportedErrors++);
+                Check("native apphost without managed metadata does not throw",
+                    detected == new Version(0, 0, 0, 0) && reportedErrors == 0);
+                File.WriteAllText(Path.Combine(versionTestRoot, "AryaContractorManagement.dll"), "not a managed assembly");
+                detected = UpdaterPackageRules.ReadInstalledVersion(versionTestRoot, _ => reportedErrors++);
+                Check("invalid managed DLL falls back safely to apphost version resource",
+                    detected == new Version(0, 0, 0, 0));
+            }
+            finally { try { Directory.Delete(versionTestRoot, true); } catch { } }
             Check("application registry key is non-empty",
                 !string.IsNullOrWhiteSpace(UpdaterPackageRules.AppRegistryKey));
             Check("application registry key has path separators",

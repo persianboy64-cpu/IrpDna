@@ -342,7 +342,7 @@ internal static class DiagnosticCloudUploader
     }
 
     private static readonly Regex SensitiveKey = new(
-        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+        "(^action$|password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)

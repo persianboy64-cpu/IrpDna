@@ -95,26 +95,9 @@ internal sealed class UpdateManagerForm : Form
         UpdaterDiagnostics.Record("updater.manager.opened");
     }
 
-    private Version CurrentVersion
-    {
-        get
-        {
-            try
-            {
-                var executable = Path.Combine(_installPath.Text, "AryaContractorManagement.exe");
-                if (File.Exists(executable))
-                {
-                    var version = System.Reflection.AssemblyName.GetAssemblyName(executable).Version;
-                    if (version is not null) return version;
-                }
-            }
-            catch (Exception ex)
-            {
-                UpdaterDiagnostics.RecordException("updater.install.version_read_failed", ex);
-            }
-            return new Version(0, 0, 0, 0);
-        }
-    }
+    private Version CurrentVersion =>
+        UpdaterPackageRules.ReadInstalledVersion(_installPath.Text,
+            ex => UpdaterDiagnostics.RecordException("updater.install.version_read_failed", ex));
 
     private void DetectInstallDirectory()
     {

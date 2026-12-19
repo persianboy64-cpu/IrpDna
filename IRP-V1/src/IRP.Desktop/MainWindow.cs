@@ -1144,11 +1144,12 @@ if ($LASTEXITCODE -le 7) {
       document.addEventListener('click', e => {
         const el = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],input[type="submit"]') : null;
         if (!el) return;
+        // Never upload aria-label or button text: these can contain device codes,
+        // contractor names, or other business data. A stable control ID is enough.
         send('ui.action', {
           tag: String(el.tagName || '').toLowerCase(),
-          id: String(el.id || '').slice(0, 80),
+          controlId: String(el.id || '').slice(0, 80),
           role: String(el.getAttribute('role') || '').slice(0, 40),
-          action: String(el.getAttribute('data-action') || el.getAttribute('aria-label') || '').slice(0, 100),
           path: location.pathname
         });
       }, true);
