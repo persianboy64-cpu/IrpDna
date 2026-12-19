@@ -132,7 +132,8 @@ internal sealed class UpdateManagerForm : Form
                         using var item = uninstall.OpenSubKey(name);
                         var display = item?.GetValue("DisplayName") as string;
                         if (display?.Contains("Arya", StringComparison.OrdinalIgnoreCase) != true) continue;
-                        var location = item?.GetValue("InstallLocation") as string;
+                        var location = item?.GetValue("InstallLocation") as string
+                            ?? item?.GetValue("Inno Setup: App Path") as string;
                         if (!string.IsNullOrWhiteSpace(location)) candidates.Add(location);
                     }
                 }
