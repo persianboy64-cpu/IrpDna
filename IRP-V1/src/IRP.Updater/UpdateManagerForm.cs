@@ -505,6 +505,7 @@ internal sealed class UpdateManagerForm : Form
         _busy = busy;
         _check.Enabled = !busy;
         _browse.Enabled = !busy;
+        _diagnose.Enabled = !busy;
         if (message is not null) _status.Text = message;
         UseWaitCursor = busy;
     }
