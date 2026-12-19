@@ -122,7 +122,7 @@ internal sealed class UpdateManagerForm : Form
         {
             try
             {
-                using var root = hive.OpenSubKey(@"Software\AryaContractorManagement");
+                using var root = hive.OpenSubKey(UpdaterPackageRules.AppRegistryKey);
                 var path = root?.GetValue("InstallLocation") as string;
                 if (!string.IsNullOrWhiteSpace(path)) candidates.Add(path);
             }
@@ -132,7 +132,7 @@ internal sealed class UpdateManagerForm : Form
                 try
                 {
                     using var viewRoot = RegistryKey.OpenBaseKey(hive == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view);
-                    using var uninstall = viewRoot.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+                    using var uninstall = viewRoot.OpenSubKey(UpdaterPackageRules.UninstallRegistryKey);
                     if (uninstall is null) continue;
                     foreach (var name in uninstall.GetSubKeyNames())
                     {
@@ -385,7 +385,7 @@ internal sealed class UpdateManagerForm : Form
         {
             UpdaterDiagnostics.RecordException("updater.check.failed", ex, new { currentVersion = CurrentVersion.ToString(3) });
             _status.Text = "بررسی نسخه ناموفق بود.";
-            PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.\\n\\n" + ex.Message, Text,
+            PersianFormMessageBox.Show("بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { SetBusy(false); }
@@ -443,7 +443,7 @@ internal sealed class UpdateManagerForm : Form
         {
             UpdaterDiagnostics.RecordException("updater.download.failed", ex, new { packageType = _isDelta ? "delta" : "full", expectedBytes = _selectedSize });
             _status.Text = "دریافت کامل نشد؛ اجرای فایل ناقص مجاز نیست.";
-            PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.\\n\\n" + ex.Message, Text,
+            PersianFormMessageBox.Show("دریافت به‌روزرسانی کامل نشد.\n\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally { SetBusy(false); }
