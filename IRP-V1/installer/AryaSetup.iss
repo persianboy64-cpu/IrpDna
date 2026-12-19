@@ -42,6 +42,7 @@ var
   InstallBackupReady: Boolean;
   InstallCompleted: Boolean;
   BackupDirectory: String;
+  Root, RollbackDir, TempDir, OldDir, PreviousVersion: String;
 
 function InitializeSetup(): Boolean;
 var
