@@ -678,6 +678,7 @@ internal static class UpdaterDiagnostics
     private static readonly object Gate = new();
     private static bool _enabled = true;
     private static int _sending;
+    public static bool CloudEnabled => _enabled;
 
     public static void Start(string[] args)
     {
