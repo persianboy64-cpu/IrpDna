@@ -1058,6 +1058,7 @@ function prepareTimeEntries(){
  });
 }
 function readTimeEntry(el){if(!el||!el.value.trim())return null;return parseTimeEntry(el.value)}
+prepareTimeEntries();
 function clearControlValue(control){
  if(!control)return;
  if(control.matches('.date-display')){
@@ -1637,7 +1638,7 @@ async function editWeightOperation(id){
  try{
   const x=await api('/api/operations/weight').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
   editingWeightId=id;go('weight');
-  f.elements.operationDate.value=x.operationDate;f.elements.operationTime.value=x.operationTime||'';f.elements.deviceCode.value=x.deviceCode;f.elements.cargoType.value=x.cargoType||x.workGroup||'';f.elements.origin.value=x.origin||'';f.elements.pella.value=x.pella||'';f.elements.destination.value=x.destination||'';
+  f.elements.operationDate.value=x.operationDate;f.elements.operationTime.value=formatTimeEntry(x.operationTime||'');f.elements.deviceCode.value=x.deviceCode;f.elements.cargoType.value=x.cargoType||x.workGroup||'';f.elements.origin.value=x.origin||'';f.elements.pella.value=x.pella||'';f.elements.destination.value=x.destination||'';
   f.elements.weight.value=Number(companySettings?.weightUnit==='kg'?x.weight*1000:x.weight);
   refreshDateControls();$('saveWeightBtn').textContent='ذخیره تغییرات';$('cancelWeightEdit').hidden=false;
   f.scrollIntoView({behavior:'smooth',block:'center'});
@@ -1688,7 +1689,7 @@ async function editHourOperation(id){
  try{
   const x=await api('/api/operations/hours').then(rows=>rows.find(r=>Number(r.id)===Number(id)));if(!x)return;
   editingHourId=id;go('hours');
-  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.startTime.value=x.startTime||'';f.elements.endTime.value=x.endTime||'';f.elements.breakHours.value=x.breakHours||0;f.elements.workType.value=x.workType||'';f.elements.isApproved.value=String(!!x.isApproved);f.elements.notes.value=x.notes||'';
+  f.elements.operationDate.value=x.operationDate;f.elements.deviceCode.value=x.deviceCode;f.elements.startTime.value=formatTimeEntry(x.startTime||'');f.elements.endTime.value=formatTimeEntry(x.endTime||'');f.elements.breakHours.value=x.breakHours||0;f.elements.workType.value=x.workType||'';f.elements.isApproved.value=String(!!x.isApproved);f.elements.notes.value=x.notes||'';
   refreshDateControls();$('saveHourBtn').textContent='ذخیره تغییرات';$('cancelHourEdit').hidden=false;
   f.scrollIntoView({behavior:'smooth',block:'center'});
  }catch(err){toast(err.message)}
