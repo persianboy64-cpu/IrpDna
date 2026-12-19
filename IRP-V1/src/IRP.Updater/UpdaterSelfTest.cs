@@ -1,0 +1,133 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
+internal static class UpdaterPackageRules
+{
+    public const string AppRegistryKey = @"Software\Arya\ContractorManagement";
+    public const string UninstallRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+
+    public static string BuildCacheFileName(bool isDelta, string version)
+    {
+        var safeVersion = string.Concat((version ?? "").Where(char.IsLetterOrDigit));
+        if (safeVersion.Length == 0) throw new InvalidDataException("شماره نسخه برای نام فایل معتبر نیست.");
+        return (isDelta ? "Arya-Delta-" : "Arya-Setup-") + safeVersion + (isDelta ? ".zip" : ".exe");
+    }
+
+    public static bool IsInstallerMode(bool isDelta, string path) =>
+        !isDelta && string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    public static string SafeRelativePath(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("مسیر فایل در بسته خالی است.");
+        var normalized = value.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+        if (Path.IsPathRooted(normalized) ||
+            normalized.Split(Path.DirectorySeparatorChar).Any(x => x == ".." || x == ".") ||
+            normalized.Contains(':'))
+            throw new InvalidDataException("مسیر نامعتبر در بسته به‌روزرسانی وجود دارد.");
+        return normalized;
+    }
+
+    public static string SafeCombine(string root, string relative)
+    {
+        var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(fullRoot, relative));
+        if (!full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("مسیر فایل از پوشه مقصد خارج می‌شود.");
+        return full;
+    }
+}
+
+internal static class UpdaterSelfTest
+{
+    public static int Run()
+    {
+        var results = new List<(string Name, bool Passed, string? Detail)>();
+        void Check(string name, bool passed, string? detail = null)
+        {
+            results.Add((name, passed, detail));
+            Console.WriteLine((passed ? "PASS: " : "FAIL: ") + name + (detail is null ? "" : " — " + detail));
+        }
+        void MustThrow<T>(string name, Action action) where T : Exception
+        {
+            try { action(); Check(name, false, "استثنای مورد انتظار رخ نداد."); }
+            catch (T) { Check(name, true); }
+            catch (Exception ex) { Check(name, false, ex.GetType().Name + ": " + ex.Message); }
+        }
+
+        try
+        {
+            Check("delta package uses ZIP extension",
+                UpdaterPackageRules.BuildCacheFileName(true, "1.2.3") == "Arya-Delta-123.zip");
+            Check("full installer uses EXE extension",
+                UpdaterPackageRules.BuildCacheFileName(false, "1.2.3") == "Arya-Setup-123.exe");
+            Check("delta is not treated as installer",
+                !UpdaterPackageRules.IsInstallerMode(true, "Arya-Delta-123.zip"));
+            Check("full EXE is treated as installer",
+                UpdaterPackageRules.IsInstallerMode(false, "Arya-Setup-123.exe"));
+            Check("valid relative path accepted",
+                UpdaterPackageRules.SafeRelativePath("LocalServer/IRP.Api.exe") ==
+                Path.Combine("LocalServer", "IRP.Api.exe"));
+            MustThrow<InvalidDataException>("parent traversal rejected",
+                () => UpdaterPackageRules.SafeRelativePath("../outside.txt"));
+            MustThrow<InvalidDataException>("dot segment rejected",
+                () => UpdaterPackageRules.SafeRelativePath("folder/./file.txt"));
+            MustThrow<InvalidDataException>("drive path rejected",
+                () => UpdaterPackageRules.SafeRelativePath("C:/Windows/file.txt"));
+
+            var root = Path.Combine(Path.GetTempPath(), "AryaUpdaterSelfTest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var inside = UpdaterPackageRules.SafeCombine(root, Path.Combine("sub", "file.txt"));
+                Check("safe combine stays inside root", inside.StartsWith(
+                    Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase));
+                MustThrow<InvalidDataException>("safe combine rejects escape",
+                    () => UpdaterPackageRules.SafeCombine(root, ".." + Path.DirectorySeparatorChar + "outside.txt"));
+            }
+            finally { try { Directory.Delete(root, true); } catch { } }
+
+            Check("SHA-256 accepts 64 hexadecimal characters",
+                UpdaterPackageRules.IsSha256(new string('a', 64)));
+            Check("SHA-256 rejects malformed value",
+                !UpdaterPackageRules.IsSha256("not-a-hash"));
+            Check("application registry key is non-empty",
+                !string.IsNullOrWhiteSpace(UpdaterPackageRules.AppRegistryKey));
+            Check("application registry key has path separators",
+                UpdaterPackageRules.AppRegistryKey.IndexOf('\\') >= 0);
+            Check("uninstall registry key is non-empty",
+                !string.IsNullOrWhiteSpace(UpdaterPackageRules.UninstallRegistryKey));
+            Check("uninstall registry key has path separators",
+                UpdaterPackageRules.UninstallRegistryKey.IndexOf('\\') >= 0);
+            Check("application registry key has no duplicate separators",
+                !UpdaterPackageRules.AppRegistryKey.Contains(new string('\\', 2), StringComparison.Ordinal));
+        }
+        catch (Exception ex)
+        {
+            Check("self-test execution completed", false, ex.ToString());
+        }
+
+        var failures = results.Where(x => !x.Passed).ToList();
+        var report = new StringBuilder();
+        report.AppendLine("Arya Updater self-test");
+        report.AppendLine("Checks: " + results.Count);
+        report.AppendLine("Failures: " + failures.Count);
+        foreach (var result in results)
+            report.AppendLine((result.Passed ? "PASS: " : "FAIL: ") + result.Name +
+                (result.Detail is null ? "" : " — " + result.Detail));
+
+        var reportPath = Path.Combine(AppContext.BaseDirectory, "updater-self-test.txt");
+        try { File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false)); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Could not write self-test report: " + ex);
+            return 2;
+        }
+        Console.WriteLine("Self-test report: " + reportPath);
+        return failures.Count == 0 ? 0 : 1;
+    }
+}
