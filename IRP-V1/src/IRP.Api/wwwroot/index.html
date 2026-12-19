@@ -348,6 +348,35 @@ button,input,select,textarea{font-family:var(--ui-font)}
  .irp-form-base .field input.irp-control-short{width:160px}
  .numeric-control-wrap{width:150px}
 }
+</style><style id="arya-universal-control-refinement">
+/* Fixed identity and editable label are distinct parts of managed definitions. */
+.search-select-inline{align-items:center;gap:7px}
+.search-select-inline input{flex:1 1 auto;min-width:0}
+.search-select-fixed-part{flex:0 0 auto;padding:0 3px;color:var(--muted);font-size:10px;white-space:nowrap;user-select:none}
+.search-select-inline .search-select-action{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;width:23px;height:26px;min-height:26px;padding:0!important}
+.search-select-inline .search-select-action:hover{color:var(--blue)!important;background:transparent!important}
+.search-select-actions .search-select-action{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.search-select-actions .search-select-action:hover{color:var(--blue)!important;background:transparent!important}
+/* Compact controls sized to the information they contain. */
+.irp-form-base .field .date-control.irp-date-control{width:116px!important;min-width:116px!important;max-width:100%!important;height:32px;min-height:32px;padding:0 2px}
+.irp-form-base .field .date-control .date-display{height:30px;min-height:30px;padding:0 24px 0 22px!important;font-size:10px!important;letter-spacing:-.15px}
+.irp-form-base .field .date-control .date-open-btn{width:19px;height:19px;min-height:19px;font-size:11px}
+.irp-form-base .field input.irp-control-time{width:112px!important;max-width:100%;height:32px;min-height:32px;font-size:11px}
+.irp-form-base .field input.irp-control-short{width:132px!important;max-width:100%;height:32px;min-height:32px;font-size:11px}
+.irp-form-base .field input.irp-control-compact{width:150px;max-width:100%}
+.irp-form-base .field input.irp-control-medium{width:190px;max-width:100%}
+.numeric-control-wrap{box-sizing:border-box;width:var(--numeric-control-width,124px);max-width:100%;height:32px;min-height:32px;gap:0;border:0!important;border-radius:0!important;background:transparent!important;overflow:visible}
+.numeric-control-wrap>input.irp-control-number{box-sizing:border-box;flex:1 1 auto;min-width:0;height:32px;min-height:32px;padding:0 4px!important;border:0!important;border-top:1px solid var(--line)!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:var(--input-bg)!important;text-align:center;direction:ltr}
+.numeric-control-stepper{flex:0 0 19px;width:19px}
+.numeric-control-step,.numeric-control-clear{width:19px;min-width:19px;height:50%;min-height:0;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--muted)!important;box-shadow:none!important;font-size:12px;line-height:1}
+.numeric-control-clear{flex:0 0 20px;width:20px;min-width:20px;font-size:17px}
+.numeric-control-step:hover:not(:disabled),.numeric-control-clear:hover:not(:disabled){color:var(--blue)!important;background:transparent!important}
+.numeric-control-step:disabled,.numeric-control-clear:disabled{opacity:.2}
+@media(max-width:560px){
+ .irp-form-base .field .date-control.irp-date-control{width:116px!important;min-width:116px!important}
+ .irp-form-base .field input.irp-control-time{width:108px!important}
+ .irp-form-base .field input.irp-control-short{width:124px!important}
+}
 </style></head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -906,7 +935,7 @@ if(systemThemeQuery){const onSystemThemeChange=()=>{if(appearanceState.mode==='s
 applyAppearance();
 if(appearanceState.mode==='auto')setInterval(()=>{if(appearanceState.mode==='auto')applyAppearance()},60000);
 class FormBase{
- constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),select,textarea').forEach(control=>{control.classList.add('irp-form-control');if(control.type==='number')control.classList.add('irp-control-number');if(control.dataset.timeEntry==='true')control.classList.add('irp-control-time');if(control.inputMode==='numeric'&&control.type!=='number')control.classList.add('irp-control-short')});form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>{control.classList.add('irp-date-control');control.dataset.controlKind='date'});form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
+ constructor(form){this.form=form;if(!form)return;form.classList.add('irp-form-base');form.dataset.formBase='true';form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),select,textarea').forEach(control=>{control.classList.add('irp-form-control');if(control.type==='number')control.classList.add('irp-control-number');if(control.dataset.timeEntry==='true')control.classList.add('irp-control-time');if(control.inputMode==='numeric'&&control.type!=='number')control.classList.add('irp-control-short');if(control.maxLength>0&&control.maxLength<=20)control.classList.add('irp-control-compact');else if(control.maxLength>20&&control.maxLength<=50)control.classList.add('irp-control-medium')});form.querySelectorAll('button,input[type="submit"]').forEach(button=>button.classList.add('irp-form-button'));form.querySelectorAll('.date-control').forEach(control=>{control.classList.add('irp-date-control');control.dataset.controlKind='date'});form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(button=>button.classList.add('irp-form-submit'));}
  static enhance(form){if(!form||form.dataset.formBase==='true')return form;return new this(form)}
  static enhanceAll(root=document){root.querySelectorAll('form').forEach(form=>{const C=['weightForm','hoursForm','fuelForm'].includes(form.id)?OperationForm:FormBase;C.enhance(form)})}
  static create({id,fields=[],submitText='ذخیره'}) {
@@ -1135,8 +1164,12 @@ function clearControlValue(control){
 }
 function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
 function attachNumberControl(control){
- if(!control||control.type!=='number'||control.dataset.numberControl==='1'||control.disabled)return;
- const wrap=document.createElement('span');wrap.className='numeric-control-wrap';control.parentNode.insertBefore(wrap,control);wrap.appendChild(control);
+ if(!control||control.type!=='number'||control.dataset.numberControl==='1'||control.disabled||!control.parentNode)return;
+ const wrap=document.createElement('span');wrap.className='numeric-control-wrap';
+ const stepText=String(control.step||'1'),maxText=String(control.max||'99999999'),integerDigits=maxText.split('.')[0].replace(/[^0-9]/g,'').length||8,decimalDigits=(stepText.split('.')[1]||'').length;
+ const estimatedChars=Math.min(13,Math.max(5,integerDigits+(decimalDigits?decimalDigits+1:0)));
+ wrap.style.width=Math.max(108,Math.min(146,58+estimatedChars*6.2))+'px';
+ control.parentNode.insertBefore(wrap,control);wrap.appendChild(control);
  const stepper=document.createElement('span');stepper.className='numeric-control-stepper';
  const up=document.createElement('button');up.type='button';up.className='numeric-control-step';up.textContent='⌃';up.title='افزایش عدد';up.setAttribute('aria-label','افزایش عدد');
  const down=document.createElement('button');down.type='button';down.className='numeric-control-step';down.textContent='⌄';down.title='کاهش عدد';down.setAttribute('aria-label','کاهش عدد');
@@ -1158,10 +1191,10 @@ function attachClearButton(control){
  if(date){host.append(button)}else{host.classList.add('has-clear-control');host.append(button)}
  control.dataset.clearControl='1';control.addEventListener('input',()=>updateClearButton(control,button));control.addEventListener('change',()=>updateClearButton(control,button));updateClearButton(control,button);
 }
-function refreshClearControls(root=document){root.querySelectorAll('input,textarea').forEach(control=>{if(control.type==='number')attachNumberControl(control);else attachClearButton(control)})}
+function refreshClearControls(root=document){const controls=[];if(root.matches?.('input,textarea'))controls.push(root);root.querySelectorAll?.('input,textarea').forEach(control=>controls.push(control));controls.forEach(control=>{if(control.type==='number')attachNumberControl(control);else attachClearButton(control)})}
 refreshClearControls();
 document.addEventListener('reset',e=>setTimeout(()=>refreshClearControls(e.target),0),true);
-const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){if(node.matches?.('input,textarea'))attachClearButton(node);refreshClearControls(node)}})));
+const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)refreshClearControls(node)})));
 clearControlObserver.observe(document.body,{childList:true,subtree:true});
 
 FormBase.enhanceAll();
@@ -1170,6 +1203,14 @@ const formBaseObserver=new MutationObserver(changes=>changes.forEach(change=>cha
  if(node.matches?.('form'))FormBase.enhance(node);else FormBase.enhanceAll(node);
 })));
 formBaseObserver.observe(document.body,{childList:true,subtree:true});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.defaultPrevented||e.isComposing||e.shiftKey)return;
+ const target=e.target;if(!(target instanceof HTMLElement)||target.closest('textarea,[contenteditable="true"]'))return;
+ if(target.matches('button,input[type="submit"],input[type="button"],input[type="reset"],input[type="checkbox"],input[type="radio"],input[type="file"]'))return;
+ const form=target.form||target.closest('form');if(!form||form.dataset.enterSubmit==='false')return;
+ const submitter=[...form.querySelectorAll('button[type="submit"],input[type="submit"]')].find(button=>!button.disabled);
+ e.preventDefault();if(typeof form.requestSubmit==='function')form.requestSubmit(submitter);else if(submitter)submitter.click();
+});
 document.addEventListener('submit',e=>{const missing=[...e.target.querySelectorAll('[data-date-required="true"]')].find(x=>!x.value);if(missing){e.preventDefault();e.stopImmediatePropagation();document.querySelector('[data-date-key="'+missing.dataset.dateValue+'"]')?.focus();toast('لطفاً تاریخ را انتخاب کنید.')}},true);
 
 let apiInFlight=0;
@@ -1534,6 +1575,7 @@ async function manageDropdownOption(select,action,item,value){
  const kind=select?.dataset?.listKind;if(!kind)return;
  const configs={'pella':{label:'پله',load:loadPellas,base:'/api/pellas'},'base-category':{label:'دسته‌بندی',load:loadBaseCategories,base:'/api/base-categories'},'fuel-type':{label:'نوع سوخت',load:loadFuelTypes,base:'/api/fuel/types'},'device':{label:'دستگاه',load:loadDevices,base:'/api/devices'},'contractor':{label:'پیمانکار',load:loadContractors,base:'/api/contractors'}};
  const cfg=configs[kind];if(!cfg)return;
+ const schema=getDefinitionControlSchema(kind);
  const original=item?.label||'';value=action==='delete'?original:String(value??'').trim();
  if(action!=='delete'&&!value)return;
  if(action!=='delete'){
@@ -1565,15 +1607,16 @@ async function manageDropdownOption(select,action,item,value){
  try{
   if(action==='add'&&kind==='device'){quickAdd('devices');const field=$('deviceForm')?.elements?.name;if(field)field.value=value;return}
   if(action==='add'&&kind==='contractor'){quickAdd('contractors');const field=$('contractorForm')?.elements?.name;if(field)field.value=value;return}
-  if(action==='add')await post(cfg.base,{name:value});
-  else if(action==='edit')await api(cfg.base+'/'+item.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:value})});
+  if(action==='add')await post(cfg.base,{[schema.editableField||'name']:value});
+  else if(action==='edit')await api(cfg.base+'/'+item.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({[schema.editableField||'name']:value})});
   else await api(cfg.base+'/'+item.id,{method:'DELETE'});
   await cfg.load();toast(action==='add'?'گزینه جدید ثبت شد.':action==='edit'?'گزینه و منبع اصلی آن ویرایش شد.':'گزینه حذف شد.');
   return true;
  }catch(e){toast(e.message||'عملیات فهرست انجام نشد.');return false}
 }
-const DEFINITION_CONTROL_SCHEMA={device:{fixedField:'code',editableField:'name',showFixed:true,fixedLabel:'کد'},contractor:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},pella:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'base-category':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'fuel-type':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'}};
-function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind){select.dataset.listKind=listKind;const schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name',showFixed:false};select.dataset.fixedPartField=schema.fixedField||'';select.dataset.editablePartField=schema.editableField||'name';select.dataset.showFixedPart=String(!!schema.showFixed)}select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0),schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name'};const fixed=item[schema.fixedField],editable=item[schema.editableField];return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+(item.name!=null?' data-item-name="'+esc(item.name)+'"':'')+(fixed!=null?' data-fixed-part="'+esc(fixed)+'"':'')+(editable!=null?' data-editable-part="'+esc(editable)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
+const DEFINITION_CONTROL_SCHEMA=Object.freeze({device:{fixedField:'code',editableField:'name',showFixed:true,fixedLabel:'کد'},contractor:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},pella:{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'base-category':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'},'fuel-type':{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'}});
+function getDefinitionControlSchema(kind){return DEFINITION_CONTROL_SCHEMA[kind]||{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'};}
+function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind){select.dataset.listKind=listKind;const schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name',showFixed:false,fixedLabel:'شناسه'};select.dataset.fixedPartField=schema.fixedField||'';select.dataset.editablePartField=schema.editableField||'name';select.dataset.fixedPartLabel=schema.fixedLabel||'شناسه';select.dataset.showFixedPart=String(!!schema.showFixed)}select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0),schema=DEFINITION_CONTROL_SCHEMA[listKind]||{fixedField:'id',editableField:'name'};const fixed=item[schema.fixedField],editable=item[schema.editableField];return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+(item.name!=null?' data-item-name="'+esc(item.name)+'"':'')+(fixed!=null?' data-fixed-part="'+esc(fixed)+'"':'')+(editable!=null?' data-editable-part="'+esc(editable)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
 function setDashboardAllOption(id,label='همه موارد'){const select=$(id);if(!select?.options?.length)return;const first=select.options[0],wasEmpty=select.value==='';first.value='__all__';first.textContent=label;if(wasEmpty)select.value='__all__';}
 let dashboardWorkPeriods=[];
 function dashboardYearText(year){return new Intl.NumberFormat('fa-IR-u-nu-arabext',{useGrouping:false}).format(Number(year));}
@@ -2080,7 +2123,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
    list.replaceChildren();active=-1;
    
    if(!shown.length){const empty=document.createElement('div');empty.className='search-select-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return}
-   shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label,name:x.name,code:x.code}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
+   shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label,name:x.name,code:x.code,fixedPart:x.fixedPart,editablePart:x.editablePart,showFixed:x.showFixed}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
   };
   const beginInline=(action,item)=>{const row=document.createElement('div');row.className='search-select-inline';if(action==='edit'&&item?.showFixed&&item.fixedPart){const fixed=document.createElement('span');fixed.className='search-select-fixed-part';fixed.textContent=(DEFINITION_CONTROL_SCHEMA[select.dataset.listKind]?.fixedLabel||'شناسه')+' '+item.fixedPart;fixed.title='این بخش ثابت است و قابل ویرایش نیست';row.append(fixed)}const field=document.createElement('input');field.type='text';field.value=action==='edit'?(item?.editablePart||item?.name||item?.label||''):'';field.placeholder=action==='edit'?'فقط بخش قابل‌ویرایش را وارد کنید':'عنوان مورد جدید';field.setAttribute('aria-label','بخش قابل ویرایش');const ok=document.createElement('button');ok.type='button';ok.className='search-select-action';ok.textContent='✓';ok.title='تأیید';const cancel=document.createElement('button');cancel.type='button';cancel.className='search-select-action';cancel.textContent='×';cancel.title='انصراف';const save=()=>{const value=field.value.trim();if(!value){field.focus();return}manageDropdownOption(select,action,item,value)};ok.addEventListener('click',save);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}if(e.key==='Escape')render()});cancel.addEventListener('click',render);row.append(field,ok,cancel);list.replaceChildren(row);field.focus();field.select()};
   const choose=index=>{const x=shown[index];if(!x)return;select.selectedIndex=x.i;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));input.value=selectedText();close();input.focus()};
