@@ -1390,7 +1390,30 @@ if($('settingUndoSeconds'))$('settingUndoSeconds').value=String(undoDurationSeco
 const aryaMonthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 function aryaJalaliParts(d){const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'}).formatToParts(d);return Object.fromEntries(p.filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]))}
 function aryaJalaliRange(y,m){const a=new Date(Date.UTC(y+620,0,1)),b=new Date(Date.UTC(y+622,0,1));let first=null,last=null;for(let t=a.getTime();t<b.getTime();t+=86400000){const d=new Date(t),p=aryaJalaliParts(d);if(p.year===y&&p.month===m){if(!first)first=d;last=d}}return first?{from:first.toISOString().slice(0,10),to:last.toISOString().slice(0,10)}:null}
-async function manageDropdownOption(select,action,item,value){const kind=select?.dataset?.listKind;if(!kind)return;const configs={'pella':{label:'پله',load:loadPellas,base:'/api/pellas'},'base-category':{label:'دسته‌بندی',load:loadBaseCategories,base:'/api/base-categories'},'fuel-type':{label:'نوع سوخت',load:loadFuelTypes,base:'/api/fuel/types'},'device':{label:'دستگاه',load:loadDevices,base:'/api/devices'},'contractor':{label:'پیمانکار',load:loadContractors,base:'/api/contractors'}};const cfg=configs[kind];if(!cfg)return;if(action==='edit'&&kind==='device'){editDevice(Number(item.id));return}if(action==='edit'&&kind==='contractor'){editContractor(Number(item.id));return}if(action==='add'&&kind==='device'){quickAdd('devices');return}const original=item?.label||'';value=action==='delete'?original:value;if(action!=='delete'&&(value===null||!String(value).trim()))return;if(action==='delete'&&!confirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;try{if(action==='add')await post(cfg.base,{name:String(value).trim()});else if(action==='edit')await api(cfg.base+'/'+item.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:String(value).trim()})});else await api(cfg.base+'/'+item.id,{method:'DELETE'});await cfg.load();toast(action==='add'?'گزینه جدید ثبت شد.':action==='edit'?'گزینه و منبع اصلی آن ویرایش شد.':'گزینه حذف شد.')}catch(e){toast(e.message||'عملیات فهرست انجام نشد.')}}
+async function manageDropdownOption(select,action,item,value){
+ const kind=select?.dataset?.listKind;if(!kind)return;
+ const configs={'pella':{label:'پله',load:loadPellas,base:'/api/pellas'},'base-category':{label:'دسته‌بندی',load:loadBaseCategories,base:'/api/base-categories'},'fuel-type':{label:'نوع سوخت',load:loadFuelTypes,base:'/api/fuel/types'},'device':{label:'دستگاه',load:loadDevices,base:'/api/devices'},'contractor':{label:'پیمانکار',load:loadContractors,base:'/api/contractors'}};
+ const cfg=configs[kind];if(!cfg)return;
+ const original=item?.label||'';value=action==='delete'?original:String(value??'').trim();
+ if(action!=='delete'&&!value)return;
+ if(action!=='delete'){
+  const normalizeName=v=>String(v??'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200c\u200f\u200e]/g,' ').replace(/\s+/g,' ').trim();
+  const duplicate=Array.from(select.options).some(o=>o.value&&normalizeName(o.textContent)===normalizeName(value)&&!(action==='edit'&&String(o.dataset.itemId||'')===String(item?.id||'')));
+  if(duplicate){toast('این گزینه قبلاً ثبت شده است. لطفاً نام دیگری وارد کنید.');return false;}
+ }
+ if(action==='edit'&&kind==='device'){editDevice(Number(item.id));return}
+ if(action==='edit'&&kind==='contractor'){editContractor(Number(item.id));return}
+ if(action==='delete'&&!confirm('آیا حذف «'+original+'» انجام شود؟ فقط گزینه‌های بدون سابقه قابل حذف هستند.'))return;
+ try{
+  if(action==='add'&&kind==='device'){quickAdd('devices');const field=$('deviceForm')?.elements?.name;if(field)field.value=value;return}
+  if(action==='add'&&kind==='contractor'){quickAdd('contractors');const field=$('contractorForm')?.elements?.name;if(field)field.value=value;return}
+  if(action==='add')await post(cfg.base,{name:value});
+  else if(action==='edit')await api(cfg.base+'/'+item.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:value})});
+  else await api(cfg.base+'/'+item.id,{method:'DELETE'});
+  await cfg.load();toast(action==='add'?'گزینه جدید ثبت شد.':action==='edit'?'گزینه و منبع اصلی آن ویرایش شد.':'گزینه حذف شد.');
+  return true;
+ }catch(e){toast(e.message||'عملیات فهرست انجام نشد.');return false}
+}
 function setDataOptions(id,placeholder,items,valueOf,labelOf,listKind=null){const select=$(id);if(!select)return;const current=select.value;const values=(items||[]).map(item=>String(valueOf(item)));if(listKind)select.dataset.listKind=listKind;select.innerHTML='<option value="">'+esc(placeholder)+'</option>'+(items||[]).map(item=>{const used=item.canDelete===false||Boolean(item.hasRecords||item.isUsed||Number(item.usageCount||item.recordCount||item.referenceCount||0)>0);return '<option value="'+esc(valueOf(item))+'"'+(item.id!=null?' data-item-id="'+esc(item.id)+'"':'')+' data-has-records="'+(used?'1':'0')+'">'+esc(labelOf(item))+'</option>'}).join('');if(values.includes(current))select.value=current;}
 function initDashboardFilters(){const p=aryaJalaliParts(new Date());$('dashYear').innerHTML=[p.year,p.year-1,p.year-2,p.year-3].map(y=>'<option value="'+y+'" '+(y===p.year?'selected':'')+'>'+y.toLocaleString('fa-IR-u-nu-arabext')+'</option>').join('');$('dashMonth').innerHTML='<option value="">همه ماه‌های سال</option>'+aryaMonthNames.map((m,i)=>'<option value="'+(i+1)+'" '+(i+1===p.month?'selected':'')+'>'+m+'</option>').join('');setDataOptions('dashDevice','همه دستگاه‌ها',devices.filter(x=>x.isActive!==false),x=>x.code,x=>x.name||x.code,'device');setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories.filter(x=>x.isActive!==false),x=>x.name,x=>x.name,'base-category');setDataOptions('dashContractor','همه پیمانکاران',contractors.filter(x=>x.isActive!==false),x=>x.id,x=>x.name,'contractor');$('dashMonth').value=String(p.month);$('todayLabel').textContent=new Intl.DateTimeFormat(dateLocale(),{month:'long',year:'numeric'}).format(new Date())}
 function resetDashboardFilters(){const p=aryaJalaliParts(new Date());$('dashYear').value=p.year;$('dashMonth').value=p.month;$('dashDevice').value='';$('dashBase').value='';$('dashContractor').value='';loadExecutiveDashboard()}
@@ -1828,6 +1851,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   input.placeholder='برای جستجو حروف یا عدد تایپ کنید…';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
   const list=document.createElement('div');list.className='search-select-list';list.setAttribute('role','listbox');
   wrap.append(input,list);
+  if(select.dataset.listKind){
+   const addButton=document.createElement('button');addButton.type='button';addButton.className='search-select-add-icon';addButton.textContent='+';addButton.title='افزودن گزینه جدید';addButton.setAttribute('aria-label','افزودن گزینه جدید');
+   addButton.addEventListener('mousedown',e=>e.preventDefault());
+   addButton.addEventListener('click',()=>{if(select.disabled)return;if(!wrap.classList.contains('open')){wrap.classList.add('open');input.setAttribute('aria-expanded','true')}beginInline('add',null)});
+   wrap.append(addButton);
+  }
   let active=-1,shown=[];
   const selectedText=()=>{const o=select.options[select.selectedIndex];return o?o.textContent.trim():''};
   const sync=()=>{if(document.activeElement!==input)input.value=selectedText();input.disabled=select.disabled;input.required=select.required;};
@@ -1837,7 +1866,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
    const options=Array.from(select.options).map((o,i)=>({o,i,label:o.textContent.trim(),value:o.value,id:o.dataset.itemId})).filter(x=>!x.o.disabled&&x.label&&x.value);
    shown=(q?options.map(x=>({...x,rank:score(x.label,q)})).filter(x=>x.rank>=0).sort((a,b)=>a.rank-b.rank||a.i-b.i):options).slice(0,100);
    list.replaceChildren();active=-1;
-   if(select.dataset.listKind){const add=document.createElement('button');add.type='button';add.className='search-select-option search-select-add';add.textContent='＋ افزودن گزینه جدید';add.addEventListener('mousedown',e=>e.preventDefault());add.addEventListener('click',()=>beginInline('add',null));list.append(add)}
+   
    if(!shown.length){const empty=document.createElement('div');empty.className='search-select-empty';empty.textContent='موردی پیدا نشد';list.append(empty);return}
    shown.forEach((x,index)=>{const row=document.createElement('div');row.className='search-select-row';const b=document.createElement('button');b.type='button';b.className='search-select-option';b.setAttribute('role','option');b.setAttribute('aria-selected',String(x.value===select.value));b.textContent=x.label;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(index));row.append(b);if(select.dataset.listKind){const actions=document.createElement('span');actions.className='search-select-actions';const edit=document.createElement('button');edit.type='button';edit.className='search-select-action';edit.textContent='✎';edit.title='ویرایش';edit.setAttribute('aria-label','ویرایش '+x.label);edit.addEventListener('mousedown',e=>e.preventDefault());edit.addEventListener('click',()=>beginInline('edit',{id:x.id,label:x.label}));actions.append(edit);if(x.o.dataset.hasRecords!=='1'){const del=document.createElement('button');del.type='button';del.className='search-select-action';del.textContent='×';del.title='حذف';del.setAttribute('aria-label','حذف '+x.label);del.addEventListener('mousedown',e=>e.preventDefault());del.addEventListener('click',()=>manageDropdownOption(select,'delete',{id:x.id,label:x.label}));actions.append(del)}row.append(actions)}list.append(row)});
   };
@@ -1920,4 +1949,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 .content:has(#page-dashboard.active){max-width:1500px;padding:30px 34px 50px}
 
 </style>
-<style id="managed-dropdown-actions">.search-select-add{font-weight:700;color:var(--blue,#4778f5);border-bottom:1px solid var(--line,#e8edf4);border-radius:0;margin-bottom:4px}.search-select-row{display:flex;align-items:center;gap:4px;padding:1px 2px;border-radius:7px}.search-select-row>.search-select-option{flex:1;min-width:0}.search-select-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}.search-select-action{width:25px;height:25px;border:1px solid var(--line,#e8edf4);border-radius:6px;background:var(--surface-soft,#f8f9fc);color:var(--muted,#758198);font-size:15px;line-height:1}.search-select-action:hover{border-color:var(--blue,#4778f5);color:var(--blue,#4778f5)}.search-select-action[aria-label^="حذف"]{color:var(--red,#d85c65)}</style></body></html>
+<style id="managed-dropdown-actions">
+.search-select-add-icon{position:absolute;right:7px;top:50%;transform:translateY(-50%);z-index:3;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0!important;border-radius:6px;background:transparent!important;color:var(--blue,#4778f5);box-shadow:none!important;font-size:21px;font-weight:400;line-height:1;cursor:pointer}
+.search-select-add-icon:hover{background:var(--surface-soft,#f8f9fc)!important;color:var(--ink,#17243a)}
+.search-select-wrap:has(.search-select-add-icon) .search-select-input{padding-right:36px}
+.search-select-inline{direction:rtl}
+.search-select-inline input{text-align:right}
+.search-select-add{font-weight:700;color:var(--blue,#4778f5);border-bottom:1px solid var(--line,#e8edf4);border-radius:0;margin-bottom:4px}.search-select-row{display:flex;align-items:center;gap:4px;padding:1px 2px;border-radius:7px}.search-select-row>.search-select-option{flex:1;min-width:0}.search-select-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}.search-select-action{width:25px;height:25px;border:1px solid var(--line,#e8edf4);border-radius:6px;background:var(--surface-soft,#f8f9fc);color:var(--muted,#758198);font-size:15px;line-height:1}.search-select-action:hover{border-color:var(--blue,#4778f5);color:var(--blue,#4778f5)}.search-select-action[aria-label^="حذف"]{color:var(--red,#d85c65)}</style></body></html>
