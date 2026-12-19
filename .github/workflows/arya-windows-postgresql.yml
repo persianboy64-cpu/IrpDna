@@ -7,6 +7,8 @@ on:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/src/IRP.Bootstrapper/**"
+      - "IRP-V1/scripts/Build-DeltaPackage.ps1"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - "IRP-V1/installer/AryaSetup.iss"
       - "scripts/smoke-test-offline.ps1"
@@ -193,3 +195,7 @@ jobs:
           files: |
             release-assets/Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe
             release-assets/arya-update.json
+            release-assets/Arya-Online-Setup-Windows-x64.exe
+            release-assets/arya-payload.zip
+            release-assets/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.zip
+          fail_on_unmatched_files: false
