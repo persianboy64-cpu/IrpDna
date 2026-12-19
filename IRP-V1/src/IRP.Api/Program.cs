@@ -22,7 +22,7 @@ var postgres = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
 {
     Pooling = true,
     MinPoolSize = 2,
-    MaxPoolSize = 100,
+    MaxPoolSize = 80,
     Timeout = 10,
     CommandTimeout = 30,
     KeepAlive = 30,

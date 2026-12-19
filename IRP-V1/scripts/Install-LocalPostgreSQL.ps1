@@ -75,7 +75,6 @@ $escapedPassword = $appPassword.Replace("'","''")
 Invoke-Psql $psql "CREATE ROLE $dbUser LOGIN PASSWORD '$escapedPassword';" $superPassword
 Invoke-Psql $psql "CREATE DATABASE $database OWNER $dbUser ENCODING 'UTF8';" $superPassword
 Invoke-Psql $psql "ALTER SYSTEM SET listen_addresses = '127.0.0.1';" $superPassword
-Invoke-Psql $psql "ALTER SYSTEM SET max_connections = '150';" $superPassword
 Restart-Service $serviceName -Force
 $ready = $false
 for ($i=0; $i -lt 60; $i++) {
@@ -88,7 +87,7 @@ for ($i=0; $i -lt 60; $i++) {
     Start-Sleep -Seconds 2
 }
 if (!$ready) { throw "PostgreSQL did not restart successfully after local-only network configuration." }
-$connectionString = "Host=127.0.0.1;Port=$port;Database=$database;Username=$dbUser;Password=$appPassword;Pooling=true;Minimum Pool Size=2;Maximum Pool Size=100;Timeout=10;Command Timeout=30;SSL Mode=Disable"
+$connectionString = "Host=127.0.0.1;Port=$port;Database=$database;Username=$dbUser;Password=$appPassword;Pooling=true;Minimum Pool Size=2;Maximum Pool Size=80;Timeout=10;Command Timeout=30;SSL Mode=Disable"
 $config = [ordered]@{ provider="PostgreSQL"; version="18"; connectionString=$connectionString; createdAtUtc=[DateTime]::UtcNow.ToString("o") } | ConvertTo-Json
 [IO.File]::WriteAllText($ConfigPath, $config, [Text.UTF8Encoding]::new($false))
 & icacls.exe $ConfigPath /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" "*S-1-5-32-545:R" | Out-Null
