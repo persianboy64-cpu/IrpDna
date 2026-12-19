@@ -95,10 +95,16 @@ internal static class UpdaterSelfTest
                 UpdaterPackageRules.IsSha256(new string('a', 64)));
             Check("SHA-256 rejects malformed value",
                 !UpdaterPackageRules.IsSha256("not-a-hash"));
-            Check("registry keys contain normal separators",
-                UpdaterPackageRules.AppRegistryKey.Contains('\\') &&
-                UpdaterPackageRules.UninstallRegistryKey.Contains('\\') &&
-                !UpdaterPackageRules.AppRegistryKey.Contains("\\\\"));
+            Check("application registry key is non-empty",
+                !string.IsNullOrWhiteSpace(UpdaterPackageRules.AppRegistryKey));
+            Check("application registry key has path separators",
+                UpdaterPackageRules.AppRegistryKey.IndexOf('\\') >= 0);
+            Check("uninstall registry key is non-empty",
+                !string.IsNullOrWhiteSpace(UpdaterPackageRules.UninstallRegistryKey));
+            Check("uninstall registry key has path separators",
+                UpdaterPackageRules.UninstallRegistryKey.IndexOf('\\') >= 0);
+            Check("application registry key has no duplicate separators",
+                !UpdaterPackageRules.AppRegistryKey.Contains(new string('\\', 2), StringComparison.Ordinal));
         }
         catch (Exception ex)
         {
