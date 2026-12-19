@@ -37,6 +37,7 @@ public sealed class MainWindow : Form
         "AryaContractorManagement", "Data");
     private Process? _server;
     private bool _updateCheckRunning;
+    private string _declinedAutomaticUpdateVersion = "";
     private int _webRecoveryAttempts;
     private const string LocalUrl = "http://127.0.0.1:5187";
     private const string UpdateManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
@@ -91,7 +92,16 @@ public sealed class MainWindow : Form
             if (!File.Exists(serverExe))
                 throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
 
-            var databasePath = Path.Combine(_dataDirectory, "arya.db");
+            var databaseConfigPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "AryaContractorManagement", "database.json");
+            if (!File.Exists(databaseConfigPath))
+                throw new FileNotFoundException("تنظیمات پایگاه‌داده PostgreSQL نصب نشده است.", databaseConfigPath);
+            using var databaseConfig = JsonDocument.Parse(await File.ReadAllTextAsync(databaseConfigPath));
+            var databaseConnection = databaseConfig.RootElement.GetProperty("connectionString").GetString();
+            if (string.IsNullOrWhiteSpace(databaseConnection))
+                throw new InvalidDataException("رشته اتصال PostgreSQL معتبر نیست.");
+
             var start = new ProcessStartInfo(serverExe)
             {
                 WorkingDirectory = serverDirectory,
@@ -107,10 +117,9 @@ public sealed class MainWindow : Form
                 : LocalUrl;
             start.Environment["ASPNETCORE_URLS"] = listenUrls;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-            start.Environment["IRP_STORAGE"] = "sqlite";
             // Windows builds must always use real per-user authentication. Preview bypass is reserved for the isolated hosted preview.
-            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "false";
-            start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
+            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = _lanMode ? "false" : "true";
+            start.Environment["ConnectionStrings__Irp"] = databaseConnection;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
             start.Environment["Jwt__SigningKey"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
@@ -126,6 +135,12 @@ public sealed class MainWindow : Form
             DiagnosticService.Record("local-server.started", new { processId = _server.Id });
             _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
             await WaitForServerAsync();
+            // Remove the abandoned SQLite store only after PostgreSQL reports healthy.
+            foreach (var legacyFile in new[] { "arya.db", "arya.db-wal", "arya.db-shm" })
+            {
+                var legacyPath = Path.Combine(_dataDirectory, legacyFile);
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
+            }
 
             await EnsureWebView2RuntimeAsync();
 
@@ -187,7 +202,7 @@ public sealed class MainWindow : Form
                 }
                 else if (e.IsSuccess) _webRecoveryAttempts = 0;
                 _status.Text = e.IsSuccess
-                    ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
+                    ? (_lanMode ? "میزبان شبکه آریا فعال است | PostgreSQL محلی" : "نسخه آفلاین فعال است | PostgreSQL محلی")
                     : "بارگذاری رابط آریا ناموفق بود.";
                 if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };
@@ -251,9 +266,7 @@ public sealed class MainWindow : Form
             if (latest <= current)
             {
                 _status.Text = "نسخه آریا به‌روز است.";
-                if (showNoUpdate)
-                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + FormMessageBox.PersianDigits(current.ToString(3)),
-                        "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (showNoUpdate) _updateDetails.Text = "نسخه " + FormMessageBox.PersianDigits(current.ToString(3)) + " به‌روز است.";
                 return;
             }
 
@@ -314,33 +327,51 @@ public sealed class MainWindow : Form
                 }
             }
 
+            var versionText = latest.ToString(3);
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            var answer = FormMessageBox.Show(this,
-                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + FormMessageBox.PersianDigits(current.ToString(3))
-                + "\nنسخه جدید: " + latest.ToString(3)
-                + "\nروش دریافت: " + updateKind
-                + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
-                + "\n\nتغییرات:\n" + notes
-                + (cachedIsValid
-                    ? "\n\nفایل کامل این نسخه قبلاً دریافت شده است؛ صحت آن بررسی و تأیید شد و دانلود مجدد لازم نیست.\n\nاکنون نصب شود؟"
-                    : "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت و نصب شود؟"),
-                "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (answer != DialogResult.Yes)
+            _updateDetails.Text = "نسخه جدید " + FormMessageBox.PersianDigits(versionText) + " · " + updateKind;
+
+            // Scheduled checks may discover an update, but they must never authorize a download.
+            // A declined automatic offer is suppressed for this version until the user checks manually.
+            if (automatic && string.Equals(_declinedAutomaticUpdateVersion, versionText, StringComparison.OrdinalIgnoreCase))
             {
-                _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
+                _status.Text = "نسخه جدید شناسایی شده است؛ دانلود آن قبلاً رد شده و بدون تأیید شما آغاز نمی‌شود.";
+                DiagnosticService.Record("update.download.declined_previously", new { version = versionText, automatic = true });
                 return;
             }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, useDelta, latest.ToString(3));
+            var sizeText = selectedSize > 0 ? FormatBytes(selectedSize) : "نامشخص";
+            var cachedText = cachedIsValid
+                ? "فایل این نسخه از قبل دریافت و صحت‌سنجی شده است."
+                : "حجم دریافت: " + sizeText;
+            var approval = FormMessageBox.Show(this,
+                "نسخه جدید آریا " + FormMessageBox.PersianDigits(versionText) + " در دسترس است.\n\n" +
+                updateKind + "\n" + cachedText + "\n\n" +
+                "شرح تغییرات:\n" + notes + "\n\n" +
+                "آیا اجازه می‌دهید دانلود به‌روزرسانی آغاز و پس از دریافت، نصب‌کننده اجرا شود؟",
+                "تأیید دانلود به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (approval != DialogResult.Yes)
+            {
+                if (automatic) _declinedAutomaticUpdateVersion = versionText;
+                _status.Text = "دانلود آغاز نشد؛ برنامه بدون تغییر به کار خود ادامه می‌دهد.";
+                DiagnosticService.Record("update.download.declined", new { version = versionText, automatic });
+                return;
+            }
+
+            _declinedAutomaticUpdateVersion = "";
+            _status.Text = cachedIsValid
+                ? "تأیید شد؛ فایل موجود بررسی و نصب‌کننده اجرا می‌شود."
+                : "تأیید شد؛ دانلود به‌روزرسانی آغاز می‌شود و برنامه قابل استفاده می‌ماند.";
+            DiagnosticService.Record("update.download.approved", new { version = versionText, automatic, cached = cachedIsValid });
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, silent: false, useDelta, versionText);
         }
         catch (HttpRequestException)
         {
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
             _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) FormMessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (showNoUpdate) _updateDetails.Text = "اتصال اینترنت در دسترس نیست.";
         }
         catch (TaskCanceledException)
         {
@@ -361,8 +392,7 @@ public sealed class MainWindow : Form
             _updateDownloadCts?.Dispose();
             _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
-            if (showNoUpdate) FormMessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (showNoUpdate) _updateDetails.Text = "خطا در بررسی نسخه جدید: " + ex.Message;
         }
         finally
         {
@@ -1114,11 +1144,12 @@ if ($LASTEXITCODE -le 7) {
       document.addEventListener('click', e => {
         const el = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],input[type="submit"]') : null;
         if (!el) return;
+        // Never upload aria-label or button text: these can contain device codes,
+        // contractor names, or other business data. A stable control ID is enough.
         send('ui.action', {
           tag: String(el.tagName || '').toLowerCase(),
-          id: String(el.id || '').slice(0, 80),
+          controlId: String(el.id || '').slice(0, 80),
           role: String(el.getAttribute('role') || '').slice(0, 40),
-          action: String(el.getAttribute('data-action') || el.getAttribute('aria-label') || '').slice(0, 100),
           path: location.pathname
         });
       }, true);

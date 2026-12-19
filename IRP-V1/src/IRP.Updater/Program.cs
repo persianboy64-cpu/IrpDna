@@ -7,8 +7,28 @@ using System.Text.Json;
 using System.Windows.Forms;
 using System.IO.Pipes;
 using System.Text;
+using System.Net.Http.Json;
+using System.Reflection;
 
+if (args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+    return UpdaterSelfTest.Run();
+
+UpdaterDiagnostics.Start(args);
+AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+{
+    if (e.ExceptionObject is Exception ex)
+        UpdaterDiagnostics.RecordException("updater.process.unhandled_exception", ex,
+            new { isTerminating = e.IsTerminating });
+};
+TaskScheduler.UnobservedTaskException += (_, e) =>
+{
+    UpdaterDiagnostics.RecordException("updater.task.unobserved_exception", e.Exception);
+    e.SetObserved();
+};
+UpdaterDiagnostics.Record("updater.process.started", new { mode = args.Length < 4 ? "manager" : "apply", staged = args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase) });
 ApplicationConfiguration.Initialize();
+Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+Application.ThreadException += (_, e) => UpdaterDiagnostics.RecordException("updater.ui.unhandled_exception", e.Exception);
 
 if (args.Length < 4)
 {
@@ -22,11 +42,14 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
 {
     try
     {
+        UpdaterDiagnostics.Record("updater.staging.started");
         LaunchStagedUpdater(args);
+        UpdaterDiagnostics.Record("updater.staging.launched");
         return 0;
     }
     catch (Exception ex)
     {
+        UpdaterDiagnostics.RecordException("updater.staging.failed", ex);
         var choice = PersianFormMessageBox.Show(
             "آماده‌سازی نسخه مستقل نصب‌کننده با مانع روبه‌رو شد:\n\n" + ex.Message +
             "\n\nمی‌توانید با توقف اجباری فرایندهای آریا، آماده‌سازی نصب‌کننده را دوباره امتحان کنید.",
@@ -44,6 +67,7 @@ if (!args.Contains("--staged-updater", StringComparer.OrdinalIgnoreCase))
         }
         catch (Exception retryError)
         {
+            UpdaterDiagnostics.RecordException("updater.staging.retry_failed", retryError);
             PersianFormMessageBox.Show(
                 "توقف اجباری یا آماده‌سازی مجدد نصب‌کننده ناموفق بود.\n\n" + retryError.Message,
                 "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -62,6 +86,8 @@ var archivePath = Path.GetFullPath(args[1]);
 var installDirectory = Path.GetFullPath(args[2]);
 var expectedHash = args[3];
 var installerMode = args.Contains("--installer", StringComparer.OrdinalIgnoreCase);
+var expectedBaseVersion = args.FirstOrDefault(x => x.StartsWith("--base-version=", StringComparison.OrdinalIgnoreCase))
+    ?.Split('=', 2).Last();
 var restartWithLan = args.Contains("--lan", StringComparer.OrdinalIgnoreCase);
 var forceStopRetry = args.Contains("--force-stop-retry", StringComparer.OrdinalIgnoreCase);
 var workRoot = Path.Combine(
@@ -100,6 +126,7 @@ try
     }
 
     Directory.CreateDirectory(workRoot);
+    UpdaterDiagnostics.Record("updater.apply.started", new { installerMode, forceStopRetry, lanMode = restartWithLan });
 
     // Validate the downloaded package before asking Arya to close.
     await using (var stream = File.OpenRead(archivePath))
@@ -107,6 +134,7 @@ try
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
         if (!string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("صحت فایل به‌روزرسانی تأیید نشد؛ نصب انجام نشد.");
+        UpdaterDiagnostics.Record("updater.package.hash_verified");
     }
 
     if (installerMode)
@@ -115,7 +143,11 @@ try
             throw new InvalidDataException("فایل انتخاب‌شده نصب‌کننده معتبر ویندوز نیست.");
 
         var shutdownResult = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
-        if (!shutdownResult) return 4;
+        if (!shutdownResult)
+        {
+            UpdaterDiagnostics.Record("updater.install.cancelled_before_installer", null, "warning");
+            return 4;
+        }
 
         var setup = new ProcessStartInfo(archivePath)
         {
@@ -131,8 +163,10 @@ try
         using var setupProcess = Process.Start(setup)
             ?? throw new InvalidOperationException("نصب‌کننده ویندوز اجرا نشد.");
         await setupProcess.WaitForExitAsync();
+        UpdaterDiagnostics.Record("updater.installer.exited", new { exitCode = setupProcess.ExitCode });
         if (setupProcess.ExitCode != 0)
             throw new InvalidOperationException("نصب‌کننده ویندوز با کد خروج " + setupProcess.ExitCode + " متوقف شد. گزارش نصب در پوشه Updates ذخیره شده است.");
+        UpdaterDiagnostics.Record("updater.apply.completed", new { mode = "installer" });
         return 0;
     }
 
@@ -140,6 +174,7 @@ try
     Directory.CreateDirectory(backupDirectory);
 
     using var package = ZipFile.OpenRead(archivePath);
+    UpdaterDiagnostics.Record("updater.package.opened");
     var deltaEntry = package.GetEntry("arya-delta.json");
     List<string> filesToInstall;
     List<string> filesToDelete;
@@ -149,6 +184,12 @@ try
         await using var metadataStream = deltaEntry.Open();
         var delta = await JsonSerializer.DeserializeAsync<DeltaManifest>(metadataStream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
             ?? throw new InvalidDataException("فهرست تغییرات بسته معتبر نیست.");
+        if (!string.IsNullOrWhiteSpace(expectedBaseVersion) &&
+            !string.Equals(delta.BaseVersion, expectedBaseVersion, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("نسخه پایه بسته تغییرات با نسخه نصب‌شده مطابقت ندارد؛ هیچ فایلی تغییر نکرد.");
+        if (!string.IsNullOrWhiteSpace(delta.Version) &&
+            !Version.TryParse(delta.Version, out _))
+            throw new InvalidDataException("شماره نسخه مقصد در بسته تغییرات معتبر نیست.");
 
         filesToInstall = new List<string>();
         foreach (var item in delta.Files)
@@ -183,14 +224,17 @@ try
         !File.Exists(Path.Combine(installDirectory, "AryaContractorManagement.exe")))
         throw new InvalidDataException("فایل اجرایی اصلی در بسته یا نسخه نصب‌شده پیدا نشد.");
 
+    UpdaterDiagnostics.Record("updater.package.validated", new { filesToInstall = filesToInstall.Count, filesToDelete = filesToDelete.Count, packageType = deltaEntry is null ? "full" : "delta" });
     var packageReady = await PrepareAndShutdownAryaAsync(installDirectory, parentPid);
     if (!packageReady)
     {
+        UpdaterDiagnostics.Record("updater.apply.cancelled_before_file_changes", null, "warning");
         try { Directory.Delete(stageDirectory, recursive: true); } catch { }
         try { Directory.Delete(backupDirectory, recursive: true); } catch { }
         return 4;
     }
 
+    UpdaterDiagnostics.Record("updater.apply.file_changes.started", new { installCount = filesToInstall.Count, deleteCount = filesToDelete.Count });
     foreach (var relative in filesToInstall)
     {
         var destination = SafeCombine(installDirectory, relative);
@@ -220,7 +264,12 @@ try
         UseShellExecute = true
     };
     if (restartWithLan) start.ArgumentList.Add("--lan");
-    Process.Start(start);
+    using (var restarted = Process.Start(start)
+        ?? throw new InvalidOperationException("اجرای مجدد برنامه پس از به‌روزرسانی ناموفق بود."))
+    {
+        UpdaterDiagnostics.Record("updater.application.restarted", new { mode = deltaEntry is null ? "full" : "delta", processId = restarted.Id });
+    }
+    UpdaterDiagnostics.Record("updater.apply.completed", new { mode = deltaEntry is null ? "full" : "delta", installedFiles = filesToInstall.Count, deletedFiles = filesToDelete.Count });
 
     try { File.Delete(archivePath); } catch { }
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
@@ -229,6 +278,7 @@ try
 }
 catch (Exception ex)
 {
+    UpdaterDiagnostics.RecordException("updater.apply.failed", ex, new { installerMode, forceStopRetry, touchedFileCount = touchedFiles.Count });
     var rollbackErrors = new List<string>();
     foreach (var relative in touchedFiles.AsEnumerable().Reverse())
     {
@@ -251,6 +301,7 @@ catch (Exception ex)
         }
     }
 
+    UpdaterDiagnostics.Record(rollbackErrors.Count == 0 ? "updater.rollback.completed" : "updater.rollback.failed", new { errorCount = rollbackErrors.Count, touchedFileCount = touchedFiles.Count }, rollbackErrors.Count == 0 ? "warning" : "critical");
     try { Directory.Delete(stageDirectory, recursive: true); } catch { }
 
     var logPath = Path.Combine(workRoot, "update-error-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".log");
@@ -383,10 +434,15 @@ void BackupBeforeChange(string relative, string destination)
 
 static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int parentPid)
 {
+    UpdaterDiagnostics.Record("updater.shutdown.prepare.started");
     var appProcesses = GetAryaProcesses(installDirectory, parentPid);
     var hasAppProcesses = appProcesses.Count > 0;
     foreach (var process in appProcesses) process.Dispose();
-    if (!hasAppProcesses) return true;
+    if (!hasAppProcesses)
+    {
+        UpdaterDiagnostics.Record("updater.shutdown.no_processes");
+        return true;
+    }
 
     var ready = false;
     var requestSent = false;
@@ -409,6 +465,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
             if (string.Equals(response, "READY", StringComparison.Ordinal))
             {
                 ready = true;
+                UpdaterDiagnostics.Record("updater.shutdown.ready");
                 await writer.WriteLineAsync("CLOSE");
             }
             else
@@ -436,6 +493,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
 
     if (!ready)
     {
+        UpdaterDiagnostics.Record("updater.shutdown.not_ready", new { requestSent, reasonCategory = failureReason?.Contains("یک دقیقه", StringComparison.Ordinal) == true ? "timeout" : "communication_or_rejection" }, "warning");
         var force = PersianFormMessageBox.Show(
             (failureReason ?? "آریا آمادگی خود را تأیید نکرد.") +
             "\n\nبرای جلوگیری از ازدست‌رفتن اطلاعات، اگر از وضعیت ذخیره اطلاعات مطمئن نیستید، لغو را انتخاب کنید.",
@@ -443,11 +501,15 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
             "فورس استاپ و ادامه نصب", "لغو");
         if (force != DialogResult.Yes) return false;
         await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+        UpdaterDiagnostics.Record("updater.shutdown.force_stopped", new { stage = "not_ready" }, "warning");
         return true;
     }
 
     if (await WaitForAryaExitAsync(installDirectory, parentPid, TimeSpan.FromSeconds(30)))
+    {
+        UpdaterDiagnostics.Record("updater.shutdown.completed");
         return true;
+    }
 
     var forceAfterReady = PersianFormMessageBox.Show(
         "آریا آمادگی خود را اعلام کرد، اما در مهلت مقرر به‌طور کامل بسته نشد. اگر نصب را ادامه دهید، فرایندهای باقی‌مانده آریا به‌صورت اجباری بسته می‌شوند.",
@@ -456,6 +518,7 @@ static async Task<bool> PrepareAndShutdownAryaAsync(string installDirectory, int
     if (forceAfterReady != DialogResult.Yes) return false;
 
     await ForceStopAryaProcessesAsync(installDirectory, parentPid);
+    UpdaterDiagnostics.Record("updater.shutdown.force_stopped", new { stage = "exit_timeout" }, "warning");
     return true;
 }
 
@@ -589,24 +652,9 @@ static bool CanWriteToDirectory(string directory)
     catch (IOException) { return false; }
 }
 
-static string SafeRelativePath(string value)
-{
-    if (string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("مسیر فایل در بسته خالی است.");
-    var normalized = value.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-    if (Path.IsPathRooted(normalized) || normalized.Split(Path.DirectorySeparatorChar).Any(x => x == ".." || x == ".") ||
-        normalized.Contains(':'))
-        throw new InvalidDataException("مسیر نامعتبر در بسته به‌روزرسانی وجود دارد.");
-    return normalized;
-}
+static string SafeRelativePath(string value) => UpdaterPackageRules.SafeRelativePath(value);
 
-static string SafeCombine(string root, string relative)
-{
-    var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-    var full = Path.GetFullPath(Path.Combine(fullRoot, relative));
-    if (!full.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
-        throw new InvalidDataException("مسیر فایل از پوشه مقصد خارج می‌شود.");
-    return full;
-}
+static string SafeCombine(string root, string relative) => UpdaterPackageRules.SafeCombine(root, relative);
 
 sealed class DeltaManifest
 {
@@ -620,4 +668,117 @@ sealed class DeltaFile
 {
     public string Path { get; set; } = "";
     public string Sha256 { get; set; } = "";
+}
+
+
+internal static class UpdaterDiagnostics
+{
+    private const string Endpoint = "https://arya-diagnostics.onrender.com/v1/diagnostics/ingest";
+    private static readonly string Root = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AryaContractorManagement", "Diagnostics");
+    private static readonly string Spool = Path.Combine(Root, "updater-outbox.jsonl");
+    private static readonly string Session = Guid.NewGuid().ToString("N");
+    private static readonly string Version = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "unknown";
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly object Gate = new();
+    private static bool _enabled = true;
+    private static int _sending;
+    public static bool CloudEnabled => _enabled;
+
+    public static void Start(string[] args)
+    {
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var consent = Path.Combine(Root, "cloud-consent.json");
+            if (File.Exists(consent))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(consent));
+                if (doc.RootElement.TryGetProperty("enabled", out var enabled))
+                    _enabled = enabled.GetBoolean();
+            }
+            Record("updater.session.started", new { version = Version, architecture = Environment.Is64BitProcess ? "x64" : "x86" });
+            _ = FlushAsync();
+        }
+        catch { }
+    }
+
+    public static void Record(string name, object? details = null, string level = "info")
+    {
+        try
+        {
+            using var detailDocument = JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(details));
+            var item = new Event(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, Session, Version,
+                name, level, detailDocument.RootElement.Clone());
+            var line = System.Text.Json.JsonSerializer.Serialize(item, Json);
+            lock (Gate)
+            {
+                Directory.CreateDirectory(Root);
+                if (File.Exists(Spool) && new FileInfo(Spool).Length > 5 * 1024 * 1024)
+                {
+                    var keep = File.ReadLines(Spool).TakeLast(2000).ToArray();
+                    File.WriteAllLines(Spool, keep, new UTF8Encoding(false));
+                }
+                File.AppendAllText(Spool, line + Environment.NewLine, new UTF8Encoding(false));
+            }
+            if (_enabled) _ = FlushAsync();
+        }
+        catch { }
+    }
+
+    public static void RecordException(string name, Exception ex, object? context = null)
+    {
+        Record(name, new
+        {
+            errorType = ex.GetType().FullName,
+            errorMessage = SafeMessage(ex.Message),
+            context
+        }, "error");
+    }
+
+    private static string SafeMessage(string value)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(value ?? "", @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "[redacted]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)(password|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"(?i)\b[A-Z]:\\(?:[^\\\r\n]+\\)*[^\\\r\n]*", "[path]");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\\\\[^\\\r\n]+", "[network-path]");
+        return text.Length > 700 ? text[..700] : text;
+    }
+
+    private static async Task FlushAsync()
+    {
+        if (!_enabled || Interlocked.Exchange(ref _sending, 1) != 0) return;
+        try
+        {
+            string[] lines;
+            lock (Gate)
+            {
+                if (!File.Exists(Spool)) return;
+                lines = File.ReadLines(Spool).Where(x => !string.IsNullOrWhiteSpace(x)).Take(50).ToArray();
+            }
+            if (lines.Length == 0) return;
+            var events = new List<Event>();
+            foreach (var line in lines)
+            {
+                try { var item = System.Text.Json.JsonSerializer.Deserialize<Event>(line, Json); if (item is not null) events.Add(item); }
+                catch { }
+            }
+            if (events.Count == 0) return;
+            using var response = await Http.PostAsJsonAsync(Endpoint, new Batch(Session, Version, events), Json);
+            if (!response.IsSuccessStatusCode) return;
+            lock (Gate)
+            {
+                if (!File.Exists(Spool)) return;
+                File.WriteAllLines(Spool, File.ReadLines(Spool).Skip(lines.Length), new UTF8Encoding(false));
+            }
+        }
+        catch { }
+        finally { Volatile.Write(ref _sending, 0); }
+    }
+
+    private sealed record Batch(string SessionId, string Version, IReadOnlyList<Event> Events);
+    private sealed record Event(string EventId, DateTimeOffset AtUtc, string SessionId, string Version,
+        string EventName, string Level, JsonElement? Details);
 }
