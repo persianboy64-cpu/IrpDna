@@ -20,6 +20,7 @@ internal sealed class UpdateManagerForm : Form
     private readonly Button _download = new() { Text = "دانلود به‌روزرسانی", AutoSize = true, Height = 38, Enabled = false };
     private readonly Button _install = new() { Text = "اجرای نصب به‌روزرسانی", AutoSize = true, Height = 38, Enabled = false };
     private readonly Button _browse = new() { Text = "انتخاب پوشه نصب", AutoSize = true, Height = 34 };
+    private readonly Button _diagnose = new() { Text = "عیب‌یابی آپدیتر", AutoSize = true, Height = 38 };
     private readonly Button _close = new() { Text = "بستن", AutoSize = true, Height = 38 };
     private readonly string _cacheDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -35,9 +36,9 @@ internal sealed class UpdateManagerForm : Form
     public UpdateManagerForm()
     {
         Text = "مدیریت مستقل به‌روزرسانی آریا";
-        Width = 650;
-        Height = 330;
-        MinimumSize = new Size(590, 300);
+        Width = 780;
+        Height = 360;
+        MinimumSize = new Size(700, 330);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -73,11 +74,12 @@ internal sealed class UpdateManagerForm : Form
         var buttons = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false, RightToLeft = RightToLeft.Yes
+            WrapContents = true, RightToLeft = RightToLeft.Yes
         };
         buttons.Controls.Add(_check);
         buttons.Controls.Add(_download);
         buttons.Controls.Add(_install);
+        buttons.Controls.Add(_diagnose);
         buttons.Controls.Add(_close);
         root.Controls.Add(buttons, 0, 5);
         Controls.Add(root);
@@ -85,6 +87,7 @@ internal sealed class UpdateManagerForm : Form
         _check.Click += async (_, _) => await CheckUpdatesAsync();
         _download.Click += async (_, _) => await DownloadAsync();
         _install.Click += async (_, _) => await StartInstallationAsync();
+        _diagnose.Click += async (_, _) => await DiagnoseAsync();
         _browse.Click += (_, _) => BrowseInstallDirectory();
         _close.Click += (_, _) => Close();
         Shown += (_, _) => DetectInstallDirectory();
@@ -112,7 +115,7 @@ internal sealed class UpdateManagerForm : Form
         {
             try
             {
-                using var root = hive.OpenSubKey(@"Software\\AryaContractorManagement");
+                using var root = hive.OpenSubKey(@"Software\AryaContractorManagement");
                 var path = root?.GetValue("InstallLocation") as string;
                 if (!string.IsNullOrWhiteSpace(path)) candidates.Add(path);
             }
@@ -122,7 +125,7 @@ internal sealed class UpdateManagerForm : Form
                 try
                 {
                     using var viewRoot = RegistryKey.OpenBaseKey(hive == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, view);
-                    using var uninstall = viewRoot.OpenSubKey(@"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+                    using var uninstall = viewRoot.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall");
                     if (uninstall is null) continue;
                     foreach (var name in uninstall.GetSubKeyNames())
                     {
@@ -173,6 +176,111 @@ internal sealed class UpdateManagerForm : Form
             : "نسخه نصب‌شده: " + PersianDigits(version.ToString(3));
         if (string.IsNullOrWhiteSpace(_installPath.Text))
             _status.Text = "پوشه نصب آریا شناسایی نشد؛ آن را انتخاب کنید.";
+    }
+
+
+    private async Task DiagnoseAsync()
+    {
+        if (_busy) return;
+        SetBusy(true, "در حال بررسی سلامت آپدیتر...");
+        var checks = new List<(string Name, bool Passed, string Detail)>();
+        void Add(string name, bool passed, string detail) => checks.Add((name, passed, detail));
+
+        try
+        {
+            var updaterPath = Environment.ProcessPath;
+            Add("فایل اجرایی آپدیتر", !string.IsNullOrWhiteSpace(updaterPath) && File.Exists(updaterPath),
+                !string.IsNullOrWhiteSpace(updaterPath) && File.Exists(updaterPath) ? "موجود و قابل شناسایی" : "مسیر فایل اجرایی پیدا نشد");
+
+            var installValid = IsValidInstallDirectory(_installPath.Text);
+            Add("پوشه نصب آریا", installValid, installValid ? "فایل‌های اصلی شناسایی شدند" : "پوشه نصب معتبر نیست یا انتخاب نشده است");
+
+            try
+            {
+                var version = CurrentVersion;
+                Add("خواندن نسخه نصب‌شده", version.Major > 0, version.Major > 0 ? version.ToString(3) : "نسخه قابل شناسایی نیست");
+            }
+            catch (Exception ex) { Add("خواندن نسخه نصب‌شده", false, ex.GetType().Name); }
+
+            try
+            {
+                Directory.CreateDirectory(_cacheDirectory);
+                var probe = Path.Combine(_cacheDirectory, ".arya-updater-check-" + Guid.NewGuid().ToString("N") + ".tmp");
+                await File.WriteAllTextAsync(probe, "ok");
+                File.Delete(probe);
+                Add("دسترسی پوشه دانلود", true, "خواندن و نوشتن آزمایشی موفق بود");
+            }
+            catch (Exception ex) { Add("دسترسی پوشه دانلود", false, ex.GetType().Name); }
+
+            try
+            {
+                var driveRoot = Path.GetPathRoot(Path.GetFullPath(_cacheDirectory));
+                var free = string.IsNullOrWhiteSpace(driveRoot) ? 0 : new DriveInfo(driveRoot).AvailableFreeSpace;
+                Add("فضای آزاد دیسک", free >= 250L * 1024 * 1024,
+                    "فضای آزاد: " + FormatBytes(free));
+            }
+            catch (Exception ex) { Add("فضای آزاد دیسک", false, ex.GetType().Name); }
+
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                using var response = await Http.GetAsync(ManifestUrl, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                Add("دسترسی به سرور نسخه‌ها", response.IsSuccessStatusCode,
+                    "HTTP " + (int)response.StatusCode);
+                if (response.IsSuccessStatusCode)
+                {
+                    var manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>(cancellationToken: timeout.Token);
+                    var validVersion = manifest is not null && Version.TryParse(NormalizeVersion(manifest.Version), out _);
+                    var selectedUrl = manifest is null ? "" : manifest.IsDelta ? manifest.DownloadUrl : 
+                        (!string.IsNullOrWhiteSpace(manifest.FullDownloadUrl) ? manifest.FullDownloadUrl : manifest.DownloadUrl);
+                    var selectedHash = manifest is null ? "" : manifest.IsDelta ? manifest.Sha256 :
+                        (!string.IsNullOrWhiteSpace(manifest.FullSha256) ? manifest.FullSha256 : manifest.Sha256);
+                    var selectedSize = manifest is null ? 0 : manifest.IsDelta ? manifest.SizeBytes :
+                        (manifest.FullSizeBytes > 0 ? manifest.FullSizeBytes : manifest.SizeBytes);
+                    var validUrl = Uri.TryCreate(selectedUrl, UriKind.Absolute, out var uri) &&
+                        uri.Scheme == Uri.UriSchemeHttps && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase);
+                    var validHash = IsSha256(selectedHash);
+                    var validSize = selectedSize > 0;
+                    var validDelta = manifest is not null && (!manifest.IsDelta ||
+                        (selectedUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                         manifest.GetDeltaFromVersions().Count > 0));
+                    Add("اعتبار مانیفست", validVersion && validUrl && validHash && validSize && validDelta,
+                        validVersion && validUrl && validHash && validSize && validDelta
+                            ? "نسخه، نشانی، SHA-256 و نوع بسته معتبر است"
+                            : "یکی از فیلدهای نسخه، نشانی، SHA-256، حجم یا مبنای دلتا نامعتبر است");
+                }
+            }
+            catch (Exception ex) { Add("دسترسی و اعتبار مانیفست", false, ex.GetType().Name); }
+
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var health = await new HttpClient { Timeout = TimeSpan.FromSeconds(8) }
+                    .GetAsync("https://arya-diagnostics.onrender.com/health", timeout.Token);
+                Add("سرور تله‌متری", health.IsSuccessStatusCode, "HTTP " + (int)health.StatusCode);
+            }
+            catch (Exception ex) { Add("سرور تله‌متری", false, ex.GetType().Name); }
+
+            var failed = checks.Count(x => !x.Passed);
+            UpdaterDiagnostics.Record("updater.self_test.completed",
+                new { total = checks.Count, passed = checks.Count - failed, failed },
+                failed == 0 ? "info" : "warning");
+
+            var report = string.Join(Environment.NewLine, checks.Select(x =>
+                (x.Passed ? "✓ " : "✗ ") + x.Name + ": " + x.Detail));
+            PersianFormMessageBox.Show(
+                "نتیجه عیب‌یابی آپدیتر" + Environment.NewLine + Environment.NewLine + report +
+                Environment.NewLine + Environment.NewLine +
+                (failed == 0 ? "همه بررسی‌ها موفق بودند." : failed + " مورد نیازمند بررسی است."),
+                Text, MessageBoxButtons.OK, failed == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            UpdaterDiagnostics.RecordException("updater.self_test.failed", ex);
+            PersianFormMessageBox.Show("اجرای عیب‌یابی ناموفق بود: " + ex.Message,
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally { SetBusy(false); }
     }
 
     private async Task CheckUpdatesAsync()
