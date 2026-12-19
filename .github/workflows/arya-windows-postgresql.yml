@@ -145,38 +145,36 @@ jobs:
           $fullSize = (Get-Item $installer.FullName).Length
           $tag = "arya-windows-v$version"
           $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($installer.Name)"
-          $deltaReady = "${{ steps.delta.outputs.DELTA_READY }}" -eq "true"
-          $downloadUrl = $fullUrl
-          $hash = $fullHash
-          $size = $fullSize
-          $isDelta = $false
-          $baseVersion = ""
-          $deltaVersions = @()
-          if ($deltaReady) {
-            $deltaFile = Get-ChildItem release-staging -Filter "Arya-Delta-Windows-x64-v$version.zip" -File | Select-Object -First 1
-            if ($deltaFile) {
-              $downloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($deltaFile.Name)"
-              $hash = (Get-FileHash $deltaFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              $size = (Get-Item $deltaFile.FullName).Length
-              $isDelta = $true
-              $baseVersion = "${{ steps.delta.outputs.DELTA_BASE_VERSION }}"
-              $deltaVersions = @($baseVersion)
+          $deltaIndexPath = "release-staging/delta-index.json"
+          $deltaPackages = @()
+          if (Test-Path $deltaIndexPath) {
+            $deltaIndex = Get-Content $deltaIndexPath -Raw | ConvertFrom-Json
+            foreach ($item in @($deltaIndex)) {
+              if (!$item.fileName -or !(Test-Path (Join-Path "release-staging" $item.fileName))) { continue }
+              $deltaPackages += @{
+                baseVersion = [string]$item.baseVersion
+                downloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($item.fileName)"
+                sha256 = [string]$item.sha256
+                sizeBytes = [long]$item.sizeBytes
+                fileName = [string]$item.fileName
+              }
             }
           }
           $manifest = @{
             version = $version
-            downloadUrl = $downloadUrl
-            sha256 = $hash
-            sizeBytes = [long]$size
-            isDelta = $isDelta
-            deltaFromVersion = $baseVersion
-            deltaFromVersions = $deltaVersions
+            downloadUrl = $fullUrl
+            sha256 = $fullHash
+            sizeBytes = [long]$fullSize
+            isDelta = $false
+            deltaFromVersion = ""
+            deltaFromVersions = @()
+            deltaPackages = $deltaPackages
             fullDownloadUrl = $fullUrl
             fullSha256 = $fullHash
             fullSizeBytes = [long]$fullSize
-            releaseNotes = "نسخه ویندوز آریا؛ نصب آنلاین، نصاب آفلاین و به‌روزرسانی کم‌حجم در صورت سازگاری نسخه پایه."
+            releaseNotes = "نسخه ویندوز آریا؛ دریافت بسته تغییرات متناسب با نسخه نصب‌شده و نصب فقط فایل‌های تغییرکرده."
             publishedAt = (Get-Date).ToUniversalTime().ToString("o")
-          } | ConvertTo-Json -Depth 5
+          } | ConvertTo-Json -Depth 6
           $manifest | Set-Content -Encoding UTF8 arya-update.json
       - name: Stage release assets
         shell: pwsh
@@ -186,7 +184,7 @@ jobs:
           Copy-Item Arya-Online-Setup-Windows-x64.exe release-assets/
           Copy-Item arya-update.json release-assets/
           Copy-Item release-staging/arya-payload.zip release-assets/
-          Copy-Item release-staging/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.zip release-assets/ -ErrorAction SilentlyContinue
+          Get-ChildItem release-staging -Filter "Arya-Delta-Windows-x64-v*.zip" -File | Copy-Item -Destination release-assets/
       - name: Upload Windows installer artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -220,5 +218,5 @@ jobs:
             release-assets/arya-update.json
             release-assets/Arya-Online-Setup-Windows-x64.exe
             release-assets/arya-payload.zip
-            release-assets/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.zip
+            release-assets/*.zip
           fail_on_unmatched_files: false
