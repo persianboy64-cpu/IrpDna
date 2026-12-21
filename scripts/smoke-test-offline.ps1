@@ -120,7 +120,7 @@ try {
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
         startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات عادی"
     }
-    if ($hourV2.StatusCode -ne 201) { throw "Hour operation failed: HTTP $($hourV2.StatusCode) $($hourV2.Content) API STDERR: $((Get-Content $stderr -Raw -ErrorAction SilentlyContinue))" }
+    if ($hourV2.StatusCode -ne 201) { throw "Hour operation failed: HTTP $($hourV2.StatusCode) $($hourV2.Content) API STDERR: $((Get-Content $stderr -Raw -ErrorAction SilentlyContinue)) API STDOUT: $((Get-Content $stdout -Raw -ErrorAction SilentlyContinue))" }
     if (!($hourV2.Content | ConvertFrom-Json).isApproved) { throw "Hour operation was created but approval was not persisted: $($hourV2.Content)" }
     $hourOvertime = Invoke-Api POST "/api/operations/hours" $operatorToken @{
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 2; overtimeHours = 0;
