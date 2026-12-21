@@ -324,8 +324,20 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         db.Pellas.AddRange(new Pella { Name = "پله آزمایشی ۱" }, new Pella { Name = "پله آزمایشی ۲" });
         db.BaseCategories.AddRange(new BaseCategory { Name = "سنگ آهک" }, new BaseCategory { Name = "مارن" }, new BaseCategory { Name = "باطله" });
         db.Rates.AddRange(
-            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), DeviceCode = "", RateType = "وزنی", Amount = 85000m },
-            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), DeviceCode = "", RateType = "ساعتی", Amount = 1200000m });
+            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "نوع دستگاه", IdentifierValue = "*", DeviceCode = "", RateType = "وزنی", Amount = 85000m },
+            new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "نوع دستگاه", IdentifierValue = "*", DeviceCode = "", RateType = "ساعتی", Amount = 1200000m });
+        foreach (var category in new[] { "سنگ آهک", "مارن", "باطله" })
+        {
+            db.Rates.AddRange(
+                new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "دسته‌بندی", IdentifierValue = category, RateType = "بارگیرنده", Amount = 85000m },
+                new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "دسته‌بندی", IdentifierValue = category, RateType = "بارکننده", Amount = 25000m });
+        }
+        foreach (var deviceType in new[] { "کامیون", "بیل", "لودر" })
+        {
+            db.Rates.AddRange(
+                new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "نوع دستگاه", IdentifierValue = deviceType, RateType = "موظفی", RegularHours = 8m, Amount = 1200000m },
+                new Rate { EffectiveDate = new DateOnly(2026, 1, 1), IdentifierType = "نوع دستگاه", IdentifierValue = deviceType, RateType = "اضافه‌کاری", Amount = 1500000m });
+        }
         await db.SaveChangesAsync();
 
         var weightRows = new List<WeightOperation>(300);
@@ -347,7 +359,7 @@ await using (var scope = app.Services.CreateAsyncScope()) {
                 Destination = "کارخانه سیمان", DeviceCode = carriers[i % carriers.Length],
                 LoadingDeviceCode = loaders[i % loaders.Length], BaseName = baseName,
                 BaseCategoryName = baseName, WorkGroup = "عملیات آزمایشی",
-                Weight = weight, Services = 1 + (i % 4), UnitRate = 85000m, Amount = weight * 85000m
+                Weight = weight, Services = 1 + (i % 4), UnitRate = 85000m, LoadingUnitRate = 25000m, LoadingAmount = weight * 25000m, Amount = weight * 110000m
             });
             if (i < 90)
             {
@@ -358,7 +370,8 @@ await using (var scope = app.Services.CreateAsyncScope()) {
                     BreakHours = 1m, WorkType = i % 2 == 0 ? "موظفی" : "اضافه‌کار",
                     IsApproved = true, Notes = "داده آزمایشی پایدار",
                     RegularHours = 8m, OvertimeHours = i % 2 == 0 ? 0m : 1m,
-                    Amount = i % 2 == 0 ? 9600000m : 10800000m
+                    TotalHours = i % 2 == 0 ? 8m : 9m,
+                    Amount = i % 2 == 0 ? 9600000m : 11100000m
                 });
                 fuelRows.Add(new FuelOperation
                 {
