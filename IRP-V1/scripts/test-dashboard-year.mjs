@@ -89,6 +89,8 @@ const timeInputs = [...html.matchAll(/<input\b[^>]*data-time-entry="true"[^>]*>/
 assert.equal(timeInputs.length, 3, 'all operation time fields must be present');
 assert.ok(timeInputs.every(input => /\btype="time"/.test(input)), 'operation time fields must use the native Windows/browser time input');
 assert.ok(html.includes("if(!control||control.type==='time'||control.dataset.timePickerReady"), 'native time inputs must not receive the custom picker overlay');
+assert.ok(html.includes("function applyTimeFormatPreference()") && html.includes("getTimeFormat()==='12'?'en-US':'en-GB'"), 'native time inputs must honor the saved 12/24-hour preference through their locale');
+assert.ok(html.includes("$('settingTimeFormat').addEventListener('change',()=>{localStorage.setItem(ARYA_TIME_FORMAT_KEY") && html.includes('applyTimeFormatPreference();toast('), 'changing the time preference must refresh native time controls');
 const timeParserStart = html.indexOf('function normalizeTimeDigits(value){');
 const timeParserEnd = html.indexOf('\nfunction formatTimeEntry', timeParserStart);
 assert.ok(timeParserStart >= 0 && timeParserEnd > timeParserStart, 'native time parser functions must exist');
