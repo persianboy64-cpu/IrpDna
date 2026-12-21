@@ -1133,18 +1133,31 @@ if ($LASTEXITCODE -le 7) {
                         throw new InvalidOperationException("تابع پیمایش رابط در دسترس نیست.");
 
                     await Task.Delay(850);
+                    // در تست رابط، کنترل‌های غیرفعال/پنهان و وضعیت‌های تعاملی فقط موقتاً فعال می‌شوند.
+                    // هیچ دکمه عملیاتی کلیک نمی‌شود؛ وضعیت اصلی کنترل‌ها پس از ثبت تصویر برگردانده می‌شود.
                     await _web.CoreWebView2.ExecuteScriptAsync(
                         "(() => { const p=document.querySelector('.page.active'); if(!p)return;" +
+                        "window.__aryaUiTestRestore?.(); const states=[];" +
+                        "const remember=(e)=>states.push({e,disabled:e.disabled,hidden:e.hidden,aria:e.getAttribute('aria-disabled'),display:e.style.display,visibility:e.style.visibility,size:e.tagName==='SELECT'?e.size:null});" +
+                        "p.querySelectorAll('button,input,select,textarea,[role=button],[role=menuitem],a[aria-disabled],summary').forEach(e=>{" +
+                        "remember(e); if('disabled' in e)e.disabled=false; e.hidden=false; e.removeAttribute('aria-disabled');" +
+                        "if(e.tagName==='SELECT'){e.size=Math.min(8,Math.max(2,e.options.length));e.classList.add('arya-ui-test-hover');}" +
+                        "e.classList.add('arya-ui-test-hover');" +
+                        "for(const type of ['pointerenter','mouseenter','mouseover','focusin']){try{e.dispatchEvent(new Event(type,{bubbles:true}))}catch{}}" +
+                        "});" +
+                        "p.querySelectorAll('button[hidden],button[style*="display: none"],button[style*="visibility: hidden"],[role=button][hidden]').forEach(e=>{e.style.display='inline-flex';e.style.visibility='visible'});" +
                         "let s=document.getElementById('__arya_ui_test_mask'); if(s)s.remove();" +
                         "s=document.createElement('style'); s.id='__arya_ui_test_mask';" +
-                        "s.textContent='input:not([type=button]):not([type=submit]),textarea,select," +
-                        ".page table tbody td,#sideUser{color:transparent!important;text-shadow:0 0 7px currentColor!important;}" +
-                        "input,textarea,select{caret-color:transparent!important;}';" +
-                        "document.head.appendChild(s); p.scrollTop=p.scrollHeight; window.scrollTo(0,document.documentElement.scrollHeight); })()");
-                    await Task.Delay(180);
+                        "s.textContent='input:not([type=button]):not([type=submit]),textarea,select,.page table tbody td,#sideUser{color:transparent!important;text-shadow:0 0 7px currentColor!important;}'+" +
+                        "'.arya-ui-test-hover{outline:2px solid #e6a23c!important;outline-offset:1px!important;box-shadow:0 0 0 3px #e6a23c33!important;}'+ " +
+                        "'.page button:disabled,.page input:disabled,.page select:disabled{opacity:1!important;filter:none!important;}';" +
+                        "document.head.appendChild(s);" +
+                        "window.__aryaUiTestRestore=()=>{for(const x of states){if(!x.e?.isConnected)continue;if('disabled' in x.e)x.e.disabled=x.disabled;x.e.hidden=x.hidden;if(x.aria!==null)x.e.setAttribute('aria-disabled',x.aria);if(x.display)x.e.style.display=x.display;else x.e.style.removeProperty('display');if(x.visibility)x.e.style.visibility=x.visibility;else x.e.style.removeProperty('visibility');if(x.size!==null)x.e.size=x.size;x.e.classList.remove('arya-ui-test-hover');}s.remove();window.__aryaUiTestRestore=null;};" +
+                        "p.scrollTop=p.scrollHeight; window.scrollTo(0,document.documentElement.scrollHeight); })()");
+                    await Task.Delay(300);
                     await _web.CoreWebView2.ExecuteScriptAsync(
                         "(() => { const p=document.querySelector('.page.active'); if(p)p.scrollTop=0; window.scrollTo(0,0); })()");
-                    await Task.Delay(180);
+                    await Task.Delay(250);
 
                     using var raw = new MemoryStream();
                     await _web.CoreWebView2.CapturePreviewAsync(
@@ -1167,10 +1180,11 @@ if ($LASTEXITCODE -le 7) {
                 }
             }
 
+            await _web.CoreWebView2.ExecuteScriptAsync("window.__aryaUiTestRestore?.();");
             if (!string.IsNullOrWhiteSpace(originalPage))
                 await _web.CoreWebView2.ExecuteScriptAsync("go(" + JsonSerializer.Serialize(originalPage) + ")");
             await _web.CoreWebView2.ExecuteScriptAsync(
-                "document.getElementById('__arya_ui_test_mask')?.remove()");
+                "window.__aryaUiTestRestore?.(); document.getElementById('__arya_ui_test_mask')?.remove()");
             DiagnosticService.Record("ui.screenshot.test.completed",
                 new { total = pages.Length, uploaded, failed = failed.Count, failedPages = failed.ToArray() });
             FormMessageBox.Show(this,
