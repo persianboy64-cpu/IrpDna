@@ -161,10 +161,8 @@ try {
     }
     if ($incomeEntry.StatusCode -ne 201) { throw "Finance income entry failed." }
 
-    $operatorMasterDataDenied = $false
-    try { Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" } | Out-Null }
-    catch { if ([int]$_.Exception.Response.StatusCode -eq 403) { $operatorMasterDataDenied = $true } else { throw } }
-    if (!$operatorMasterDataDenied) { throw "Operator must not be allowed to create master-data contractors." }
+    $operatorMasterDataResponse = Invoke-Api POST "/api/contractors" $operatorToken @{ name = "Operator Must Not Create" }
+    if ($operatorMasterDataResponse.StatusCode -ne 403) { throw "Operator must not be allowed to create master-data contractors." }
 
     $viewerLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "viewer"; password = "ViewerSmoke@12345" }
     $viewerToken = ($viewerLogin.Content | ConvertFrom-Json).accessToken
@@ -173,13 +171,8 @@ try {
     $read = Invoke-Api GET "/api/contractors" $viewerToken
     if ($read.StatusCode -ne 200) { throw "Viewer should be able to read contractor data." }
 
-    $writeDenied = $false
-    try { Invoke-Api POST "/api/contractors" $viewerToken @{ name = "Viewer Must Not Create" } | Out-Null }
-    catch {
-        $status = [int]$_.Exception.Response.StatusCode
-        if ($status -eq 403) { $writeDenied = $true } else { throw }
-    }
-    if (!$writeDenied) { throw "Viewer write access was not denied." }
+    $viewerWriteResponse = Invoke-Api POST "/api/contractors" $viewerToken @{ name = "Viewer Must Not Create" }
+    if ($viewerWriteResponse.StatusCode -ne 403) { throw "Viewer write access was not denied." }
 
     $changePassword = Invoke-Api POST "/api/auth/change-password" $viewerToken @{ currentPassword = "ViewerSmoke@12345"; newPassword = "ViewerSmoke@67890" }
     if ($changePassword.StatusCode -ne 204) { throw "Self-service password change failed for Viewer role." }
@@ -229,19 +222,11 @@ try {
         throw "Preview authentication bypass was not enabled in the local API."
     }
 
-    $previewLoginBlocked = $false
-    try { Invoke-Api POST "/api/auth/login" $null @{ username = "admin"; password = "SmokeAdmin@12345" } | Out-Null }
-    catch {
-        if ([int]$_.Exception.Response.StatusCode -eq 403) { $previewLoginBlocked = $true } else { throw }
-    }
-    if (!$previewLoginBlocked) { throw "Password login must be blocked in preview mode." }
+    $previewLogin = Invoke-Api POST "/api/auth/login" $null @{ username = "admin"; password = "SmokeAdmin@12345" }
+    if ($previewLogin.StatusCode -ne 403) { throw "Password login must be blocked in preview mode." }
 
-    $previewUsersBlocked = $false
-    try { Invoke-Api GET "/api/users" $null | Out-Null }
-    catch {
-        if ([int]$_.Exception.Response.StatusCode -eq 403) { $previewUsersBlocked = $true } else { throw }
-    }
-    if (!$previewUsersBlocked) { throw "Preview Manager must not access user management." }
+    $previewUsers = Invoke-Api GET "/api/users" $null
+    if ($previewUsers.StatusCode -ne 403) { throw "Preview Manager must not access user management." }
 
     $previewContractors = Invoke-Api GET "/api/contractors" $null
     if ($previewContractors.StatusCode -ne 200) { throw "Preview Manager should enter the application and read contractor data." }
