@@ -49,6 +49,24 @@ assert.deepEqual(ranges, [
 ], 'Jalali dashboard periods must be converted to the correct Gregorian API date ranges, including month 12');
 console.log('Dashboard Jalali-to-Gregorian range regression tests passed:', ranges);
 
+const dateFmtStart = html.indexOf('const dateFmt=');
+const dateFmtEnd = html.indexOf('\\nconst dateLocale=', dateFmtStart);
+assert.ok(dateFmtStart >= 0 && dateFmtEnd > dateFmtStart, 'safe date formatter must exist');
+const dateFmtSource = html.slice(dateFmtStart, dateFmtEnd);
+vm.runInContext(`
+const aryaMonthNames = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const calendarName = () => 'persian';
+const dateLocale = () => 'fa-IR';
+${dateFmtSource}
+result = [dateFmt('—'), dateFmt('not-a-date'), dateFmt('1405-09-30')];
+`, sandbox);
+const formattedDates = JSON.parse(JSON.stringify(sandbox.result));
+assert.equal(formattedDates[0], '—', 'missing operation dates must render as a dash without throwing');
+assert.equal(formattedDates[1], 'not-a-date', 'malformed dates must fall back to their original text without throwing');
+assert.equal(formattedDates[2], '۳۰ آذر ۱۴۰۵', 'valid Jalali dates must retain Persian formatting');
+console.log('Invalid operation-history date regression tests passed:', formattedDates);
+
+
 
 
 const layoutStart = html.lastIndexOf('<style id="arya-final-form-layout-and-date-controls">');
