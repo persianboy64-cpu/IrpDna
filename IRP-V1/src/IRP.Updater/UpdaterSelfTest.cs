@@ -20,6 +20,17 @@ internal static class UpdaterPackageRules
     public static bool IsSha256(string value) =>
         value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
+    // Compare the semantic release triplet and ignore the assembly revision
+    // (for example 1.1.222.0 must match manifest base version 1.1.222).
+    public static int CompareReleaseVersions(Version left, Version right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        var leftRelease = new Version(left.Major, left.Minor, Math.Max(0, left.Build));
+        var rightRelease = new Version(right.Major, right.Minor, Math.Max(0, right.Build));
+        return leftRelease.CompareTo(rightRelease);
+    }
+
     public static Version ReadInstalledVersion(string installDirectory, Action<Exception>? onUnexpectedError = null)
     {
         var managedAssembly = Path.Combine(installDirectory, "AryaContractorManagement.dll");
@@ -111,6 +122,18 @@ internal static class UpdaterSelfTest
                 UpdaterPackageRules.BuildCacheFileName(true, "1.2.3") == "Arya-Delta-123.zip");
             Check("full installer uses EXE extension",
                 UpdaterPackageRules.BuildCacheFileName(false, "1.2.3") == "Arya-Setup-123.exe");
+            Check("three-part manifest version matches four-part assembly version",
+                Version.TryParse("1.1.222", out var manifestVersion) &&
+                Version.TryParse("1.1.222.0", out var assemblyVersion) &&
+                UpdaterPackageRules.CompareReleaseVersions(manifestVersion, assemblyVersion) == 0);
+            Check("different release build does not match delta base",
+                Version.TryParse("1.1.221", out var oldManifestVersion) &&
+                Version.TryParse("1.1.222.0", out var newAssemblyVersion) &&
+                UpdaterPackageRules.CompareReleaseVersions(oldManifestVersion, newAssemblyVersion) != 0);
+            Check("newer manifest release compares newer than installed assembly",
+                Version.TryParse("1.1.223", out var nextManifestVersion) &&
+                Version.TryParse("1.1.222.0", out var installedAssemblyVersion) &&
+                UpdaterPackageRules.CompareReleaseVersions(nextManifestVersion, installedAssemblyVersion) > 0);
             Check("delta is not treated as installer",
                 !UpdaterPackageRules.IsInstallerMode(true, "Arya-Delta-123.zip"));
             Check("full EXE is treated as installer",
