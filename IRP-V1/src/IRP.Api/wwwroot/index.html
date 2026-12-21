@@ -1749,7 +1749,7 @@ function exportDiagnostics(){
  const payload={generatedAt:new Date().toISOString(),client:window.irpClientDiagnostics||[],serverRows:$('diagServerRows')?.innerText||'',databaseBenchmark:$('diagDbDetail')?.innerText||''};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='گزارش-عیب‌یابی-آریا.json';a.click();URL.revokeObjectURL(url);
 }
-async function boot(){try{await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);await loadDashboardPeriods();initDashboardFilters();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
+async function boot(){try{initDashboardFilters();await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);await loadDashboardPeriods();initDashboardFilters(true);await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
 $('selfPasswordForm').addEventListener('submit',async e=>{
  e.preventDefault();
