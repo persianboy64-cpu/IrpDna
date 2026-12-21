@@ -32,6 +32,24 @@ assert.equal(actual[2].year, 1405, 'Gregorian date 2026-12-21 must convert to Ja
 assert.ok(!actual.some(x => x.year === 783 || x.year === 784), 'Dashboard parser must never turn Jalali dates into years 783/784');
 console.log('Dashboard Jalali year regression tests passed:', actual);
 
+const rangeStart = html.indexOf('function aryaJalaliRange(y,m){');
+const rangeEnd = html.indexOf('\nasync function manageDropdownOption', rangeStart);
+assert.ok(rangeStart >= 0 && rangeEnd > rangeStart, 'aryaJalaliRange function was not found');
+const rangeFunction = html.slice(rangeStart, rangeEnd);
+vm.runInContext(`
+${rangeFunction}
+result = [aryaJalaliRange(1405, 1), aryaJalaliRange(1405, 9), aryaJalaliRange(1405, 10), aryaJalaliRange(1405, 12)];
+`, sandbox);
+const ranges = JSON.parse(JSON.stringify(sandbox.result));
+assert.deepEqual(ranges, [
+  { from: '2026-03-21', to: '2026-04-20' },
+  { from: '2026-11-22', to: '2026-12-21' },
+  { from: '2026-12-22', to: '2027-01-20' },
+  { from: '2027-02-20', to: '2027-03-20' }
+], 'Jalali dashboard periods must be converted to the correct Gregorian API date ranges, including month 12');
+console.log('Dashboard Jalali-to-Gregorian range regression tests passed:', ranges);
+
+
 
 const layoutStart = html.lastIndexOf('<style id="arya-final-form-layout-and-date-controls">');
 const layoutEnd = html.indexOf('</style>', layoutStart);
