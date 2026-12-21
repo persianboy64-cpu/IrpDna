@@ -508,6 +508,10 @@ try {
   await check('Dashboard renders with seeded data and remains safe when its root is absent', async () => {
     await page.evaluate(() => go('dashboard'));
     await page.waitForFunction(() => document.querySelectorAll('#page-dashboard .arya-kpi').length === 5);
+    const dashboardYears = await page.locator('#dashYear option').evaluateAll(options => options.map(option => ({ value: option.value, label: option.textContent.trim() })));
+    const currentJalaliYear = await page.evaluate(() => new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { year: 'numeric' }).format(new Date()));
+    const currentJalaliLabel = await page.evaluate(year => new Intl.NumberFormat('fa-IR-u-nu-arabext', { useGrouping: false }).format(Number(year)), currentJalaliYear);
+    assert.ok(dashboardYears.some(option => option.value === currentJalaliYear && option.label === currentJalaliLabel), 'Dashboard year filter must show current Jalali year ' + currentJalaliLabel + '; got ' + JSON.stringify(dashboardYears));
     await page.evaluate(() => {
       const year = document.querySelector('#dashYear');
       const month = document.querySelector('#dashMonth');
