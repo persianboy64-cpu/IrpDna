@@ -159,7 +159,7 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
-    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"DashboardPreferencesJson\" text NOT NULL DEFAULT '{}';");
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"DashboardPreferencesJson\" text NOT NULL DEFAULT '{{}}';");
     {
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
@@ -661,12 +661,14 @@ api.MapGet("/admin/backup", async (IrpDb db) =>
 
 api.MapGet("/dashboard/preferences", async (IrpDb db, ClaimsPrincipal principal) =>
 {
+    using var emptyDocument = JsonDocument.Parse("{}");
+    var emptyPreferences = emptyDocument.RootElement.Clone();
     var userId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
-    if (userId <= 0) return Results.Ok(new { preferences = new Dictionary<string, object>() });
+    if (userId <= 0) return Results.Ok(new { preferences = emptyPreferences });
     var json = await db.Users.AsNoTracking().Where(x => x.Id == userId && x.IsActive).Select(x => x.DashboardPreferencesJson).SingleOrDefaultAsync();
     if (json is null) return Results.NotFound();
     try { using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json); return Results.Ok(new { preferences = document.RootElement.Clone() }); }
-    catch (JsonException) { return Results.Ok(new { preferences = new Dictionary<string, object>() }); }
+    catch (JsonException) { return Results.Ok(new { preferences = emptyPreferences }); }
 });
 
 api.MapPut("/dashboard/preferences", async (DashboardPreferencesInput input, IrpDb db, ClaimsPrincipal principal) =>
