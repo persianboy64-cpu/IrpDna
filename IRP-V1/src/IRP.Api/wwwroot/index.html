@@ -1440,6 +1440,12 @@ function clearControlValue(control){
  control.focus();
 }
 function updateClearButton(control,button){const has=Boolean(String(control.value||'').trim());button.disabled=!has;button.setAttribute('aria-disabled',has?'false':'true')}
+function adjustNumericValue(value,delta,min=-Infinity,max=Infinity){
+ const current=String(value??'').trim()===''?0:Number(value);
+ if(!Number.isFinite(current))return null;
+ const next=Math.max(min,Math.min(max,current+delta));
+ return Number(next.toFixed(10));
+}
 function attachNumberControl(control){
  if(!control||control.type!=='number'||control.dataset.numberControl==='1'||control.disabled||!control.parentNode)return;
  const wrap=document.createElement('span');wrap.className='numeric-control-wrap';
@@ -1453,7 +1459,7 @@ function attachNumberControl(control){
  const clear=document.createElement('button');clear.type='button';clear.className='numeric-control-clear';clear.textContent='×';clear.title='پاک کردن';clear.setAttribute('aria-label','پاک کردن مقدار عددی');
  const minValue=()=>control.min===''?-Infinity:Number(control.min),maxValue=()=>control.max===''?Infinity:Number(control.max);
  const sync=()=>{const has=String(control.value||'').trim()!=='';clear.disabled=!has;const value=has?Number(control.value):0;down.disabled=has&&value<=minValue();up.disabled=has&&value>=maxValue();};
- const bump=delta=>{const current=String(control.value||'').trim()===''?0:Number(control.value);if(!Number.isFinite(current))return;const next=Math.max(minValue(),Math.min(maxValue(),current+delta));control.value=String(Number(next.toFixed(10)));control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()};
+ const bump=delta=>{const next=adjustNumericValue(control.value,delta,minValue(),maxValue());if(next===null)return;control.value=String(next);control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));control.focus();sync()};
  up.addEventListener('click',()=>bump(1));
  down.addEventListener('click',()=>bump(-1));
  clear.addEventListener('click',()=>{clearControlValue(control);sync()});
