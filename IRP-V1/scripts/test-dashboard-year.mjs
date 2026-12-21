@@ -42,3 +42,17 @@ assert.ok(finalLayout.includes('@media(min-width:761px) and (max-width:1100px)')
 assert.ok(finalLayout.includes('@media(max-width:760px)') && finalLayout.includes('grid-template-columns:minmax(0,1fr)!important'), 'mobile forms must use one column');
 assert.ok(finalLayout.includes('.date-control>.date-open-btn') && finalLayout.includes('right:5px!important'), 'calendar button must be inside the date control on the right');
 assert.ok(finalLayout.includes('.date-control>.control-clear-button') && finalLayout.includes('left:5px!important'), 'clear button must be inside the date control on the left');
+
+const programPath = new URL('../src/IRP.Api/Program.cs', import.meta.url);
+const program = readFileSync(programPath, 'utf8');
+const dashboardApiStart = program.indexOf('api.MapGet("/reports/dashboard"');
+const dashboardApiEnd = program.indexOf('\n});', dashboardApiStart);
+assert.ok(dashboardApiStart >= 0 && dashboardApiEnd > dashboardApiStart, 'dashboard API endpoint was not found');
+const dashboardApi = program.slice(dashboardApiStart, dashboardApiEnd);
+assert.ok(dashboardApi.includes('int? contractorId'), 'dashboard API must accept the contractor filter');
+assert.ok(dashboardApi.includes('x.Pella == pella'), 'dashboard API must filter stored weight operations by their own pella value');
+assert.ok(dashboardApi.includes('contractorCodes.Contains(x.DeviceCode)'), 'dashboard API must apply contractor filtering');
+assert.ok(!dashboardApi.includes('RawScaleRecords'), 'dashboard pella filtering must not depend on unrelated raw-scale imports');
+assert.ok(html.includes('dashboardRenderSequence') && html.includes('requestVersion!==dashboardRenderSequence'), 'older dashboard responses must not overwrite newer results');
+assert.ok(html.includes('initDashboardFilters(true,selectedYear,selectedMonth)'), 'dashboard period refresh must preserve selected filters');
+console.log('Dashboard refresh and filter regression tests passed.');
