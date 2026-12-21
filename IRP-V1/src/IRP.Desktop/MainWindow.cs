@@ -366,12 +366,21 @@ public sealed class MainWindow : Form
             DiagnosticService.Record("update.download.approved", new { version = versionText, automatic, cached = cachedIsValid });
             await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, silent: false, useDelta, versionText);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
-            _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) _updateDetails.Text = "اتصال اینترنت در دسترس نیست.";
+            var statusCode = ex.StatusCode;
+            var message = statusCode == HttpStatusCode.NotFound
+                ? "فایل اطلاعات به‌روزرسانی در انتشار فعلی پیدا نشد؛ انتشار ناقص است."
+                : statusCode.HasValue
+                    ? "سرور به‌روزرسانی پاسخ ناموفق داد (HTTP " + (int)statusCode.Value + ")."
+                    : "ارتباط با سرور به‌روزرسانی برقرار نشد؛ اتصال اینترنت یا دسترسی به GitHub را بررسی کنید.";
+            _status.Text = message;
+            if (showNoUpdate) _updateDetails.Text = message;
+            DiagnosticService.Record("update.check.http_failed",
+                new { statusCode = statusCode.HasValue ? (int?)statusCode.Value : null, exception = ex.GetType().Name },
+                statusCode == HttpStatusCode.NotFound || (statusCode.HasValue && (int)statusCode.Value >= 500) ? "error" : "warning");
         }
         catch (TaskCanceledException)
         {
