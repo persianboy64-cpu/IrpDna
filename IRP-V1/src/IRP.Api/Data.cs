@@ -71,6 +71,12 @@ public sealed class IrpDb(DbContextOptions<IrpDb> options) : DbContext(options)
         b.Entity<WeightOperation>().Property(x => x.UnitRate).HasPrecision(18, 2);
         b.Entity<WeightOperation>().Property(x => x.Amount).HasPrecision(18, 2);
         b.Entity<Rate>().Property(x => x.Amount).HasPrecision(18, 2);
+        b.Entity<Rate>().Property(x => x.RegularHours).HasPrecision(10, 2);
+        b.Entity<WeightOperation>().Property(x => x.LoadingUnitRate).HasPrecision(18, 2);
+        b.Entity<WeightOperation>().Property(x => x.LoadingAmount).HasPrecision(18, 2);
+        b.Entity<HourOperation>().Property(x => x.TotalHours).HasPrecision(10, 2);
+        b.Entity<HourOperation>().Property(x => x.RegularRate).HasPrecision(18, 2);
+        b.Entity<HourOperation>().Property(x => x.OvertimeRate).HasPrecision(18, 2);
         b.Entity<HourOperation>().Property(x => x.RegularHours).HasPrecision(10, 2);
         b.Entity<HourOperation>().Property(x => x.OvertimeHours).HasPrecision(10, 2);
         b.Entity<HourOperation>().Property(x => x.Amount).HasPrecision(18, 2);
