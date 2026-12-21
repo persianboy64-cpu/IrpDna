@@ -818,7 +818,7 @@ static async Task<(WeightOperation? Operation, string? Error)> BuildWeightOperat
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return (null,"پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
     var cargo=input.CargoType?.Trim()??"";var origin=input.Origin?.Trim()??"";var pella=input.Pella?.Trim()??"";var destination=input.Destination?.Trim()??"";
     if(new[]{cargo,origin,pella,destination}.Any(string.IsNullOrWhiteSpace))return (null,"نوع بار، مبدأ، پله و مقصد برای تعیین دسته‌بندی الزامی هستند.");
-    var mapping=await db.BaseMappings.SingleOrDefaultAsync(x=>x.MatchKey==ScaleMatchKey(cargo,origin,pella,destination));
+    var mappingKey=ScaleMatchKey(cargo,origin,pella,destination);var mapping=await db.BaseMappings.SingleOrDefaultAsync(x=>x.MatchKey==mappingKey);
     if(mapping?.BaseCategoryId is not int categoryId)return (null,"برای ترکیب نوع بار، مبدأ، پله و مقصد انتخاب‌شده هنوز دسته‌بندی تعریف نشده است.");
     var category=await db.BaseCategories.Where(x=>x.Id==categoryId&&x.IsActive).Select(x=>x.Name).FirstOrDefaultAsync();
     if(string.IsNullOrWhiteSpace(category))return (null,"دسته‌بندی این ترکیب غیرفعال است؛ دسته‌بندی فعال دیگری تخصیص دهید.");
