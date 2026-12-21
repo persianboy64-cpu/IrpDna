@@ -424,6 +424,43 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .time-native-picker{position:fixed!important;left:-10000px!important;top:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
 .field.has-time-picker-control>input{padding-right:40px!important}
 .control-clear-button:disabled,.numeric-control-clear:disabled{opacity:.18;cursor:default}
+
+/* Final responsive form layout: controls occupy their complete grid cell. */
+.irp-form-base .form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px;row-gap:14px;align-items:start}
+.irp-form-base .field{box-sizing:border-box;min-width:0;width:100%;display:flex;flex-direction:column;align-items:stretch}
+.irp-form-base .field>label{display:block;width:100%;min-height:1.4em;margin:0 0 6px;text-align:right;line-height:1.5}
+.irp-form-base .field>input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="submit"]):not([type="button"]),
+.irp-form-base .field>select,.irp-form-base .field>textarea,
+.irp-form-base .field>.date-control,
+.irp-form-base .field>.numeric-control-wrap{box-sizing:border-box;width:100%!important;min-width:0;max-width:100%;align-self:stretch}
+.irp-form-base .field>input.irp-control-time,
+.irp-form-base .field>input.irp-control-short,
+.irp-form-base .field>input.irp-control-compact,
+.irp-form-base .field>input.irp-control-medium{width:100%!important;max-width:100%}
+.irp-form-base .field>.date-control.irp-date-control{height:36px;min-height:36px;padding:0 4px}
+.irp-form-base .field>.date-control .date-display{width:100%!important;height:34px;min-height:34px;padding-inline:38px!important;font-size:12px!important;letter-spacing:0;text-align:center}
+.irp-form-base .field>.date-control>.date-open-btn{right:5px;left:auto;width:26px;height:26px;min-width:26px;min-height:26px}
+.irp-form-base .field>.date-control>.control-clear-button{left:5px;right:auto;width:26px;height:26px;min-width:26px;min-height:26px}
+.irp-form-base .field.has-clear-control>input,
+.irp-form-base .field.has-select-clear-control>select,
+.irp-form-base .field.has-time-picker-control>input{padding-left:40px!important}
+.irp-form-base .field.has-time-picker-control>input{padding-right:40px!important}
+.irp-form-base .form-actions{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+.irp-form-base .form-actions>.btn{min-width:120px;max-width:100%}
+.irp-form-base .field textarea{min-height:76px;height:auto}
+@media(max-width:1100px){
+ .irp-form-base .form-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+}
+@media(max-width:760px){
+ .irp-form-base .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .irp-form-base .form-actions>.btn{flex:1 1 140px}
+}
+@media(max-width:480px){
+ .irp-form-base .form-grid{grid-template-columns:minmax(0,1fr);gap:11px}
+ .irp-form-base .field>.date-control .date-display{font-size:12px!important}
+ .irp-form-base .form-actions{display:grid;grid-template-columns:1fr}
+ .irp-form-base .form-actions>.btn{width:100%;min-width:0}
+}
 </style></head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
