@@ -783,6 +783,13 @@ static async Task<IResult> SaveRateAsync(RateInput input, int? id, IrpDb db)
     var storedAmount = settings.CurrencyUnit == "toman" ? input.Amount * 10m : input.Amount;
     var entity = id is int rateId ? await db.Rates.SingleOrDefaultAsync(x => x.Id == rateId) : new Rate();
     if (entity is null) return Results.NotFound();
+    if (id is not null)
+    {
+        var used = entity.DeviceCode == ""
+            ? await db.WeightOperations.AnyAsync(x => x.OperationDate >= entity.EffectiveDate) || await db.HourOperations.AnyAsync(x => x.OperationDate >= entity.EffectiveDate)
+            : await db.WeightOperations.AnyAsync(x => x.DeviceCode == entity.DeviceCode && x.OperationDate >= entity.EffectiveDate) || await db.HourOperations.AnyAsync(x => x.DeviceCode == entity.DeviceCode && x.OperationDate >= entity.EffectiveDate);
+        if (used) return Results.Conflict("این تعرفه در سوابق کارکرد قابل استفاده بوده است؛ برای تغییر نرخ، یک تعرفه جدید با تاریخ اعتبار جدید ثبت کنید.");
+    }
     entity.EffectiveDate=input.EffectiveDate; entity.IdentifierType=input.IdentifierType; entity.IdentifierValue=input.IdentifierValue.Trim();
     entity.DeviceCode=deviceCode; entity.RateType=input.RateType; entity.RegularHours=input.RegularHours; entity.Amount=storedAmount;
     if (await db.Rates.AnyAsync(x => x.Id != entity.Id && x.EffectiveDate == entity.EffectiveDate && x.IdentifierType == entity.IdentifierType && x.IdentifierValue == entity.IdentifierValue && x.DeviceCode == entity.DeviceCode && x.RateType == entity.RateType))
@@ -866,6 +873,7 @@ api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? dev
 });
 api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
+    await using var tx=await db.Database.BeginTransactionAsync();
     var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
     if(input.BreakHours<0||input.RegularHours<0||input.OvertimeHours<0)return Results.BadRequest("ساعات و توقف نمی‌توانند منفی باشند.");
@@ -879,17 +887,18 @@ api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpD
     await db.SaveChangesAsync();
     var err=await RecalculateDailyHoursAsync(db,oldDate,oldCode);
     if(err is null)err=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
-    if(err is not null)return Results.BadRequest(err);
+    if(err is not null){await tx.RollbackAsync();return Results.BadRequest(err);}
     db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"update",principal.Identity?.Name,before,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount}));
-    await db.SaveChangesAsync();return Results.Ok(entity);
+    await db.SaveChangesAsync();await tx.CommitAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
+    await using var tx=await db.Database.BeginTransactionAsync();
     var date=entity.OperationDate;var code=entity.DeviceCode;
     db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"delete",principal.Identity?.Name,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount},null));
     db.HourOperations.Remove(entity);await db.SaveChangesAsync();
-    var err=await RecalculateDailyHoursAsync(db,date,code);if(err is not null)return Results.BadRequest(err);
-    return Results.NoContent();
+    var err=await RecalculateDailyHoursAsync(db,date,code);if(err is not null){await tx.RollbackAsync();return Results.BadRequest(err);}
+    await tx.CommitAsync();return Results.NoContent();
 });
 api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) =>
 {
