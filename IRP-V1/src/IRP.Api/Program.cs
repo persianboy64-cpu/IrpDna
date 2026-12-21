@@ -1498,7 +1498,7 @@ app.MapPost("/diagnostics/ingest", (DiagnosticIngestBatch batch, HttpContext con
 
     var payload = JsonSerializer.Serialize(new
     {
-        source = "arya-desktop",
+        source = string.IsNullOrWhiteSpace(batch.Source) ? "arya-desktop" : batch.Source,
         sessionId = batch.SessionId,
         version = batch.Version,
         receivedAtUtc = DateTimeOffset.UtcNow,
@@ -1553,7 +1553,7 @@ internal static class IrpDiagnostics
 }
 
 
-public sealed record DiagnosticIngestBatch(string SessionId, string Version, List<DiagnosticIngestEvent>? Events);
+public sealed record DiagnosticIngestBatch(string SessionId, string Version, List<DiagnosticIngestEvent>? Events, string? Source = null);
 public sealed record DiagnosticIngestEvent(DateTimeOffset AtUtc, string EventName, string Level, JsonElement? Details);
 
 internal static class DiagnosticIngestLimiter
