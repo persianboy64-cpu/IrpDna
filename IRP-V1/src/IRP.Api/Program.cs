@@ -1062,25 +1062,19 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, RetentionPercent = settings.RetentionPercent, RetentionAmount = retention, Retention10Percent = retention, NetAmount = gross - retention, CurrencyUnit = settings.CurrencyUnit, WeightUnit = settings.WeightUnit, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 
-api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? deviceCode, string? baseCategoryName, string? pella, IrpDb db) => {
+api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? deviceCode, string? baseCategoryName, string? pella, int? contractorId, IrpDb db) => {
  var w=db.WeightOperations.AsNoTracking();if(from is not null)w=w.Where(x=>x.OperationDate>=from);if(to is not null)w=w.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))w=w.Where(x=>x.DeviceCode==deviceCode);if(!string.IsNullOrWhiteSpace(baseCategoryName))w=w.Where(x=>x.BaseCategoryName==baseCategoryName);
- if(!string.IsNullOrWhiteSpace(pella))
- {
-     // Apply optional date filters only when values exist. Embedding nullable
-     // parameter checks inside the EF predicate leaves PostgreSQL unable to infer
-     // the type of a NULL parameter (SQLSTATE 42P18).
-     var rawScaleQuery = db.RawScaleRecords.AsNoTracking().Where(x => x.Pella == pella);
-     if (from is not null) rawScaleQuery = rawScaleQuery.Where(x => x.OperationDate >= from.Value);
-     if (to is not null) rawScaleQuery = rawScaleQuery.Where(x => x.OperationDate <= to.Value);
-     var mapped = await rawScaleQuery.Select(x => x.BaseCategoryName).Distinct().ToListAsync();
-     w = mapped.Count == 0 ? w.Where(_ => false) : w.Where(x => mapped.Contains(x.BaseCategoryName));
- }
+ var contractorCodes = contractorId is int selectedContractorId
+     ? await db.Devices.AsNoTracking().Where(x => x.ContractorId == selectedContractorId).Select(x => x.Code).ToListAsync()
+     : null;
+ if (contractorCodes is not null) w = w.Where(x => contractorCodes.Contains(x.DeviceCode));
+ if (!string.IsNullOrWhiteSpace(pella)) w = w.Where(x => x.Pella == pella);
  var totals=await w.GroupBy(_=>1).Select(g=>new{Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services),Amount=g.Sum(x=>x.Amount),Rows=g.Count()}).SingleOrDefaultAsync();
  var daily=await w.GroupBy(x=>x.OperationDate).Select(g=>new{Date=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderBy(x=>x.Date).ToListAsync();
  var bases=await w.GroupBy(x=>x.BaseCategoryName).Select(g=>new{Category=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderByDescending(x=>x.Weight).ToListAsync();
  var deviceRows=await w.GroupBy(x=>x.DeviceCode).Select(g=>new{Code=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderByDescending(x=>x.Weight).Take(8).ToListAsync();
  var deviceNames=await db.Devices.AsNoTracking().ToDictionaryAsync(x=>x.Code,x=>x.Name);var deviceData=deviceRows.Select(x=>new{x.Code,Name=deviceNames.GetValueOrDefault(x.Code,x.Code),x.Weight,x.Services}).ToList();
- var h=db.HourOperations.AsNoTracking();var f=db.FuelOperations.AsNoTracking();if(from is not null){h=h.Where(x=>x.OperationDate>=from);f=f.Where(x=>x.OperationDate>=from);}if(to is not null){h=h.Where(x=>x.OperationDate<=to);f=f.Where(x=>x.OperationDate<=to);}if(!string.IsNullOrWhiteSpace(deviceCode)){h=h.Where(x=>x.DeviceCode==deviceCode);f=f.Where(x=>x.DeviceCode==deviceCode);}
+ var h=db.HourOperations.AsNoTracking();var f=db.FuelOperations.AsNoTracking();if (contractorCodes is not null) { h = h.Where(x => contractorCodes.Contains(x.DeviceCode)); f = f.Where(x => contractorCodes.Contains(x.DeviceCode)); }if(from is not null){h=h.Where(x=>x.OperationDate>=from);f=f.Where(x=>x.OperationDate>=from);}if(to is not null){h=h.Where(x=>x.OperationDate<=to);f=f.Where(x=>x.OperationDate<=to);}if(!string.IsNullOrWhiteSpace(deviceCode)){h=h.Where(x=>x.DeviceCode==deviceCode);f=f.Where(x=>x.DeviceCode==deviceCode);}
  var hours=await h.GroupBy(_=>1).Select(g=>new{Regular=g.Sum(x=>x.RegularHours),Overtime=g.Sum(x=>x.OvertimeHours),Amount=g.Sum(x=>x.Amount)}).SingleOrDefaultAsync();var fuel=await f.GroupBy(_=>1).Select(g=>new{Purchase=g.Sum(x=>x.Purchase),Consumption=g.Sum(x=>x.Consumption)}).SingleOrDefaultAsync();
  var contractors=await(from op in w join d in db.Devices.AsNoTracking() on op.DeviceCode equals d.Code join c in db.Contractors.AsNoTracking() on d.ContractorId equals (int?)c.Id group new{op,c} by c.Name into g select new{Name=g.Key,Weight=g.Sum(x=>x.op.Weight),Services=g.Sum(x=>x.op.Services)}).OrderByDescending(x=>x.Weight).Take(8).ToListAsync();
  var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);var gross=(totals?.Amount??0m)+(hours?.Amount??0m);var retention=decimal.Round(gross*settings.RetentionPercent/100m,2);
