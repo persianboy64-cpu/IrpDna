@@ -1109,7 +1109,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
 });
 setInterval(()=>{
- if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
+ if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh(true);
 },30000);
 const api=async(path,opts={})=>{
  if(aryaPreparingForUpdate)throw new Error('آریا در حال آماده‌سازی برای به‌روزرسانی است؛ عملیات جدید پذیرفته نمی‌شود.');
@@ -1381,7 +1381,7 @@ function dashboardDateParts(value){
  if(parts.length!==3||parts.some(x=>!Number.isFinite(x)))return aryaJalaliParts(new Date());
  const [year,month,day]=parts;
  if(year>=1300&&year<=1500)return {year,month,day};
- return aryaJalaliParts(new Date(Date.UTC(year,month-1,day)));
+ return aryaJalaliParts(new Date(year,month-1,day,12,0,0));
 }
 function dashboardMonthsForYear(year){return [...new Set(dashboardWorkPeriods.filter(x=>x.year===Number(year)).map(x=>x.month))].sort((a,b)=>a-b)}
 async function loadDashboardPeriods(){
