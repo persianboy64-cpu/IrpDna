@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Globalization;
 using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Text.Json;
@@ -128,7 +129,7 @@ app.Use(async (context, next) =>
                 || path.StartsWith("/api/admin", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("/api/settings", StringComparison.OrdinalIgnoreCase);
             var operatorAllowed = path.StartsWith("/api/operations", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/import/scale-preview-xlsx", StringComparison.OrdinalIgnoreCase);
+;
             var allowed = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
                 || (!adminOnly && string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase))
                 || (!adminOnly && string.Equals(role, "Operator", StringComparison.OrdinalIgnoreCase) && operatorAllowed);
@@ -810,6 +811,45 @@ static string? ValidateRateInput(RateInput input)
     if (input.RateType == "اضافه‌کاری" && input.RegularHours != 0) return "برای تعرفه اضافه‌کاری، ساعت موظفی باید صفر باشد.";
     return null;
 }
+static async Task<(WeightOperation? Operation, string? Error)> BuildWeightOperationAsync(WeightInput input, IrpDb db)
+{
+    var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode&&x.IsActive);
+    if(device is null)return (null,"دستگاه فعال با این کد یافت نشد.");
+    if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return (null,"پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
+    var cargo=input.CargoType?.Trim()??"";var origin=input.Origin?.Trim()??"";var pella=input.Pella?.Trim()??"";var destination=input.Destination?.Trim()??"";
+    if(new[]{cargo,origin,pella,destination}.Any(string.IsNullOrWhiteSpace))return (null,"نوع بار، مبدأ، پله و مقصد برای تعیین دسته‌بندی الزامی هستند.");
+    var mapping=await db.BaseMappings.SingleOrDefaultAsync(x=>x.MatchKey==ScaleMatchKey(cargo,origin,pella,destination));
+    if(mapping?.BaseCategoryId is not int categoryId)return (null,"برای ترکیب نوع بار، مبدأ، پله و مقصد انتخاب‌شده هنوز دسته‌بندی تعریف نشده است.");
+    var category=await db.BaseCategories.Where(x=>x.Id==categoryId&&x.IsActive).Select(x=>x.Name).FirstOrDefaultAsync();
+    if(string.IsNullOrWhiteSpace(category))return (null,"دسته‌بندی این ترکیب غیرفعال است؛ دسته‌بندی فعال دیگری تخصیص دهید.");
+    var rate=await FindCategoryRateAsync(db,input.OperationDate,category,device.WorkRole,device.Code);
+    if(rate is null)return (null,$"تعرفه دسته‌بندی «{category}» برای نقش «{device.WorkRole}» و دستگاه «{device.Code}» ثبت نشده است.");
+    if(input.Weight<0||input.Services<0)return (null,"وزن یا خدمات معتبر نیست.");
+    var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
+    var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
+    return (new WeightOperation{OperationDate=input.OperationDate,OperationTime=input.OperationTime,DeviceCode=device.Code,BaseName="",BaseCategoryName=category,WorkGroup=cargo,CargoType=cargo,Origin=origin,Pella=pella,Destination=destination,Weight=weight,Services=input.Services,UnitRate=rate.Amount,Amount=weight*rate.Amount,SourceReference=input.SourceReference},null);
+}
+static string NormalizeExcelDigits(string value)
+{
+    return (value??"").Replace('۰','0').Replace('۱','1').Replace('۲','2').Replace('۳','3').Replace('۴','4').Replace('۵','5').Replace('۶','6').Replace('۷','7').Replace('۸','8').Replace('۹','9').Replace('٠','0').Replace('١','1').Replace('٢','2').Replace('٣','3').Replace('٤','4').Replace('٥','5').Replace('٦','6').Replace('٧','7').Replace('٨','8').Replace('٩','9');
+}
+static bool TryParseWeightExcelDate(IXLCell cell, out DateOnly date)
+{
+    date=default;
+    if(cell.TryGetValue<DateTime>(out var dt)){date=DateOnly.FromDateTime(dt);return true;}
+    var text=NormalizeExcelDigits(cell.GetString().Trim()).Replace('-','/').Replace('.','/');
+    var parts=text.Split('/',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+    if(parts.Length!=3||!int.TryParse(parts[0],out var year)||!int.TryParse(parts[1],out var month)||!int.TryParse(parts[2],out var day))return false;
+    try{if(year>=1300&&year<=1600){var pc=new PersianCalendar();date=DateOnly.FromDateTime(pc.ToDateTime(year,month,day,0,0,0,0));return true;}date=new DateOnly(year,month,day);return true;}catch{return false;}
+}
+static bool TryParseWeightExcelTime(IXLCell cell, out TimeOnly time)
+{
+    time=default;
+    if(cell.TryGetValue<DateTime>(out var dt)){time=TimeOnly.FromDateTime(dt);return true;}
+    if(cell.TryGetValue<double>(out var serial)&&serial>=0&&serial<1){time=TimeOnly.FromTimeSpan(TimeSpan.FromDays(serial));return true;}
+    var text=NormalizeExcelDigits(cell.GetString().Trim());
+    return TimeOnly.TryParse(text,CultureInfo.InvariantCulture,out time)||TimeOnly.TryParse(text,CultureInfo.GetCultureInfo("fa-IR"),out time);
+}
 static async Task<Rate?> FindCategoryRateAsync(IrpDb db, DateOnly date, string category, string role, string deviceCode)
 {
     if (string.IsNullOrWhiteSpace(category) || role is not ("بارکننده" or "بارگیرنده")) return null;
@@ -858,25 +898,64 @@ api.MapDelete("/rates/{id:int}", async (int id, IrpDb db) => {
 });
 
 api.MapPost("/operations/weight", async (WeightInput input, IrpDb db, ClaimsPrincipal principal) => {
-    var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode&&x.IsActive);
-    if(device is null)return Results.BadRequest("دستگاه فعال با این کد یافت نشد.");
-    if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار این دستگاه در تاریخ انتخاب‌شده فعال نیست یا قرارداد او اعتبار ندارد.");
-    var cargo=input.CargoType?.Trim()??"";var origin=input.Origin?.Trim()??"";var pella=input.Pella?.Trim()??"";var destination=input.Destination?.Trim()??"";
-    if(new[]{cargo,origin,pella,destination}.Any(string.IsNullOrWhiteSpace))return Results.BadRequest("نوع بار، مبدأ، پله و مقصد برای تعیین دسته‌بندی الزامی هستند.");
-    var mappingKey=ScaleMatchKey(cargo,origin,pella,destination);
-    var mapping=await db.BaseMappings.SingleOrDefaultAsync(x=>x.MatchKey==mappingKey);
-    if(mapping?.BaseCategoryId is not int categoryId)return Results.BadRequest("برای ترکیب نوع بار، مبدأ، پله و مقصد انتخاب‌شده هنوز دسته‌بندی تعریف نشده است.");
-    var category=await db.BaseCategories.Where(x=>x.Id==categoryId&&x.IsActive).Select(x=>x.Name).FirstOrDefaultAsync();
-    if(string.IsNullOrWhiteSpace(category))return Results.BadRequest("دسته‌بندی این ترکیب غیرفعال است؛ دسته‌بندی فعال دیگری تخصیص دهید.");
-    var rate=await FindCategoryRateAsync(db,input.OperationDate,category,device.WorkRole,device.Code);
-    if(rate is null)return Results.BadRequest($"تعرفه دسته‌بندی «{category}» برای نقش «{device.WorkRole}» و دستگاه «{device.Code}» ثبت نشده است.");
-    if(input.Weight<0||input.Services<0)return Results.BadRequest("وزن یا خدمات معتبر نیست.");
-    var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
-    var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
-    var entity=new WeightOperation{OperationDate=input.OperationDate,OperationTime=input.OperationTime,DeviceCode=input.DeviceCode,BaseName="",BaseCategoryName=category,WorkGroup=cargo,CargoType=cargo,Origin=origin,Pella=pella,Destination=destination,Weight=weight,Services=input.Services,UnitRate=rate.Amount,Amount=weight*rate.Amount,SourceReference=input.SourceReference};
-    db.WeightOperations.Add(entity);await db.SaveChangesAsync();
-    db.OperationAuditEntries.Add(OperationAudit.Create("weight",entity.Id,"create",principal.Identity?.Name,null,new{entity.OperationDate,entity.OperationTime,entity.DeviceCode,entity.BaseCategoryName,entity.WorkGroup,entity.CargoType,entity.Origin,entity.Pella,entity.Destination,entity.Weight,entity.Services,entity.UnitRate,entity.Amount,entity.SourceReference},entity.CreatedAtUtc));
-    await db.SaveChangesAsync();return Results.Created($"/api/operations/weight/{entity.Id}",entity);
+    var (entity,error)=await BuildWeightOperationAsync(input,db);
+    if(error is not null)return Results.BadRequest(error);
+    db.WeightOperations.Add(entity!);await db.SaveChangesAsync();
+    var saved=entity!;
+    db.OperationAuditEntries.Add(OperationAudit.Create("weight",saved.Id,"create",principal.Identity?.Name,null,new{saved.OperationDate,saved.OperationTime,saved.DeviceCode,saved.BaseCategoryName,saved.WorkGroup,saved.CargoType,saved.Origin,saved.Pella,saved.Destination,saved.Weight,saved.Services,saved.UnitRate,saved.Amount,saved.SourceReference},saved.CreatedAtUtc));
+    await db.SaveChangesAsync();return Results.Created($"/api/operations/weight/{saved.Id}",saved);
+});
+api.MapGet("/operations/weight-import-template-xlsx",()=>{
+    using var book=new XLWorkbook();var ws=book.Worksheets.Add("عملیات وزنی");
+    var headers=new[]{"تاریخ","ساعت","کد دستگاه","نوع بار","وزن","مبدأ","پله","مقصد"};
+    for(var i=0;i<headers.Length;i++)ws.Cell(1,i+1).Value=headers[i];
+    ws.Cell(2,1).Value=new DateTime(2026,12,21);ws.Cell(2,1).Style.DateFormat.Format="yyyy/mm/dd";
+    ws.Cell(2,2).Value="08:30";ws.Cell(2,3).Value="کد دستگاه";ws.Cell(2,4).Value="کلینکر";ws.Cell(2,5).Value=25.5m;ws.Cell(2,6).Value="مبدأ نمونه";ws.Cell(2,7).Value="پله نمونه";ws.Cell(2,8).Value="مقصد نمونه";
+    ws.SheetView.FreezeRows(1);ws.Range(1,1,1,8).Style.Font.Bold=true;ws.Columns().AdjustToContents();
+    using var ms=new MemoryStream();book.SaveAs(ms);
+    return Results.File(ms.ToArray(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Arya-Weight-Operations-Import.xlsx");
+});
+api.MapPost("/operations/weight-import-preview-xlsx",async(HttpRequest request,IrpDb db)=>{
+    if(!request.HasFormContentType)return Results.BadRequest(new{message="فرمت ارسال فایل معتبر نیست."});
+    var form=await request.ReadFormAsync();var file=form.Files.GetFile("file");
+    if(file is null||file.Length==0)return Results.BadRequest(new{message="فایل خالی است."});
+    if(file.Length>20*1024*1024)return Results.BadRequest(new{message="حداکثر اندازه فایل ۲۰ مگابایت است."});
+    using var stream=file.OpenReadStream();using var book=new XLWorkbook(stream);var ws=book.Worksheets.FirstOrDefault();
+    if(ws is null)return Results.BadRequest(new{message="کاربرگ یافت نشد."});
+    var headerCells=ws.Row(1).CellsUsed().Select(x=>new{Key=ScaleHeaderKey(x.GetString()),Column=x.Address.ColumnNumber}).Where(x=>!string.IsNullOrWhiteSpace(x.Key)).ToList();
+    var duplicates=headerCells.GroupBy(x=>x.Key,StringComparer.Ordinal).Where(g=>g.Count()>1).Select(g=>g.Key).ToArray();
+    if(duplicates.Length>0)return Results.BadRequest(new{message="عنوان بعضی ستون‌ها تکراری است.",duplicateHeaders=duplicates});
+    var header=headerCells.ToDictionary(x=>x.Key,x=>x.Column,StringComparer.Ordinal);
+    var aliases=new Dictionary<string,string[]>(StringComparer.Ordinal){
+        ["تاریخ"]=["تاریخ","تاریخ عملیات"],["ساعت"]=["ساعت","زمان"],["کد دستگاه"]=["کد دستگاه","کد"],["نوع بار"]=["نوع بار"],["وزن"]=["وزن"],["مبدأ"]=["مبدأ","مبدا"],["پله"]=["پله"],["مقصد"]=["مقصد"]
+    };
+    int? Col(string key)=>aliases[key].Select(ScaleHeaderKey).Where(header.ContainsKey).Select(x=>(int?)header[x]).FirstOrDefault();
+    var missing=aliases.Keys.Where(x=>Col(x) is null).ToArray();if(missing.Length>0)return Results.BadRequest(new{message="ستون‌های الزامی فایل موجود نیست.",missing});
+    var rows=new List<object>();var last=ws.LastRowUsed()?.RowNumber()??1;var ready=0;if(last>10001)return Results.BadRequest(new{message="حداکثر ۱۰ هزار ردیف در هر بار قابل بررسی است."});
+    for(var r=2;r<=last;r++){
+        var errors=new List<string>();var device=ws.Cell(r,Col("کد دستگاه")!.Value).GetString().Trim();var cargo=ws.Cell(r,Col("نوع بار")!.Value).GetString().Trim();
+        var origin=ws.Cell(r,Col("مبدأ")!.Value).GetString().Trim();var pella=ws.Cell(r,Col("پله")!.Value).GetString().Trim();var destination=ws.Cell(r,Col("مقصد")!.Value).GetString().Trim();
+        var dateCell=ws.Cell(r,Col("تاریخ")!.Value);var timeCell=ws.Cell(r,Col("ساعت")!.Value);var weightCell=ws.Cell(r,Col("وزن")!.Value);
+        DateOnly date=default;TimeOnly time=default;decimal weight=0;
+        if(!TryParseWeightExcelDate(dateCell,out date))errors.Add("تاریخ نامعتبر یا خالی است.");
+        if(!TryParseWeightExcelTime(timeCell,out time))errors.Add("ساعت نامعتبر یا خالی است.");
+        var weightText=NormalizeExcelDigits(weightCell.GetString().Trim());
+        if(!weightCell.TryGetValue<decimal>(out weight)&&!decimal.TryParse(weightText,NumberStyles.Number,CultureInfo.InvariantCulture,out weight))errors.Add("وزن عددی معتبر نیست.");
+        if(string.IsNullOrWhiteSpace(device))errors.Add("کد دستگاه خالی است.");if(string.IsNullOrWhiteSpace(cargo))errors.Add("نوع بار خالی است.");if(string.IsNullOrWhiteSpace(origin))errors.Add("مبدأ خالی است.");if(string.IsNullOrWhiteSpace(pella))errors.Add("پله خالی است.");if(string.IsNullOrWhiteSpace(destination))errors.Add("مقصد خالی است.");
+        WeightOperation? operation=null;
+        if(errors.Count==0){var input=new WeightInput(date,device,cargo,weight,1,"EXCEL_IMPORT",time,cargo,origin,pella,destination);var built=await BuildWeightOperationAsync(input,db);operation=built.Operation;if(built.Error is not null)errors.Add(built.Error);}
+        if(errors.Count==0)ready++;
+        rows.Add(new{rowNumber=r,operationDate=date==default?"":date.ToString("yyyy-MM-dd"),operationTime=time.ToString("HH:mm"),deviceCode=device,cargoType=cargo,weight,origin,pella,destination,baseCategoryName=operation?.BaseCategoryName??"",amount=operation?.Amount??0m,errors,canImport=errors.Count==0});
+    }
+    return Results.Ok(new{total=rows.Count,ready,rows});
+}).DisableAntiforgery();
+api.MapPost("/operations/weight-import-finalize",async(WeightExcelImportFinalizeInput input,IrpDb db,ClaimsPrincipal principal)=>{
+    if(input.Rows is null||input.Rows.Count==0)return Results.BadRequest("ردیفی برای ثبت وجود ندارد.");if(input.Rows.Count>10000)return Results.BadRequest("حداکثر ۱۰ هزار ردیف در هر بار قابل ثبت است.");
+    var operations=new List<WeightOperation>(input.Rows.Count);
+    foreach(var row in input.Rows){var weightInput=new WeightInput(row.OperationDate,row.DeviceCode,row.CargoType,row.Weight,1,"EXCEL_IMPORT",row.OperationTime,row.CargoType,row.Origin,row.Pella,row.Destination);var built=await BuildWeightOperationAsync(weightInput,db);if(built.Error is not null)return Results.BadRequest($"ردیف {row.RowNumber}: {built.Error}");operations.Add(built.Operation!);}
+    await using var tx=await db.Database.BeginTransactionAsync();db.WeightOperations.AddRange(operations);await db.SaveChangesAsync();
+    foreach(var entity in operations)db.OperationAuditEntries.Add(OperationAudit.Create("weight",entity.Id,"create",principal.Identity?.Name,null,new{entity.OperationDate,entity.OperationTime,entity.DeviceCode,entity.BaseCategoryName,entity.WorkGroup,entity.CargoType,entity.Origin,entity.Pella,entity.Destination,entity.Weight,entity.Services,entity.UnitRate,entity.Amount,entity.SourceReference},entity.CreatedAtUtc));
+    await db.SaveChangesAsync();await tx.CommitAsync();return Results.Ok(new{imported=operations.Count,totalWeight=operations.Sum(x=>x.Weight),totalAmount=operations.Sum(x=>x.Amount)});
 });
 api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.WeightOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
@@ -1304,180 +1383,6 @@ api.MapPost("/base-mappings", async (BaseMappingInput input, IrpDb db) => {
     await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/base-mappings/{id:int}",async(int id,IrpDb db)=>{var x=await db.BaseMappings.FindAsync(id);if(x is null)return Results.NotFound();db.BaseMappings.Remove(x);await db.SaveChangesAsync();return Results.NoContent();});
-api.MapPost("/import/scale-preview-xlsx", async (HttpRequest request, IrpDb db) =>
-{
-    if (!request.HasFormContentType) return Results.BadRequest("فرمت ارسال فایل معتبر نیست.");
-    var form = await request.ReadFormAsync();
-    var file = form.Files.GetFile("file");
-    if (file is null || file.Length == 0) return Results.BadRequest("فایل خالی است.");
-    if (file.Length > 20 * 1024 * 1024) return Results.BadRequest("حداکثر اندازه فایل ۲۰ مگابایت است.");
-    using var stream = file.OpenReadStream();
-    using var book = new XLWorkbook(stream);
-    var ws = book.Worksheets.FirstOrDefault();
-    if (ws is null) return Results.BadRequest("کاربرگ یافت نشد.");
-    var headerCells = ws.Row(1).CellsUsed()
-        .Select(x => new { Key = ScaleHeaderKey(x.GetString()), Column = x.Address.ColumnNumber })
-        .Where(x => !string.IsNullOrWhiteSpace(x.Key))
-        .ToList();
-    var duplicateHeaders = headerCells
-        .GroupBy(x => x.Key, StringComparer.Ordinal)
-        .Where(group => group.Count() > 1)
-        .Select(group => group.Key)
-        .ToArray();
-    if (duplicateHeaders.Length > 0)
-        return Results.BadRequest(new
-        {
-            message = "در سطر عنوان فایل، نام بعضی ستون‌ها تکراری است. عنوان ستون‌ها را یکتا کنید.",
-            duplicateHeaders
-        });
-    if (headerCells.Count == 0)
-        return Results.BadRequest("عنوان ستون‌ها در سطر اول فایل پیدا نشد.");
-    var header = headerCells.ToDictionary(x => x.Key, x => x.Column, StringComparer.Ordinal);
-    var aliases = new Dictionary<string, string[]>(StringComparer.Ordinal)
-    {
-        ["نوع بار"] = ["نوع بار"], ["مبدأ"] = ["مبدأ", "مبدا"], ["مقصد"] = ["مقصد"], ["وزن"] = ["وزن"], ["ساعت"] = ["ساعت"],
-        ["تاریخ"] = ["تاریخ"], ["پلاک"] = ["پلاک", "پلاک خودرو"],
-        ["پله"] = ["پله"], ["بارگیری"] = ["بارگیری", "دستگاه بارگیری", "دستگاه بارکننده"]
-    };
-    int? Col(string key) => aliases[key].Select(ScaleHeaderKey).Where(header.ContainsKey).Select(x => (int?)header[x]).FirstOrDefault();
-    var required = new[] { "نوع بار", "مبدأ", "مقصد", "وزن", "ساعت", "تاریخ", "پلاک" };
-    var missing = required.Where(x => Col(x) is null).ToArray();
-    if (missing.Length > 0) return Results.BadRequest(new { message = "ستون‌های الزامی فایل موجود نیست.", missing });
-    var maps = await db.BaseMappings.AsNoTracking().ToDictionaryAsync(x => x.MatchKey, x => x);
-    var activePellas = await db.Pellas.AsNoTracking().Where(x=>x.IsActive).Select(x=>x.Name).ToListAsync();
-    var activeCategories = await db.BaseCategories.AsNoTracking().Where(x=>x.IsActive).ToDictionaryAsync(x=>x.Id,x=>x.Name);
-    var activeDevices = await db.Devices.AsNoTracking().Where(x => x.IsActive).ToListAsync();
-    var activeLoaders = activeDevices.Where(x=>string.Equals(x.WorkRole?.Trim(),"بارکننده",StringComparison.Ordinal)).ToList();
-    var plates = activeDevices.Where(x => string.Equals(x.WorkRole?.Trim(),"بارگیرنده",StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(x.LicensePlateNormalized))
-        .GroupBy(x => x.LicensePlateNormalized!).ToDictionary(x => x.Key, x => x.First().Code);
-    var rows = new List<object>();
-    var newlyDiscovered = new Dictionary<string, BaseMapping>(StringComparer.Ordinal);
-    var last = ws.LastRowUsed()?.RowNumber() ?? 1;
-    var ready = 0;
-    for (var r = 2; r <= last; r++)
-    {
-        var cargo = ws.Cell(r, Col("نوع بار")!.Value).GetString().Trim();
-        var origin = ws.Cell(r, Col("مبدأ")!.Value).GetString().Trim();
-        var destination = ws.Cell(r, Col("مقصد")!.Value).GetString().Trim();
-        var dateCell = ws.Cell(r, Col("تاریخ")!.Value);
-        var timeCell = ws.Cell(r, Col("ساعت")!.Value);
-        var plate = ws.Cell(r, Col("پلاک")!.Value).GetString().Trim();
-        var pella = Col("پله") is int pc ? ws.Cell(r, pc).GetString().Trim() : "";
-        var loader = Col("بارگیری") is int lc ? ws.Cell(r, lc).GetString().Trim() : "";
-        decimal weight = 0; DateOnly date = default; TimeOnly time = default;
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(cargo)) errors.Add("نوع بار خالی است.");
-        if (string.IsNullOrWhiteSpace(origin)) errors.Add("مبدأ خالی است.");
-        if (string.IsNullOrWhiteSpace(destination)) errors.Add("مقصد خالی است.");
-        if (dateCell.TryGetValue<DateTime>(out var dt)) date = DateOnly.FromDateTime(dt);
-        else if (!DateOnly.TryParse(dateCell.GetString().Trim(), out date)) errors.Add("تاریخ نامعتبر یا خالی است.");
-        if (timeCell.TryGetValue<DateTime>(out var tm)) time = TimeOnly.FromDateTime(tm);
-        else if (!TimeOnly.TryParse(timeCell.GetString().Trim(), out time)) errors.Add("ساعت نامعتبر یا خالی است.");
-        if (!ws.Cell(r, Col("وزن")!.Value).TryGetValue<decimal>(out weight) || weight <= 0) errors.Add("وزن باید بزرگ‌تر از صفر باشد.");
-        if (string.IsNullOrWhiteSpace(plate)) errors.Add("پلاک خالی است.");
-        var carrier = plates.GetValueOrDefault(DevicePlateNormalizer.Normalize(plate)) ?? "";
-        if (!string.IsNullOrWhiteSpace(plate) && string.IsNullOrWhiteSpace(carrier)) errors.Add("پلاک در دستگاه‌ها ثبت نشده است.");
-        var loaderDevice = activeLoaders.FirstOrDefault(x => x.Code == loader || x.Name == loader);
-        if (!string.IsNullOrWhiteSpace(loader) && loaderDevice is null) errors.Add("دستگاه بارگیری باید فعال و دارای نقش بارکننده باشد.");
-        if (loaderDevice is not null) loader = loaderDevice.Code;
-        if (string.IsNullOrWhiteSpace(pella)) errors.Add("انتخاب پله برای تعیین دسته‌بندی الزامی است.");
-        else if (!activePellas.Contains(pella,StringComparer.Ordinal)) errors.Add("پله انتخاب‌شده در فهرست پله‌های فعال وجود ندارد؛ پله را اصلاح کنید.");
-        var mapping = string.IsNullOrWhiteSpace(pella) || string.IsNullOrWhiteSpace(origin) || string.IsNullOrWhiteSpace(destination) ? null : maps.GetValueOrDefault(ScaleMatchKey(cargo,origin,pella,destination));
-        var categoryName = mapping?.BaseCategoryId is int mappedId && activeCategories.TryGetValue(mappedId,out var mappedName) ? mappedName : "";
-        if (!string.IsNullOrWhiteSpace(cargo) && !string.IsNullOrWhiteSpace(origin) && !string.IsNullOrWhiteSpace(pella) && !string.IsNullOrWhiteSpace(destination) && activePellas.Contains(pella,StringComparer.Ordinal) && mapping is null)
-        {
-            errors.Add("برای این ترکیب مشخصات، دسته‌بندی تعریف نشده است؛ آن را در بخش دسته‌بندی‌ها ثبت کنید.");
-            var key=ScaleMatchKey(cargo,origin,pella,destination);
-            if(!newlyDiscovered.ContainsKey(key))
-                newlyDiscovered[key]=new BaseMapping{CargoType=cargo,Origin=origin,Pella=pella,Destination=destination,MatchKey=key,BaseName="",BaseCategoryId=null};
-        }
-        if (mapping is not null && string.IsNullOrWhiteSpace(categoryName))
-            errors.Add("برای این ترکیب مشخصات، دسته‌بندی فعال تخصیص نیافته است.");
-        if (errors.Count == 0) ready++;
-        rows.Add(new { row = r, service = r - 1, cargoType = cargo, origin, destination, weight, operationTime = time.ToString("HH:mm:ss"),
-            operationDate = date == default ? "" : date.ToString("yyyy-MM-dd"), vehiclePlate = plate, pella,
-            loadingDeviceCode = loader, baseCategoryName = categoryName, carrierDeviceCode = carrier, errors, canImport = errors.Count == 0 });
-    }
-    if(newlyDiscovered.Count>0)
-    {
-        var discoveredKeys=newlyDiscovered.Keys.ToArray();
-        var existingKeys=await db.BaseMappings.AsNoTracking().Where(x=>discoveredKeys.Contains(x.MatchKey)).Select(x=>x.MatchKey).ToListAsync();
-        var existingSet=existingKeys.ToHashSet(StringComparer.Ordinal);
-        var additions=newlyDiscovered.Where(x=>!existingSet.Contains(x.Key)).Select(x=>x.Value).ToList();
-        if(additions.Count>0){db.BaseMappings.AddRange(additions);await db.SaveChangesAsync();}
-    }
-    return Results.Ok(new { total = rows.Count, ready, rows,
-        devices = activeLoaders.Select(x => new { code = x.Code, name = x.Name, workRole = x.WorkRole, type = x.Type }), pellas = activePellas });
-}).DisableAntiforgery();
-
-api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, IrpDb db) =>
-{
-    if (input.Rows is null || input.Rows.Count == 0) return Results.BadRequest("ردیفی برای ثبت وجود ندارد.");
-    if (input.Rows.Count > 10000) return Results.BadRequest("حداکثر ۱۰ هزار ردیف در هر بار قابل ثبت است.");
-    var settings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
-    var maps = await db.BaseMappings.AsNoTracking().ToDictionaryAsync(x => x.MatchKey, x => x);
-    var activePellas = await db.Pellas.AsNoTracking().Where(x=>x.IsActive).Select(x=>x.Name).ToListAsync();
-    var carrierCodes = input.Rows.Select(x => x.CarrierDeviceCode).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-    var loaderCodes = input.Rows.Select(x => x.LoadingDeviceCode).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToArray();
-    var devices = await db.Devices.Include(x => x.Contractor).Where(x => x.IsActive && (carrierCodes.Contains(x.Code) || loaderCodes.Contains(x.Code))).ToDictionaryAsync(x => x.Code);
-    var raw = new List<RawScaleRecord>();
-    foreach (var row in input.Rows)
-    {
-        if (string.IsNullOrWhiteSpace(row.CargoType) || string.IsNullOrWhiteSpace(row.VehiclePlate) || row.Weight <= 0)
-            return Results.BadRequest("نوع بار، وزن و پلاک برای تمام ردیف‌ها الزامی است.");
-        if (row.OperationDate == default || row.OperationTime == default)
-            return Results.BadRequest("تاریخ و ساعت برای تمام ردیف‌ها الزامی است.");
-        if (!devices.TryGetValue(row.CarrierDeviceCode, out var carrier)) return Results.BadRequest($"دستگاه متناظر با پلاک {row.VehiclePlate} فعال نیست.");
-        if (!string.Equals(carrier.WorkRole?.Trim(),"بارگیرنده",StringComparison.Ordinal)) return Results.BadRequest($"دستگاه {carrier.Code} نقش بارگیرنده ندارد.");
-        if (carrier.LicensePlateNormalized != DevicePlateNormalizer.Normalize(row.VehiclePlate)) return Results.BadRequest($"پلاک {row.VehiclePlate} با دستگاه تطبیق ندارد.");
-        if (!string.IsNullOrWhiteSpace(row.LoadingDeviceCode) && (!devices.TryGetValue(row.LoadingDeviceCode,out var loader) || !string.Equals(loader.WorkRole?.Trim(),"بارکننده",StringComparison.Ordinal))) return Results.BadRequest($"دستگاه بارگیری {row.LoadingDeviceCode} باید فعال و دارای نقش بارکننده باشد.");
-        if (carrier.Contractor is not null && !await ContractorAllowsOperationAsync(db, carrier.Contractor, row.OperationDate))
-            return Results.BadRequest($"پیمانکار دستگاه {carrier.Code} در تاریخ عملیات مجاز نیست.");
-        if (string.IsNullOrWhiteSpace(row.Origin) || string.IsNullOrWhiteSpace(row.Destination)) return Results.BadRequest($"برای نوع بار {row.CargoType}، مبدأ و مقصد الزامی هستند؛ ثبت انجام نشد.");
-        if (string.IsNullOrWhiteSpace(row.Pella)) return Results.BadRequest($"برای نوع بار {row.CargoType} انتخاب پله الزامی است؛ ثبت انجام نشد.");
-        if (!activePellas.Contains(row.Pella.Trim(),StringComparer.Ordinal)) return Results.BadRequest($"پله {row.Pella} ثبت نشده یا غیرفعال است؛ مقدار پله را اصلاح کنید.");
-        var mapping = maps.GetValueOrDefault(ScaleMatchKey(row.CargoType,row.Origin ?? "",row.Pella ?? "",row.Destination ?? ""));
-        if (mapping?.BaseCategoryId is not int categoryId) return Results.BadRequest($"برای ترکیب نوع بار «{row.CargoType}»، مبدأ «{row.Origin}»، پله «{row.Pella}» و مقصد «{row.Destination}» دسته‌بندی تعیین نشده است.");
-        var baseCategoryName = await db.BaseCategories.Where(c=>c.Id==categoryId&&c.IsActive).Select(c=>c.Name).FirstOrDefaultAsync() ?? "";
-        if (string.IsNullOrWhiteSpace(baseCategoryName)) return Results.BadRequest("دسته‌بندی تخصیص‌یافته غیرفعال است.");
-        raw.Add(new RawScaleRecord
-        {
-            ServiceNumber = row.ServiceNumber, CargoType = row.CargoType.Trim(), OperationDate = row.OperationDate,
-            OperationTime = row.OperationTime, Weight = row.Weight, VehiclePlate = row.VehiclePlate.Trim(), Origin = row.Origin?.Trim() ?? "",
-            VehiclePlateNormalized = DevicePlateNormalizer.Normalize(row.VehiclePlate), Pella = row.Pella?.Trim() ?? "", Destination = row.Destination?.Trim() ?? "",
-            BaseName = "", BaseCategoryName = baseCategoryName, CarrierDeviceCode = carrier.Code, LoadingDeviceCode = row.LoadingDeviceCode?.Trim() ?? ""
-        });
-    }
-    var grouped = raw.Select(x => new {
-        x.OperationDate, DeviceCode = x.CarrierDeviceCode, x.CargoType, x.Origin, x.Pella, x.Destination, x.BaseCategoryName, x.LoadingDeviceCode,
-        Weight = settings.WeightUnit == "kg" ? x.Weight / 1000m : x.Weight
-    }).GroupBy(x => new { x.OperationDate, x.DeviceCode, x.CargoType, x.Origin, x.Pella, x.Destination, x.BaseCategoryName, x.LoadingDeviceCode });
-    var operations = new List<WeightOperation>();
-    foreach (var group in grouped)
-    {
-        var carrier = await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Code == group.Key.DeviceCode);
-        var loader = string.IsNullOrWhiteSpace(group.Key.LoadingDeviceCode) ? null : await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Code == group.Key.LoadingDeviceCode);
-        var carrierRate = await FindCategoryRateAsync(db, group.Key.OperationDate, group.Key.BaseCategoryName, carrier?.WorkRole ?? "بارگیرنده", group.Key.DeviceCode);
-        var loaderRate = loader is null ? null : await FindCategoryRateAsync(db, group.Key.OperationDate, group.Key.BaseCategoryName, loader.WorkRole, loader.Code);
-        if (carrierRate is null) return Results.BadRequest($"تعرفه دسته‌بندی «{group.Key.BaseCategoryName}» برای دستگاه بارگیرنده «{group.Key.DeviceCode}» ثبت نشده است.");
-        if (loader is not null && loaderRate is null) return Results.BadRequest($"تعرفه دسته‌بندی «{group.Key.BaseCategoryName}» برای دستگاه بارکننده «{loader.Code}» ثبت نشده است.");
-        var totalWeight = group.Sum(x => x.Weight);
-        var carrierAmount = totalWeight * carrierRate.Amount;
-        var loaderAmount = totalWeight * (loaderRate?.Amount ?? 0m);
-        operations.Add(new WeightOperation {
-            OperationDate = group.Key.OperationDate, DeviceCode = group.Key.DeviceCode, LoadingDeviceCode = group.Key.LoadingDeviceCode,
-            BaseName = "", BaseCategoryName = group.Key.BaseCategoryName, WorkGroup = group.Key.CargoType, CargoType = group.Key.CargoType,
-            Origin = group.Key.Origin, Pella = group.Key.Pella, Destination = group.Key.Destination, Weight = totalWeight, Services = group.Count(),
-            UnitRate = carrierRate.Amount, LoadingUnitRate = loaderRate?.Amount ?? 0m, LoadingAmount = loaderAmount,
-            Amount = carrierAmount + loaderAmount, SourceReference = "SCALE_IMPORT"
-        });
-    }
-    db.RawScaleRecords.AddRange(raw);
-    db.WeightOperations.AddRange(operations);
-    await db.SaveChangesAsync();
-    return Results.Ok(new { imported = raw.Count, totalWeight = raw.Sum(x => x.Weight), totalServices = raw.Count, summaries = operations.Count });
-}).DisableAntiforgery();
-api.MapGet("/import/weight-template-xlsx",()=>{using var book=new XLWorkbook();var ws=book.Worksheets.Add("اطلاعات باسکول");var headers=new[]{"نوع بار","وزن","ساعت","تاریخ","پلاک","مبدأ","پله","مقصد","بارگیری"};for(int i=0;i<headers.Length;i++)ws.Cell(1,i+1).Value=headers[i];ws.Cell(2,1).Value="کلینکر";ws.Cell(2,2).Value=0;ws.Cell(2,3).Value="08:30:00";ws.Cell(2,4).Value="2026-12-08";ws.Cell(2,5).Value="12 ب 345 ایران 67";ws.Cell(2,6).Value="مبدأ نمونه";ws.Cell(2,7).Value="پله آزمایشی ۱";ws.Cell(2,8).Value="مقصد نمونه";ws.Columns().AdjustToContents();using var ms=new MemoryStream();book.SaveAs(ms);return Results.File(ms.ToArray(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","IRP-Scale-Import-Template.xlsx");});
 api.MapGet("/export/weight-xlsx", async (DateOnly? from, DateOnly? to, IrpDb db) => {
     var q = db.WeightOperations.AsNoTracking();
     if (from is not null) q = q.Where(x => x.OperationDate >= from);

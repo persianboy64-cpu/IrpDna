@@ -15,6 +15,8 @@ public sealed record DeviceInput(string Code, string? Name, string Type, string 
 public sealed record DeviceStatusInput(bool IsActive);
 public sealed record RateInput(DateOnly EffectiveDate, string IdentifierType, string IdentifierValue, string DeviceCode, string RateType, decimal RegularHours, decimal Amount);
 public sealed record WeightInput(DateOnly OperationDate, string DeviceCode, string WorkGroup, decimal Weight, int Services, string? SourceReference = null, TimeOnly? OperationTime = null, string? CargoType = null, string? Origin = null, string? Pella = null, string? Destination = null);
+public sealed record WeightExcelImportRow(int RowNumber, DateOnly OperationDate, TimeOnly OperationTime, string DeviceCode, string CargoType, decimal Weight, string Origin, string Pella, string Destination);
+public sealed record WeightExcelImportFinalizeInput(List<WeightExcelImportRow> Rows);
 public sealed record HoursInput(DateOnly OperationDate, string DeviceCode, decimal RegularHours, decimal OvertimeHours, TimeOnly? StartTime = null, TimeOnly? EndTime = null, decimal BreakHours = 0, string? WorkType = null, bool IsApproved = false, string? Notes = null);
 public sealed record FuelInput(DateOnly OperationDate, string DeviceCode, decimal Purchase, decimal Consumption, string FuelType = "سوخت دولتی از شرکت نفت");
 public sealed record FuelPurchaseInput(DateOnly OperationDate, string FuelType, decimal Quantity, decimal UnitPrice, string? Supplier = null, string? InvoiceNumber = null, string? Notes = null);
