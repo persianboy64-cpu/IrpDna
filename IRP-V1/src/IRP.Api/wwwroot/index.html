@@ -2578,7 +2578,7 @@ function applyDashboardChartSettings(key){
  if(key==='fuel'){const unit=panel.querySelector('.arya-gauge small');if(unit)unit.textContent=cfg.valueLabel||'لیتر مصرف';}
  const height=Math.max(150,Math.min(360,Number(cfg.height)||220));
  panel.style.setProperty('--arya-chart-height',height+'px');panel.style.setProperty('--arya-chart-color',dashboardChartPalette(key)[0]);
- panel.dataset.chartType=cfg.type;const chart=$(ids[key]);if(chart){chart.classList.toggle('arya-chart-hide-values',!cfg.showValues);chart.classList.toggle('arya-chart-hide-legend',!cfg.showLegend);chart.style.minHeight=height+'px';}
+ panel.dataset.chartType=cfg.type;const chart=$(ids[key]);if(chart){chart.classList.toggle('arya-chart-hide-values',!cfg.showValues);chart.classList.toggle('arya-chart-hide-legend',!cfg.showLegend);chart.style.height=height+'px';chart.style.minHeight=height+'px';}
  if(key==='fuel')panel.classList.toggle('arya-fuel-summary-mode',cfg.type==='summary');
 }
 function applyAllDashboardChartSettings(){Object.keys(dashboardChartDefinitions).forEach(applyDashboardChartSettings);}
