@@ -83,3 +83,40 @@ assert.ok(bootFunction.indexOf('initDashboardFilters();') >= 0 && bootFunction.i
 assert.ok(bootFunction.includes('initDashboardFilters(true)'), 'dashboard filters must be refreshed after available periods are loaded');
 
 console.log('Dashboard refresh and filter regression tests passed.');
+
+
+const timeInputs = [...html.matchAll(/<input\\b[^>]*data-time-entry="true"[^>]*>/g)].map(match => match[0]);
+assert.equal(timeInputs.length, 3, 'all operation time fields must be present');
+assert.ok(timeInputs.every(input => /\\btype="time"/.test(input)), 'operation time fields must use the native Windows/browser time input');
+assert.ok(html.includes("if(!control||control.type==='time'||control.dataset.timePickerReady"), 'native time inputs must not receive the custom picker overlay');
+const timeParserStart = html.indexOf('function normalizeTimeDigits(value){');
+const timeParserEnd = html.indexOf('\\nfunction formatTimeEntry', timeParserStart);
+assert.ok(timeParserStart >= 0 && timeParserEnd > timeParserStart, 'native time parser functions must exist');
+vm.runInContext(`
+${html.slice(timeParserStart, timeParserEnd)}
+result = [parseTimeEntry('08:30'), parseTimeEntry('۰۰:۰۰')];
+try { parseTimeEntry('25:00'); result.push('invalid-time-accepted'); } catch { result.push('invalid-time-rejected'); }
+`, sandbox);
+assert.deepEqual(JSON.parse(JSON.stringify(sandbox.result)), ['08:30:00', '00:00:00', 'invalid-time-rejected'], 'native time values must parse correctly, including midnight');
+
+const numericHelperStart = html.indexOf('function adjustNumericValue(');
+const numericHelperEnd = html.indexOf('\\nfunction attachNumberControl', numericHelperStart);
+assert.ok(numericHelperStart >= 0 && numericHelperEnd > numericHelperStart, 'integer numeric step helper must exist');
+vm.runInContext(`
+${html.slice(numericHelperStart, numericHelperEnd)}
+result = [adjustNumericValue('12.75', 1), adjustNumericValue('12.75', -1), adjustNumericValue('', 1), adjustNumericValue('99', 1, 0, 99)];
+`, sandbox);
+assert.deepEqual(JSON.parse(JSON.stringify(sandbox.result)), [13.75, 11.75, 1, 99], 'numeric arrows must move by exactly one whole unit while preserving decimals and respecting bounds');
+assert.ok(html.includes('up.addEventListener(\'click\',()=>bump(1))') && html.includes('down.addEventListener(\'click\',()=>bump(-1))'), 'numeric arrows must use the whole-unit stepper');
+assert.ok(html.includes('function updateClearButton(control,button){const has=Boolean(String(control.value||\'\').trim());button.disabled=!has'), 'clear buttons must be disabled until their control has a value');
+assert.ok(html.includes('clear.disabled=!has'), 'numeric clear button must be disabled when empty');
+
+const universalControlStyleStart = html.lastIndexOf('<style id="arya-universal-control-contract-v2">');
+const universalControlStyleEnd = html.indexOf('</style>', universalControlStyleStart);
+assert.ok(universalControlStyleStart >= 0 && universalControlStyleEnd > universalControlStyleStart, 'one final universal control style contract must exist');
+const universalControlStyle = html.slice(universalControlStyleStart, universalControlStyleEnd);
+assert.ok(universalControlStyle.includes('border-radius:var(--arya-action-radius)!important'), 'all clear/calendar action buttons must use the same rounded-square style');
+assert.ok(universalControlStyle.includes('border-radius:0!important'), 'numeric up/down buttons must remain square-cornered');
+assert.ok(universalControlStyle.includes('align-items:center!important;justify-content:center!important'), 'numeric up/down buttons must be centered inside their stepper');
+assert.ok(html.includes('class AryaInputControl') && html.includes('static enhanceTree(root=document)'), 'the shared control enhancer must apply to all form fields');
+console.log('Universal input control regression tests passed.');
