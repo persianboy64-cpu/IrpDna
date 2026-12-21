@@ -50,7 +50,7 @@ assert.deepEqual(ranges, [
 console.log('Dashboard Jalali-to-Gregorian range regression tests passed:', ranges);
 
 const dateFmtStart = html.indexOf('const dateFmt=');
-const dateFmtEnd = html.indexOf('\\nconst dateLocale=', dateFmtStart);
+const dateFmtEnd = html.indexOf('\nconst dateLocale=', dateFmtStart);
 assert.ok(dateFmtStart >= 0 && dateFmtEnd > dateFmtStart, 'safe date formatter must exist');
 const dateFmtSource = html.slice(dateFmtStart, dateFmtEnd);
 vm.runInContext(`
