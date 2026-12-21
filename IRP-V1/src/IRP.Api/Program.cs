@@ -220,6 +220,9 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "RegularRate" numeric(18,2) NOT NULL DEFAULT 0;
         ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "OvertimeRate" numeric(18,2) NOT NULL DEFAULT 0;
         ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "TotalHours" numeric(10,2) NOT NULL DEFAULT 0;
+        ALTER TABLE "WeightOperations" ADD COLUMN IF NOT EXISTS "LoadingUnitRate" numeric(18,2) NOT NULL DEFAULT 0;
+        ALTER TABLE "WeightOperations" ADD COLUMN IF NOT EXISTS "LoadingAmount" numeric(18,2) NOT NULL DEFAULT 0;
+
         UPDATE "HourOperations" SET "TotalHours" = "RegularHours" + "OvertimeHours" WHERE "TotalHours" = 0;
 
         CREATE INDEX IF NOT EXISTS "IX_Rates_IdentifierType_IdentifierValue_EffectiveDate" ON "Rates" ("IdentifierType","IdentifierValue","EffectiveDate");
@@ -758,6 +761,13 @@ static string? ValidateRateInput(RateInput input)
     if (input.IdentifierType == "دسته‌بندی" && input.RegularHours != 0) return "ساعت موظفی فقط برای تعرفه‌های ساعتی قابل ثبت است.";
     return null;
 }
+static async Task<Rate?> FindCategoryRateAsync(IrpDb db, DateOnly date, string category, string role, string deviceCode)
+{
+    if (string.IsNullOrWhiteSpace(category) || role is not ("بارکننده" or "بارگیرنده")) return null;
+    return await db.Rates.AsNoTracking().Where(x => x.EffectiveDate <= date && x.IdentifierType == "دسته‌بندی" &&
+        x.IdentifierValue == category && x.RateType == role && (x.DeviceCode == deviceCode || x.DeviceCode == ""))
+        .OrderByDescending(x => x.DeviceCode == deviceCode).ThenByDescending(x => x.EffectiveDate).FirstOrDefaultAsync();
+}
 static async Task<IResult> SaveRateAsync(RateInput input, int? id, IrpDb db)
 {
     var error = ValidateRateInput(input);
@@ -804,7 +814,9 @@ api.MapPost("/operations/weight", async (WeightInput input, IrpDb db, ClaimsPrin
     var resolvedBaseName = !string.IsNullOrWhiteSpace(input.BaseName) ? input.BaseName.Trim() : mapping?.BaseName ?? input.CargoType?.Trim() ?? "";
     if (input.Weight < 0 || input.Services < 0 || (string.IsNullOrWhiteSpace(mappedCategory) && string.IsNullOrWhiteSpace(resolvedBaseName))) return Results.BadRequest("وزن، خدمات یا دسته‌بندی معتبر نیست.");
     if (!string.IsNullOrWhiteSpace(mappedCategory) && !await db.BaseCategories.AnyAsync(x => x.Name == mappedCategory && x.IsActive)) return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
-    var rate = await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
+    var rate = await FindCategoryRateAsync(db, input.OperationDate, mappedCategory, device.WorkRole, device.Code);
+    if (!string.IsNullOrWhiteSpace(mappedCategory) && rate is null) return Results.BadRequest($"تعرفه دسته‌بندی «{mappedCategory}» برای نقش «{device.WorkRole}» و دستگاه «{device.Code}» ثبت نشده است.");
+    rate ??= await db.Rates.Where(x => x.EffectiveDate <= input.OperationDate && x.RateType == "وزنی" && (x.DeviceCode == input.DeviceCode || x.DeviceCode == "")).OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
     var unitRate = rate?.Amount ?? 0m;
     var companySettings = await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1);
     var storedWeight = companySettings.WeightUnit == "kg" ? input.Weight / 1000m : input.Weight;
@@ -827,7 +839,9 @@ api.MapPut("/operations/weight/{id:long}", async (long id, WeightInput input, Ir
     var resolvedBaseName=!string.IsNullOrWhiteSpace(input.BaseName)?input.BaseName.Trim():mapping?.BaseName??input.CargoType?.Trim()??"";
     if(input.Weight<0||input.Services<0||(string.IsNullOrWhiteSpace(mappedCategory)&&string.IsNullOrWhiteSpace(resolvedBaseName)))return Results.BadRequest("اطلاعات عملیات معتبر نیست.");
     if(!string.IsNullOrWhiteSpace(mappedCategory)&&!await db.BaseCategories.AnyAsync(x=>x.Name==mappedCategory&&x.IsActive))return Results.BadRequest("دسته‌بندی انتخاب‌شده فعال نیست.");
-    var rate=await db.Rates.Where(x=>x.EffectiveDate<=input.OperationDate&&x.RateType=="وزنی"&&(x.DeviceCode==input.DeviceCode||x.DeviceCode=="")).OrderByDescending(x=>x.EffectiveDate).ThenByDescending(x=>x.DeviceCode!="").FirstOrDefaultAsync();
+    var rate=await FindCategoryRateAsync(db,input.OperationDate,mappedCategory,device.WorkRole,device.Code);
+    if(!string.IsNullOrWhiteSpace(mappedCategory)&&rate is null)return Results.BadRequest($"تعرفه دسته‌بندی «{mappedCategory}» برای نقش «{device.WorkRole}» و دستگاه «{device.Code}» ثبت نشده است.");
+    rate??=await db.Rates.Where(x=>x.EffectiveDate<=input.OperationDate&&x.RateType=="وزنی"&&(x.DeviceCode==input.DeviceCode||x.DeviceCode=="")).OrderByDescending(x=>x.EffectiveDate).ThenByDescending(x=>x.DeviceCode!="").FirstOrDefaultAsync();
     var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);
     var weight=settings.WeightUnit=="kg"?input.Weight/1000m:input.Weight;
     entity.OperationDate=input.OperationDate;entity.OperationTime=input.OperationTime;entity.DeviceCode=input.DeviceCode;entity.BaseName=string.IsNullOrWhiteSpace(mappedCategory)?resolvedBaseName:"";entity.BaseCategoryName=mappedCategory;entity.WorkGroup=input.WorkGroup?.Trim()??"";entity.CargoType=input.CargoType?.Trim()??"";entity.Origin=input.Origin?.Trim()??"";entity.Pella=input.Pella?.Trim()??"";entity.Destination=input.Destination?.Trim()??"";entity.Weight=weight;entity.Services=input.Services;entity.UnitRate=rate?.Amount??0m;entity.Amount=weight*entity.UnitRate;entity.SourceReference=input.SourceReference;
@@ -1384,14 +1398,20 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
     var operations = new List<WeightOperation>();
     foreach (var group in grouped)
     {
-        var rate = await db.Rates.Where(x => x.EffectiveDate <= group.Key.OperationDate && x.RateType == "وزنی" &&
-            (x.DeviceCode == group.Key.DeviceCode || x.DeviceCode == ""))
-            .OrderByDescending(x => x.EffectiveDate).ThenByDescending(x => x.DeviceCode != "").FirstOrDefaultAsync();
+        var carrier = await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Code == group.Key.DeviceCode);
+        var loader = string.IsNullOrWhiteSpace(group.Key.LoadingDeviceCode) ? null : await db.Devices.AsNoTracking().FirstOrDefaultAsync(x => x.Code == group.Key.LoadingDeviceCode);
+        var carrierRate = await FindCategoryRateAsync(db, group.Key.OperationDate, group.Key.BaseCategoryName, carrier?.WorkRole ?? "بارگیرنده", group.Key.DeviceCode);
+        var loaderRate = loader is null ? null : await FindCategoryRateAsync(db, group.Key.OperationDate, group.Key.BaseCategoryName, loader.WorkRole, loader.Code);
+        if (carrierRate is null) return Results.BadRequest($"تعرفه دسته‌بندی «{group.Key.BaseCategoryName}» برای دستگاه بارگیرنده «{group.Key.DeviceCode}» ثبت نشده است.");
+        if (loader is not null && loaderRate is null) return Results.BadRequest($"تعرفه دسته‌بندی «{group.Key.BaseCategoryName}» برای دستگاه بارکننده «{loader.Code}» ثبت نشده است.");
         var totalWeight = group.Sum(x => x.Weight);
+        var carrierAmount = totalWeight * carrierRate.Amount;
+        var loaderAmount = totalWeight * (loaderRate?.Amount ?? 0m);
         operations.Add(new WeightOperation {
             OperationDate = group.Key.OperationDate, DeviceCode = group.Key.DeviceCode, LoadingDeviceCode = group.Key.LoadingDeviceCode,
             BaseName = group.Key.BaseName, BaseCategoryName = group.Key.BaseCategoryName, WorkGroup = "", Weight = totalWeight, Services = group.Count(),
-            UnitRate = rate?.Amount ?? 0m, Amount = totalWeight * (rate?.Amount ?? 0m), SourceReference = "SCALE_IMPORT"
+            UnitRate = carrierRate.Amount, LoadingUnitRate = loaderRate?.Amount ?? 0m, LoadingAmount = loaderAmount,
+            Amount = carrierAmount + loaderAmount, SourceReference = "SCALE_IMPORT"
         });
     }
     await using var tx = await db.Database.BeginTransactionAsync();
