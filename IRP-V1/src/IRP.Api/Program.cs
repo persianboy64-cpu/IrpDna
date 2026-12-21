@@ -787,7 +787,7 @@ static async Task<IResult> SaveRateAsync(RateInput input, int? id, IrpDb db)
     {
         var used = entity.DeviceCode == ""
             ? await db.WeightOperations.AnyAsync(x => x.OperationDate >= entity.EffectiveDate) || await db.HourOperations.AnyAsync(x => x.OperationDate >= entity.EffectiveDate)
-            : await db.WeightOperations.AnyAsync(x => x.DeviceCode == entity.DeviceCode && x.OperationDate >= entity.EffectiveDate) || await db.HourOperations.AnyAsync(x => x.DeviceCode == entity.DeviceCode && x.OperationDate >= entity.EffectiveDate);
+            : await db.WeightOperations.AnyAsync(x => (x.DeviceCode == entity.DeviceCode || x.LoadingDeviceCode == entity.DeviceCode) && x.OperationDate >= entity.EffectiveDate) || await db.HourOperations.AnyAsync(x => x.DeviceCode == entity.DeviceCode && x.OperationDate >= entity.EffectiveDate);
         if (used) return Results.Conflict("این تعرفه در سوابق کارکرد قابل استفاده بوده است؛ برای تغییر نرخ، یک تعرفه جدید با تاریخ اعتبار جدید ثبت کنید.");
     }
     entity.EffectiveDate=input.EffectiveDate; entity.IdentifierType=input.IdentifierType; entity.IdentifierValue=input.IdentifierValue.Trim();
@@ -805,7 +805,7 @@ api.MapDelete("/rates/{id:int}", async (int id, IrpDb db) => {
     var entity=await db.Rates.SingleOrDefaultAsync(x=>x.Id==id); if(entity is null)return Results.NotFound();
     var later=entity.DeviceCode==""
       ? await db.WeightOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)||await db.HourOperations.AnyAsync(x=>x.OperationDate>=entity.EffectiveDate)
-      : await db.WeightOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate);
+      : await db.WeightOperations.AnyAsync(x=>(x.DeviceCode==entity.DeviceCode||x.LoadingDeviceCode==entity.DeviceCode)&&x.OperationDate>=entity.EffectiveDate)||await db.HourOperations.AnyAsync(x=>x.DeviceCode==entity.DeviceCode&&x.OperationDate>=entity.EffectiveDate);
     if(later)return Results.Conflict("این تعرفه ممکن است در محاسبه کارکردهای ثبت‌شده استفاده شده باشد؛ حذف مجاز نیست.");
     db.Rates.Remove(entity); await db.SaveChangesAsync(); return Results.NoContent();
 });
