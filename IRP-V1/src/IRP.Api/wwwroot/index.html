@@ -479,6 +479,22 @@ button,input,select,textarea{font-family:var(--ui-font)}
 @media(max-width:1100px){.page .panel form .form-grid,.page .panel form .irp-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(max-width:760px){.page .panel form .form-grid,.page .panel form .irp-form-grid{grid-template-columns:1fr!important;gap:13px!important}.page .panel form .form-actions{align-items:stretch}.page .panel form .form-actions>.btn{flex:1 1 100%}.page .panel .panel-head{align-items:flex-start}.page .panel .panel-head>.btn{width:auto;max-width:100%}}
 </style>
+<style id="arya-time-number-control-hotfix">
+.irp-form-base .field.has-time-picker-control{position:relative;min-width:0}
+.irp-form-base .field.has-time-picker-control>input.irp-control-time{box-sizing:border-box;width:100%!important;max-width:100%;height:36px;min-height:36px;padding-inline:42px!important;border:1px solid var(--line)!important;border-radius:7px!important;background:var(--input-bg)!important;text-align:center;direction:ltr}
+.irp-form-base .field.has-time-picker-control>.time-picker-trigger,.irp-form-base .field.has-time-picker-control>.control-clear-button{position:absolute;top:auto;bottom:4px;transform:none;z-index:5;box-sizing:border-box;display:grid;place-items:center;flex:none;width:27px;height:27px;min-width:27px;min-height:27px;max-width:27px;max-height:27px;aspect-ratio:1/1;padding:0!important;margin:0!important;border:1px solid transparent!important;border-radius:6px!important;background:transparent!important;box-shadow:none!important;line-height:1}
+.irp-form-base .field.has-time-picker-control>.time-picker-trigger{right:5px;left:auto;font-size:17px;color:var(--blue)!important}
+.irp-form-base .field.has-time-picker-control>.control-clear-button{left:5px;right:auto;font-size:18px;color:var(--muted)!important}
+.irp-form-base .field.has-time-picker-control>.time-picker-trigger:hover,.irp-form-base .field.has-time-picker-control>.control-clear-button:hover:not(:disabled){border-color:var(--line)!important;background:var(--surface-soft)!important;color:var(--blue)!important}
+.irp-form-base .field.has-time-picker-control>.time-native-picker{position:fixed!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.irp-form-base .field>.numeric-control-wrap{box-sizing:border-box;display:flex;direction:rtl;align-items:stretch;gap:0;width:100%!important;max-width:100%;height:36px;min-height:36px;overflow:hidden!important;border:1px solid var(--line)!important;border-radius:7px!important;background:var(--input-bg)!important}
+.irp-form-base .field>.numeric-control-wrap>.numeric-control-stepper{box-sizing:border-box;order:0;display:flex;flex:0 0 27px;width:27px;min-width:27px;height:100%;align-self:stretch;flex-direction:column;overflow:hidden;border-left:1px solid var(--line)}
+.irp-form-base .field>.numeric-control-wrap>.numeric-control-step{box-sizing:border-box;display:grid;place-items:center;flex:1 1 50%;width:27px;min-width:27px;height:50%;min-height:0;max-height:50%;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;line-height:1}
+.irp-form-base .field>.numeric-control-wrap>input.irp-control-number{box-sizing:border-box;order:1;display:block;flex:1 1 auto;width:0;min-width:0;max-width:none;height:100%;min-height:0;padding:0 5px!important;margin:0;border:0!important;border-radius:0!important;background:transparent!important;text-align:center}
+.irp-form-base .field>.numeric-control-wrap>.numeric-control-clear{box-sizing:border-box;order:2;display:grid;place-items:center;flex:0 0 27px;width:27px;min-width:27px;max-width:27px;height:100%;min-height:0;max-height:none;aspect-ratio:auto;padding:0!important;margin:0!important;border:0!important;border-right:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:18px;line-height:1}
+.irp-form-base .field>.numeric-control-wrap>.numeric-control-step:hover:not(:disabled),.irp-form-base .field>.numeric-control-wrap>.numeric-control-clear:hover:not(:disabled){color:var(--blue)!important;background:var(--surface-soft)!important}
+.irp-form-base .field>.numeric-control-wrap>.numeric-control-step:disabled,.irp-form-base .field>.numeric-control-wrap>.numeric-control-clear:disabled{opacity:.2}
+</style>
 </head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -1307,7 +1323,19 @@ function attachTimePicker(control){
  const host=control.closest('.field');if(!host)return;
  const trigger=document.createElement('button');trigger.type='button';trigger.className='time-picker-trigger';trigger.textContent='◷';trigger.setAttribute('aria-label','انتخاب ساعت');
  const native=document.createElement('input');native.type='time';native.step='1';native.className='time-native-picker';native.tabIndex=-1;native.setAttribute('aria-hidden','true');
- trigger.addEventListener('click',()=>{try{if(control.dataset.timeCanonical)native.value=control.dataset.timeCanonical;else if(control.value.trim())native.value=parseTimeEntry(control.value);else native.value='00:00:00';if(native.showPicker)native.showPicker();else native.click()}catch{}});
+  trigger.addEventListener('click',event=>{
+   event.preventDefault();event.stopPropagation();
+   try{
+    if(control.dataset.timeCanonical)native.value=control.dataset.timeCanonical;
+    else if(control.value.trim())native.value=parseTimeEntry(control.value);
+    else native.value='00:00:00';
+    if(typeof native.showPicker==='function')native.showPicker();
+    else{native.focus({preventScroll:true});native.click()}
+   }catch(error){
+    try{native.focus({preventScroll:true});native.click()}catch{}
+    if(!native.value)control.focus({preventScroll:true});
+   }
+  });
  native.addEventListener('change',()=>{if(!native.value)return;control.value=formatTimeEntry(native.value);control.dataset.timeCanonical=native.value;control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));});
  host.classList.add('has-time-picker-control');host.append(trigger,native);control.dataset.timePickerReady='1';
 }
