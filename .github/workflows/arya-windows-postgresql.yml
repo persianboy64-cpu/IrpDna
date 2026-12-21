@@ -7,6 +7,7 @@ on:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/scripts/test-dashboard-year.mjs"
       - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/src/IRP.Bootstrapper/**"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
@@ -17,6 +18,7 @@ on:
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - "IRP-V1/installer/AryaSetup.iss"
@@ -68,6 +70,10 @@ jobs:
       - name: Smoke test local PostgreSQL API
         shell: pwsh
         run: ./scripts/smoke-test-offline.ps1
+      - name: Build diagnostics cloud service
+        run: |
+          dotnet restore IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj
+          dotnet build IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj --configuration Release --no-restore
       - name: Restore and publish desktop
         shell: pwsh
         run: |
