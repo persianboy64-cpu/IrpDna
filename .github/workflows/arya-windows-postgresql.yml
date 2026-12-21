@@ -2,7 +2,7 @@ name: Arya Windows PostgreSQL Release
 
 on:
   push:
-    branches: ["windows-postgresql"]
+    branches: ["windows-lan"]
     paths:
       - "IRP-V1/src/IRP.Api/**"
       - "IRP-V1/scripts/test-dashboard-year.mjs"
@@ -196,7 +196,7 @@ jobs:
           retention-days: 30
   publish-release:
     # Publish only after a push to the approved Windows PostgreSQL release branch.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/windows-postgresql'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/windows-lan'
     needs: build-test-package
     runs-on: ubuntu-latest
     permissions:
