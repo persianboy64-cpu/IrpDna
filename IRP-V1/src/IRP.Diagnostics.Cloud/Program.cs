@@ -50,6 +50,7 @@ app.MapGet("/health/ready", async (DiagnosticsStore store, CancellationToken ct)
     }
 });
 
+// دریافت تصویر فقط از تست صریح نسخه ویندوز؛ سقف حجم ۱۲۸ کیلوبایت و نگهداری ۳۰روزه.
 app.MapPost("/v1/diagnostics/screenshots", async (
     DiagnosticScreenshot screenshot, DiagnosticsStore store, HttpContext context, CancellationToken cancellationToken) =>
 {
