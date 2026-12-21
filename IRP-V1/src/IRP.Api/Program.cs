@@ -914,7 +914,6 @@ api.MapGet("/operations/hours", async (DateOnly? from, DateOnly? to, string? dev
 });
 api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
-    await using var tx=await db.Database.BeginTransactionAsync();
     var device=await db.Devices.Include(x=>x.Contractor).SingleOrDefaultAsync(x=>x.Code==input.DeviceCode);if(device is null)return Results.BadRequest("دستگاه یافت نشد.");
     if(device.Contractor is not null&&!await ContractorAllowsOperationAsync(db,device.Contractor,input.OperationDate))return Results.BadRequest("پیمانکار در تاریخ عملیات مجاز نیست.");
     if(input.BreakHours<0||input.RegularHours<0||input.OvertimeHours<0)return Results.BadRequest("ساعات و توقف نمی‌توانند منفی باشند.");
@@ -928,18 +927,18 @@ api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpD
     await db.SaveChangesAsync();
     var err=await RecalculateDailyHoursAsync(db,oldDate,oldCode);
     if(err is null)err=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
-    if(err is not null){await tx.RollbackAsync();return Results.BadRequest(err);}
+    if(err is not null)return Results.BadRequest(err);
     db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"update",principal.Identity?.Name,before,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount}));
-    await db.SaveChangesAsync();await tx.CommitAsync();return Results.Ok(entity);
+    await db.SaveChangesAsync();return Results.Ok(entity);
 });
 api.MapDelete("/operations/hours/{id:long}", async (long id, IrpDb db, ClaimsPrincipal principal) => {
     var entity=await db.HourOperations.SingleOrDefaultAsync(x=>x.Id==id);if(entity is null)return Results.NotFound();
-    await using var tx=await db.Database.BeginTransactionAsync();
     var date=entity.OperationDate;var code=entity.DeviceCode;
-    db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"delete",principal.Identity?.Name,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount},null));
+    var before=new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount};
     db.HourOperations.Remove(entity);await db.SaveChangesAsync();
-    var err=await RecalculateDailyHoursAsync(db,date,code);if(err is not null){await tx.RollbackAsync();return Results.BadRequest(err);}
-    await tx.CommitAsync();return Results.NoContent();
+    var err=await RecalculateDailyHoursAsync(db,date,code);if(err is not null)return Results.BadRequest(err);
+    db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"delete",principal.Identity?.Name,before,null));
+    await db.SaveChangesAsync();return Results.NoContent();
 });
 api.MapGet("/operations/fuel", async (DateOnly? from, DateOnly? to, string? deviceCode, IrpDb db) =>
 {
@@ -1142,13 +1141,12 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db, ClaimsPrinci
     var totalHours=input.RegularHours+input.OvertimeHours;
     if(input.StartTime.HasValue&&input.EndTime.HasValue){var sm=input.StartTime.Value.Hour*60+input.StartTime.Value.Minute;var em=input.EndTime.Value.Hour*60+input.EndTime.Value.Minute;var span=(em-sm+1440)%1440;if(span==0||input.BreakHours>span/60m)return Results.BadRequest("بازه زمانی یا مدت توقف معتبر نیست.");totalHours=span/60m-input.BreakHours;}
     if(totalHours<=0)return Results.BadRequest("مجموع ساعات کارکرد باید بیشتر از صفر باشد.");
-    await using var tx=await db.Database.BeginTransactionAsync();
     var entity=new HourOperation{OperationDate=input.OperationDate,DeviceCode=input.DeviceCode,RegularHours=0,TotalHours=totalHours,StartTime=input.StartTime,EndTime=input.EndTime,BreakHours=input.BreakHours,WorkType=input.WorkType?.Trim()??"",IsApproved=input.IsApproved,Notes=input.Notes?.Trim()};
     db.HourOperations.Add(entity);await db.SaveChangesAsync();
     var calcError=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
-    if(calcError is not null){await tx.RollbackAsync();return Results.BadRequest(calcError);}
+    if(calcError is not null){db.HourOperations.Remove(entity);await db.SaveChangesAsync();return Results.BadRequest(calcError);}
     db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"create",principal.Identity?.Name,null,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount},entity.CreatedAtUtc));
-    await db.SaveChangesAsync();await tx.CommitAsync();return Results.Created($"/api/operations/hours/{entity.Id}",entity);
+    await db.SaveChangesAsync();return Results.Created($"/api/operations/hours/{entity.Id}",entity);
 });
 api.MapGet("/reports/contractor-monthly", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     Results.Ok(await BuildContractorReportAsync(db, from, to)));
@@ -1474,11 +1472,9 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
             Amount = carrierAmount + loaderAmount, SourceReference = "SCALE_IMPORT"
         });
     }
-    await using var tx = await db.Database.BeginTransactionAsync();
     db.RawScaleRecords.AddRange(raw);
     db.WeightOperations.AddRange(operations);
     await db.SaveChangesAsync();
-    await tx.CommitAsync();
     return Results.Ok(new { imported = raw.Count, totalWeight = raw.Sum(x => x.Weight), totalServices = raw.Count, summaries = operations.Count });
 }).DisableAntiforgery();
 api.MapGet("/import/weight-template-xlsx",()=>{using var book=new XLWorkbook();var ws=book.Worksheets.Add("اطلاعات باسکول");var headers=new[]{"نوع بار","وزن","ساعت","تاریخ","پلاک","مبدأ","پله","مقصد","بارگیری"};for(int i=0;i<headers.Length;i++)ws.Cell(1,i+1).Value=headers[i];ws.Cell(2,1).Value="کلینکر";ws.Cell(2,2).Value=0;ws.Cell(2,3).Value="08:30:00";ws.Cell(2,4).Value="2026-12-08";ws.Cell(2,5).Value="12 ب 345 ایران 67";ws.Cell(2,6).Value="مبدأ نمونه";ws.Cell(2,7).Value="پله آزمایشی ۱";ws.Cell(2,8).Value="مقصد نمونه";ws.Columns().AdjustToContents();using var ms=new MemoryStream();book.SaveAs(ms);return Results.File(ms.ToArray(),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","IRP-Scale-Import-Template.xlsx");});
