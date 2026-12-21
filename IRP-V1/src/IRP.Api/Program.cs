@@ -1101,12 +1101,13 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db, ClaimsPrinci
     var totalHours=input.RegularHours+input.OvertimeHours;
     if(input.StartTime.HasValue&&input.EndTime.HasValue){var sm=input.StartTime.Value.Hour*60+input.StartTime.Value.Minute;var em=input.EndTime.Value.Hour*60+input.EndTime.Value.Minute;var span=(em-sm+1440)%1440;if(span==0||input.BreakHours>span/60m)return Results.BadRequest("بازه زمانی یا مدت توقف معتبر نیست.");totalHours=span/60m-input.BreakHours;}
     if(totalHours<=0)return Results.BadRequest("مجموع ساعات کارکرد باید بیشتر از صفر باشد.");
+    await using var tx=await db.Database.BeginTransactionAsync();
     var entity=new HourOperation{OperationDate=input.OperationDate,DeviceCode=input.DeviceCode,RegularHours=0,TotalHours=totalHours,StartTime=input.StartTime,EndTime=input.EndTime,BreakHours=input.BreakHours,WorkType=input.WorkType?.Trim()??"",IsApproved=input.IsApproved,Notes=input.Notes?.Trim()};
     db.HourOperations.Add(entity);await db.SaveChangesAsync();
     var calcError=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
-    if(calcError is not null){db.HourOperations.Remove(entity);await db.SaveChangesAsync();return Results.BadRequest(calcError);}
+    if(calcError is not null){await tx.RollbackAsync();return Results.BadRequest(calcError);}
     db.OperationAuditEntries.Add(OperationAudit.Create("hours",entity.Id,"create",principal.Identity?.Name,null,new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount},entity.CreatedAtUtc));
-    await db.SaveChangesAsync();return Results.Created($"/api/operations/hours/{entity.Id}",entity);
+    await db.SaveChangesAsync();await tx.CommitAsync();return Results.Created($"/api/operations/hours/{entity.Id}",entity);
 });
 api.MapGet("/reports/contractor-monthly", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     Results.Ok(await BuildContractorReportAsync(db, from, to)));
