@@ -120,7 +120,8 @@ try {
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
         startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات عادی"
     }
-    if ($hourV2.StatusCode -ne 201 -or !($hourV2.Content | ConvertFrom-Json).isApproved) { throw "New hours fields were not persisted." }
+    if ($hourV2.StatusCode -ne 201) { throw "Hour operation failed: HTTP $($hourV2.StatusCode) $($hourV2.Content)" }
+    if (!($hourV2.Content | ConvertFrom-Json).isApproved) { throw "Hour operation was created but approval was not persisted: $($hourV2.Content)" }
     $hourOvertime = Invoke-Api POST "/api/operations/hours" $operatorToken @{
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 2; overtimeHours = 0;
         startTime = "16:00"; endTime = "18:00"; breakHours = 0; workType = "موظفی"; isApproved = $true; notes = "تست اضافه‌کاری مستقل"
