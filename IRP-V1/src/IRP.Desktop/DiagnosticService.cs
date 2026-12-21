@@ -79,6 +79,10 @@ internal static class DiagnosticService
         await DiagnosticCloudUploader.StopAsync();
     }
 
+    // ثبت تصویر فقط در تست خودکار رابط ویندوز و پس از تأیید کاربر انجام می‌شود.
+    public static Task<bool> UploadUiScreenshotAsync(string page, byte[] jpeg, CancellationToken cancellationToken) =>
+        DiagnosticCloudUploader.UploadUiScreenshotAsync(page, jpeg, cancellationToken);
+
     public static void Record(string name, object? details = null, string level = "info")
     {
         try
@@ -236,6 +240,26 @@ internal static class DiagnosticCloudUploader
             }
         }
         catch { /* A diagnostics failure must never affect application behavior. */ }
+    }
+
+    public static async Task<bool> UploadUiScreenshotAsync(string page, byte[] jpeg, CancellationToken cancellationToken)
+    {
+        if (!_enabled || !EndpointConfigured || jpeg.Length < 100 || jpeg.Length > 128 * 1024) return false;
+        try
+        {
+            var endpoint = Endpoint[..Endpoint.LastIndexOf("/", StringComparison.Ordinal)] + "/screenshots";
+            using var response = await Http.PostAsJsonAsync(endpoint, new
+            {
+                eventId = Guid.NewGuid().ToString("N"),
+                sessionId = _sessionId,
+                version = _version,
+                page,
+                capturedAtUtc = DateTimeOffset.UtcNow,
+                imageBase64 = Convert.ToBase64String(jpeg)
+            }, JsonOptions, cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch { return false; }
     }
 
     private static async Task FlushAsync()
