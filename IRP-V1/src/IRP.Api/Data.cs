@@ -123,6 +123,7 @@ public sealed class AppUser { public int Id { get; set; } public string Username
 public sealed class CompanySettings
 {
     public int Id { get; set; } = 1;
+    public string DashboardPreferencesJson { get; set; } = "{}";
     public string Language { get; set; } = "fa";
     public string CalendarType { get; set; } = "jalali";
     public string CompanyName { get; set; } = "";

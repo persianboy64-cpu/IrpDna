@@ -73,6 +73,7 @@ assert.ok(dashboardApi.includes('contractorCodes.Contains(x.DeviceCode)') && das
 assert.ok(dashboardApi.includes('filterAuxiliaryByWeightDimensions') && dashboardApi.includes('dimensionDeviceCodes.Contains(x.DeviceCode)'), 'category and pella filters must also constrain hours and fuel charts');
 assert.ok(dashboardApi.includes('x.LoadingDeviceCode==deviceCode'), 'device filter must include loading-device operations');
 assert.ok(program.includes('DashboardPreferencesJson') && program.includes('/dashboard/preferences'), 'chart preferences must be persisted per account');
+assert.ok(program.includes('scope = "preview"') && program.includes('db.CompanySettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.DashboardPreferencesJson)'), 'preview-mode chart preferences must also persist on the server');
 assert.ok(html.includes('aryaChartPalette') && html.includes('aryaChartHeight') && html.includes('aryaChartSort'), 'chart customization must expose palette, height and sort settings');
 assert.ok(html.includes('loadDashboardChartPreferences()') && html.includes('preferencesJson:JSON.stringify(dashboardChartPreferences)'), 'chart preferences must load from and save to the signed-in profile');
 assert.ok(!dashboardApi.includes('RawScaleRecords'), 'dashboard pella filtering must not depend on unrelated raw-scale imports');

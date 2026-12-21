@@ -160,6 +160,7 @@ await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
     await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"DashboardPreferencesJson\" text NOT NULL DEFAULT '{{}}';");
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CompanySettings\" ADD COLUMN IF NOT EXISTS \"DashboardPreferencesJson\" text NOT NULL DEFAULT '{{}}';");
     {
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
@@ -664,9 +665,10 @@ api.MapGet("/dashboard/preferences", async (IrpDb db, ClaimsPrincipal principal)
     using var emptyDocument = JsonDocument.Parse("{}");
     var emptyPreferences = emptyDocument.RootElement.Clone();
     var userId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
-    if (userId <= 0) return Results.Ok(new { preferences = emptyPreferences });
-    var json = await db.Users.AsNoTracking().Where(x => x.Id == userId && x.IsActive).Select(x => x.DashboardPreferencesJson).SingleOrDefaultAsync();
-    if (json is null) return Results.NotFound();
+    var json = userId > 0
+        ? await db.Users.AsNoTracking().Where(x => x.Id == userId && x.IsActive).Select(x => x.DashboardPreferencesJson).SingleOrDefaultAsync()
+        : await db.CompanySettings.AsNoTracking().Where(x => x.Id == 1).Select(x => x.DashboardPreferencesJson).SingleOrDefaultAsync();
+    if (json is null) return Results.Ok(new { preferences = emptyPreferences });
     try { using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json); return Results.Ok(new { preferences = document.RootElement.Clone() }); }
     catch (JsonException) { return Results.Ok(new { preferences = emptyPreferences }); }
 });
@@ -684,7 +686,14 @@ api.MapPut("/dashboard/preferences", async (DashboardPreferencesInput input, Irp
             return Results.BadRequest("تنظیمات نمودار باید یک شیء معتبر باشد.");
     }
     var userId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
-    if (userId <= 0) return Results.Ok(new { saved = false, scope = "device" });
+    if (userId <= 0)
+    {
+        var previewSettings = await db.CompanySettings.SingleOrDefaultAsync(x => x.Id == 1);
+        if (previewSettings is null) return Results.Problem("تنظیمات سامانه برای ذخیره ترجیحات داشبورد یافت نشد.");
+        previewSettings.DashboardPreferencesJson = input.PreferencesJson;
+        await db.SaveChangesAsync();
+        return Results.Ok(new { saved = true, scope = "preview" });
+    }
     var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId && x.IsActive);
     if (user is null) return Results.NotFound();
     user.DashboardPreferencesJson = input.PreferencesJson;
