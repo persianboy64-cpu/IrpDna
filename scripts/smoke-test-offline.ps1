@@ -75,10 +75,23 @@ try {
         code = "SMOKE-TRUCK"; name = "Smoke Truck"; type = "کامیون"; workRole = "بارگیرنده"; contractorId = $contractorId; identityMode = "name"
     }
     if ($device.StatusCode -ne 201) { throw "Manager could not register a contractor device." }
-    $rate = Invoke-Api POST "/api/rates" $managerToken @{
-        effectiveDate = "2026-12-09"; deviceCode = ""; rateType = "وزنی"; amount = 1000
+    $baseCategory = Invoke-Api POST "/api/base-categories" $managerToken @{ name = "Smoke Base" }
+    if ($baseCategory.StatusCode -ne 201) { throw "Manager could not create a tariff base category." }
+    $weightRate = Invoke-Api POST "/api/rates" $managerToken @{
+        effectiveDate = "2026-12-09"; identifierType = "دسته‌بندی"; identifierValue = "Smoke Base";
+        deviceCode = ""; rateType = "بارگیرنده"; regularHours = 0; amount = 1000
     }
-    if ($rate.StatusCode -ne 201) { throw "Manager could not register an effective weight rate." }
+    if ($weightRate.StatusCode -ne 201) { throw "Manager could not register a category and carrier-role tariff." }
+    $regularRate = Invoke-Api POST "/api/rates" $managerToken @{
+        effectiveDate = "2026-12-09"; identifierType = "نوع دستگاه"; identifierValue = "کامیون";
+        deviceCode = ""; rateType = "موظفی"; regularHours = 8; amount = 1000
+    }
+    if ($regularRate.StatusCode -ne 201) { throw "Manager could not register the daily regular-hours quota and rate." }
+    $overtimeRate = Invoke-Api POST "/api/rates" $managerToken @{
+        effectiveDate = "2026-12-09"; identifierType = "نوع دستگاه"; identifierValue = "کامیون";
+        deviceCode = ""; rateType = "اضافه‌کاری"; regularHours = 0; amount = 1500
+    }
+    if ($overtimeRate.StatusCode -ne 201) { throw "Manager could not register the independent overtime rate." }
 
     $operatorCreated = Invoke-Api POST "/api/users" $adminToken @{ username = "operator"; password = "OperatorSmoke@12345"; role = "Operator" }
     if ($operatorCreated.StatusCode -ne 201) { throw "Admin could not create an Operator account." }
@@ -99,16 +112,32 @@ try {
 
     $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
         operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
-        baseName = "Smoke Base"; workGroup = "Test"; cargoType = "کلینکر";
+        baseName = ""; baseCategoryName = "Smoke Base"; workGroup = "Test"; cargoType = "کلینکر";
         origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 2; services = 1
     }
     if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a valid weight operation with the new fields." }
 
     $hourV2 = Invoke-Api POST "/api/operations/hours" $operatorToken @{
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
-        startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات"
+        startTime = "07:00"; endTime = "16:00"; breakHours = 1; workType = "موظفی"; isApproved = $true; notes = "تست ساعات عادی"
     }
     if ($hourV2.StatusCode -ne 201 -or !($hourV2.Content | ConvertFrom-Json).isApproved) { throw "New hours fields were not persisted." }
+    $hourOvertime = Invoke-Api POST "/api/operations/hours" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 2; overtimeHours = 0;
+        startTime = "16:00"; endTime = "18:00"; breakHours = 0; workType = "موظفی"; isApproved = $true; notes = "تست اضافه‌کاری مستقل"
+    }
+    if ($hourOvertime.StatusCode -ne 201) { throw "A second same-day hours entry failed." }
+    $hourPending = Invoke-Api POST "/api/operations/hours" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 3; overtimeHours = 0;
+        startTime = "18:00"; endTime = "21:00"; breakHours = 0; workType = "موظفی"; isApproved = $false; notes = "نباید در جمع ساعات باشد"
+    }
+    if ($hourPending.StatusCode -ne 201) { throw "An unapproved hours entry failed to persist." }
+    $dailyHours = Invoke-Api GET "/api/operations/hours?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
+    $dailyRows = @($dailyHours.Content | ConvertFrom-Json)
+    if ($dailyHours.StatusCode -ne 200 -or [decimal](($dailyRows | Measure-Object -Property regularHours -Sum).Sum) -ne 8 -or [decimal](($dailyRows | Measure-Object -Property overtimeHours -Sum).Sum) -ne 2) {
+        throw "Daily regular/overtime split or exclusion of unapproved hours is incorrect."
+    }
+    if ([decimal](($dailyRows | Measure-Object -Property amount -Sum).Sum) -ne 11000) { throw "Independent overtime tariff calculation is incorrect." }
 
     $fuelPurchase = Invoke-Api POST "/api/fuel/purchases" $managerToken @{
         operationDate = "2026-12-09"; fuelType = "سوخت دولتی از شرکت نفت"; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
@@ -161,7 +190,8 @@ try {
     $contractorReport = $reportRows | Where-Object { $_.contractorName -eq "Manager Smoke Contractor" } | Select-Object -First 1
     if (!$contractorReport) { throw "Monthly report did not include the contractor's operation." }
     if ([decimal]$contractorReport.weight -ne 2 -or [int]$contractorReport.services -ne 1) { throw "Monthly report weight/service totals are incorrect." }
-    if ([decimal]$contractorReport.grossAmount -ne 2000 -or [decimal]$contractorReport.retentionAmount -ne 200 -or [decimal]$contractorReport.netAmount -ne 1800) { throw "Monthly report gross, retention or net calculation is incorrect." }
+    if ([decimal]$contractorReport.regularHours -ne 8 -or [decimal]$contractorReport.overtimeHours -ne 2) { throw "Monthly report regular and overtime totals are incorrect." }
+    if ([decimal]$contractorReport.grossAmount -ne 13000 -or [decimal]$contractorReport.retentionAmount -ne 1300 -or [decimal]$contractorReport.netAmount -ne 11700) { throw "Monthly report gross, retention or net calculation is incorrect." }
 
     $xlsxReport = Invoke-WebRequest -Uri "$url/api/reports/contractor-monthly-xlsx" -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing
     if ($xlsxReport.StatusCode -ne 200 -or $xlsxReport.Headers["Content-Type"] -notlike "*spreadsheetml*") { throw "Monthly contractor Excel export failed." }
