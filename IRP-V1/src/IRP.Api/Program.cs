@@ -1062,6 +1062,15 @@ api.MapGet("/reports/summary", async (DateOnly? from, DateOnly? to, IrpDb db) =>
     return Results.Ok(new { Weight = weights?.Weight ?? 0m, Services = weights?.Services ?? 0, WeightRows = weights?.Rows ?? 0, RegularHours = hours?.Regular ?? 0m, OvertimeHours = hours?.Overtime ?? 0m, GrossAmount = gross, RetentionPercent = settings.RetentionPercent, RetentionAmount = retention, Retention10Percent = retention, NetAmount = gross - retention, CurrencyUnit = settings.CurrencyUnit, WeightUnit = settings.WeightUnit, AmountScope = "مبالغ این گزارش فعلاً فقط شامل عملیات وزنی است؛ محاسبه مبلغ ساعتی هنوز تکمیل نشده است." });
 });
 
+api.MapGet("/reports/dashboard/periods", async (IrpDb db) =>
+{
+    var dates = new HashSet<DateOnly>();
+    dates.UnionWith(await db.WeightOperations.AsNoTracking().Select(x => x.OperationDate).Distinct().ToListAsync());
+    dates.UnionWith(await db.HourOperations.AsNoTracking().Select(x => x.OperationDate).Distinct().ToListAsync());
+    dates.UnionWith(await db.FuelOperations.AsNoTracking().Select(x => x.OperationDate).Distinct().ToListAsync());
+    return Results.Ok(new { Dates = dates.OrderBy(x => x).Select(x => x.ToString("yyyy-MM-dd")).ToArray() });
+});
+
 api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? deviceCode, string? baseCategoryName, string? pella, int? contractorId, IrpDb db) => {
  var w=db.WeightOperations.AsNoTracking();if(from is not null)w=w.Where(x=>x.OperationDate>=from);if(to is not null)w=w.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))w=w.Where(x=>x.DeviceCode==deviceCode);if(!string.IsNullOrWhiteSpace(baseCategoryName))w=w.Where(x=>x.BaseCategoryName==baseCategoryName);
  var contractorCodes = contractorId is int selectedContractorId
