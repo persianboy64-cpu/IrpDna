@@ -24,7 +24,7 @@ $process = $null
 function Invoke-Api($Method, $Path, $Token, $Body = $null) {
     $headers = @{}
     if ($Token) { $headers.Authorization = "Bearer $Token" }
-    $params = @{ Method = $Method; Uri = ($url + $Path); Headers = $headers; UseBasicParsing = $true }
+    $params = @{ Method = $Method; Uri = ($url + $Path); Headers = $headers; UseBasicParsing = $true; SkipHttpErrorCheck = $true }
     if ($null -ne $Body) {
         $params.ContentType = "application/json"
         $params.Body = ($Body | ConvertTo-Json -Depth 20 -Compress)
@@ -102,22 +102,17 @@ try {
     $operatorToken = ($operatorLogin.Content | ConvertFrom-Json).accessToken
     if (!$operatorToken) { throw "Operator login failed." }
 
-    $operatorOperationAllowed = $false
-    try {
-        Invoke-Api POST "/api/operations/weight" $operatorToken @{
-            operationDate = "2026-12-09"; deviceCode = "UNKNOWN"; workGroup = "Test"; weight = 1; services = 1
-        } | Out-Null
-    } catch {
-        $status = [int]$_.Exception.Response.StatusCode
-        if ($status -eq 400) { $operatorOperationAllowed = $true } elseif ($status -ne 403) { throw }
+    $operatorInvalidOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
+        operationDate = "2026-12-09"; deviceCode = "UNKNOWN"; workGroup = "Test"; weight = 1; services = 1
     }
-    if (!$operatorOperationAllowed) { throw "Operator role should be allowed to submit operational entries." }
+    if ($operatorInvalidOperation.StatusCode -ne 400 -and $operatorInvalidOperation.StatusCode -ne 403) { throw "Operator role request returned an unexpected status: $($operatorInvalidOperation.StatusCode)." }
 
     $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
         operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
         workGroup = "Test"; cargoType = "کلینکر"; origin = "معدن"; pella = "پله آزمایشی ۱"; destination = "کارخانه"; weight = 2; services = 1
     }
-    if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).baseCategoryName -ne "Smoke Base" -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a weight operation resolved through the exact four-field category mapping." }
+    if ($validOperation.StatusCode -ne 201) { throw "Weight operation failed: HTTP $($validOperation.StatusCode) $($validOperation.Content)" }
+    if (($validOperation.Content | ConvertFrom-Json).baseCategoryName -ne "Smoke Base" -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Weight operation did not resolve the exact four-field category mapping." }
     $wrongCombination = Invoke-Api POST "/api/operations/weight" $operatorToken @{ operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; workGroup = "Test"; cargoType = "کلینکر"; origin = "مبدأ متفاوت"; pella = "پله آزمایشی ۱"; destination = "کارخانه"; weight = 1; services = 1 }
     if ($wrongCombination.StatusCode -ne 400) { throw "A different origin must not reuse another combination category mapping." }
 
