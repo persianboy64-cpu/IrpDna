@@ -1398,6 +1398,10 @@ document.querySelectorAll('form').forEach(form=>form.addEventListener('reset',()
 // Time entry accepts hour, hour.minute, or hour.minute.second.
 const ARYA_TIME_FORMAT_KEY='arya_time_format';
 function getTimeFormat(){return localStorage.getItem(ARYA_TIME_FORMAT_KEY)==='12'?'12':'24'}
+function applyTimeFormatPreference(){
+ const lang=getTimeFormat()==='12'?'en-US':'en-GB';
+ document.querySelectorAll('[data-time-entry="true"][type="time"]').forEach(el=>{el.lang=lang;el.dir='ltr'});
+}
 function normalizeTimeDigits(value){return String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))}
 function parseTimeEntry(value){
  const raw=normalizeTimeDigits(value).trim().replace(/:/g,'.');
@@ -1427,6 +1431,7 @@ function prepareTimeEntries(){
 }
 function readTimeEntry(el){if(!el||!el.value.trim())return null;return parseTimeEntry(el.value)}
 prepareTimeEntries();
+applyTimeFormatPreference();
 function clearControlValue(control){
  if(!control)return;
  if(control.matches('.date-display')){
@@ -1933,7 +1938,7 @@ async function writeCompanySettings(value){const saved=await api('/api/settings'
 function scheduleCompanySettingsSave(){clearTimeout(companySettingsInputTimer);companySettingsInputTimer=setTimeout(()=>{companySettingsSaveQueue=companySettingsSaveQueue.then(async()=>{const before=companySettingsPayload(companySettings||{}),next=readCompanySettingsForm();if(JSON.stringify(before)===JSON.stringify(next))return;try{await writeCompanySettings(next);queueSettingsUndo('تنظیمات شرکت',()=>writeCompanySettings(before))}catch(err){await loadSettings();toast('ذخیره تنظیمات انجام نشد: '+err.message)}}).catch(err=>toast(err.message))},350)}
 $('settingsForm').addEventListener('submit',e=>e.preventDefault());
 $('settingTimeFormat').value=getTimeFormat();
-$('settingTimeFormat').addEventListener('change',()=>{localStorage.setItem(ARYA_TIME_FORMAT_KEY,$('settingTimeFormat').value==='12'?'12':'24');document.querySelectorAll('[data-time-entry="true"]').forEach(el=>{if(el.dataset.timeCanonical)el.value=formatTimeEntry(el.dataset.timeCanonical)});toast('قالب نمایش ساعت ذخیره شد.');});
+$('settingTimeFormat').addEventListener('change',()=>{localStorage.setItem(ARYA_TIME_FORMAT_KEY,$('settingTimeFormat').value==='12'?'12':'24');applyTimeFormatPreference();toast('قالب نمایش ساعت ذخیره شد.');});
 
 ['settingCompanyName','settingLanguage','settingCalendar','settingWeightUnit','settingCurrency','settingRetention'].forEach(id=>{const el=$(id);if(!el)return;el.addEventListener('change',scheduleCompanySettingsSave);if(el.matches('input'))el.addEventListener('input',scheduleCompanySettingsSave)});
 ['uiFontFamily','uiFontSize','uiAnimationStyle','uiAnimationSpeed'].forEach(id=>$(id)?.addEventListener('change',saveUiPreferences));
