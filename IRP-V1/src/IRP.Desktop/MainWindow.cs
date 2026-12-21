@@ -118,7 +118,7 @@ public sealed class MainWindow : Form
             start.Environment["ASPNETCORE_URLS"] = listenUrls;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             // Windows builds must always use real per-user authentication. Preview bypass is reserved for the isolated hosted preview.
-            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = _lanMode ? "false" : "true";
+            start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "false";
             start.Environment["ConnectionStrings__Irp"] = databaseConnection;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
