@@ -303,7 +303,7 @@ internal sealed class UpdateManagerForm : Form
                 throw new InvalidDataException("شماره نسخه منتشرشده معتبر نیست.");
             var current = CurrentVersion;
             _latest.Text = "آخرین نسخه منتشرشده: " + PersianDigits(latest.ToString(3));
-            if (latest <= current)
+            if (UpdaterPackageRules.CompareReleaseVersions(latest, current) <= 0)
             {
                 _status.Text = "این نصب از آخرین نسخه جدیدتر یا هم‌نسخه است.";
                 UpdaterDiagnostics.Record("updater.check.no_update", new { currentVersion = current.ToString(3), latestVersion = latest.ToString(3) });
@@ -311,11 +311,17 @@ internal sealed class UpdateManagerForm : Form
                 return;
             }
 
+            // The desktop assembly version is normally four-part (1.1.222.0),
+            // while release manifests store three-part versions (1.1.222).
+            // Version.Equals treats those as different; compare release components only.
             var matchingDelta = _manifest.GetDeltaPackages().FirstOrDefault(x =>
-                Version.TryParse(NormalizeVersion(x.BaseVersion), out var baseVersion) && baseVersion == current);
+                Version.TryParse(NormalizeVersion(x.BaseVersion), out var baseVersion) &&
+                UpdaterPackageRules.CompareReleaseVersions(baseVersion, current) == 0);
             var legacyBaseMatches = _manifest.GetDeltaFromVersions().Any(x =>
-                Version.TryParse(NormalizeVersion(x), out var baseVersion) && baseVersion == current) ||
-                (Version.TryParse(NormalizeVersion(_manifest.DeltaFromVersion), out var legacy) && legacy == current);
+                Version.TryParse(NormalizeVersion(x), out var baseVersion) &&
+                UpdaterPackageRules.CompareReleaseVersions(baseVersion, current) == 0) ||
+                (Version.TryParse(NormalizeVersion(_manifest.DeltaFromVersion), out var legacy) &&
+                 UpdaterPackageRules.CompareReleaseVersions(legacy, current) == 0);
 
             _isDelta = matchingDelta is not null || (_manifest.IsDelta && legacyBaseMatches);
             _selectedBaseVersion = matchingDelta?.BaseVersion ?? (_isDelta ? current.ToString(3) : "");
