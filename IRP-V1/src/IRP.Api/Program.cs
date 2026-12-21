@@ -159,6 +159,7 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"DashboardPreferencesJson\" text NOT NULL DEFAULT '{}';");
     {
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
@@ -657,6 +658,37 @@ api.MapGet("/admin/backup", async (IrpDb db) =>
     var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(backup, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     return Results.File(bytes, "application/json; charset=utf-8", $"Arya-Backup-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json");
 }).RequireAuthorization("Admin");
+
+api.MapGet("/dashboard/preferences", async (IrpDb db, ClaimsPrincipal principal) =>
+{
+    var userId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    if (userId <= 0) return Results.Ok(new { preferences = new Dictionary<string, object>() });
+    var json = await db.Users.AsNoTracking().Where(x => x.Id == userId && x.IsActive).Select(x => x.DashboardPreferencesJson).SingleOrDefaultAsync();
+    if (json is null) return Results.NotFound();
+    try { using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json); return Results.Ok(new { preferences = document.RootElement.Clone() }); }
+    catch (JsonException) { return Results.Ok(new { preferences = new Dictionary<string, object>() }); }
+});
+
+api.MapPut("/dashboard/preferences", async (DashboardPreferencesInput input, IrpDb db, ClaimsPrincipal principal) =>
+{
+    if (input is null || string.IsNullOrWhiteSpace(input.PreferencesJson) || input.PreferencesJson.Length > 32000)
+        return Results.BadRequest("تنظیمات نمودار معتبر نیست یا حجم آن بیش از حد مجاز است.");
+    JsonDocument document;
+    try { document = JsonDocument.Parse(input.PreferencesJson); }
+    catch (JsonException) { return Results.BadRequest("ساختار تنظیمات نمودار معتبر نیست."); }
+    using (document)
+    {
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            return Results.BadRequest("تنظیمات نمودار باید یک شیء معتبر باشد.");
+    }
+    var userId = int.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : 0;
+    if (userId <= 0) return Results.Ok(new { saved = false, scope = "device" });
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId && x.IsActive);
+    if (user is null) return Results.NotFound();
+    user.DashboardPreferencesJson = input.PreferencesJson;
+    await db.SaveChangesAsync();
+    return Results.Ok(new { saved = true, scope = "user" });
+}).RequireAuthorization();
 
 api.MapGet("/settings", async (IrpDb db) =>
     await db.CompanySettings.AsNoTracking().SingleAsync(x => x.Id == 1));
@@ -1291,11 +1323,11 @@ api.MapGet("/reports/dashboard/periods", async (IrpDb db) => {
 });
 
 api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? deviceCode, string? baseCategoryName, string? pella, int? contractorId, int? jalaliMonth, IrpDb db) => {
- var w=db.WeightOperations.AsNoTracking();if(from is not null)w=w.Where(x=>x.OperationDate>=from);if(to is not null)w=w.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))w=w.Where(x=>x.DeviceCode==deviceCode);if(!string.IsNullOrWhiteSpace(baseCategoryName))w=w.Where(x=>x.BaseCategoryName==baseCategoryName);
+ var w=db.WeightOperations.AsNoTracking();if(from is not null)w=w.Where(x=>x.OperationDate>=from);if(to is not null)w=w.Where(x=>x.OperationDate<=to);if(!string.IsNullOrWhiteSpace(deviceCode))w=w.Where(x=>x.DeviceCode==deviceCode||x.LoadingDeviceCode==deviceCode);if(!string.IsNullOrWhiteSpace(baseCategoryName))w=w.Where(x=>x.BaseCategoryName==baseCategoryName);
  var contractorCodes = contractorId is int selectedContractorId
      ? await db.Devices.AsNoTracking().Where(x => x.ContractorId == selectedContractorId).Select(x => x.Code).ToListAsync()
      : null;
- if (contractorCodes is not null) w = w.Where(x => contractorCodes.Contains(x.DeviceCode));
+ if (contractorCodes is not null) w = w.Where(x => contractorCodes.Contains(x.DeviceCode) || contractorCodes.Contains(x.LoadingDeviceCode));
 
  List<DateOnly>? jalaliMonthDates = null;
  if (jalaliMonth is >= 1 and <= 12) {
@@ -1308,12 +1340,15 @@ api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? de
      w = w.Where(x => jalaliMonthDates.Contains(x.OperationDate));
  }
  if (!string.IsNullOrWhiteSpace(pella)) w = w.Where(x => x.Pella == pella);
+ // Reuse the filtered weight-operation dimensions to constrain hour and fuel charts.
+ var filterAuxiliaryByWeightDimensions = !string.IsNullOrWhiteSpace(baseCategoryName) || !string.IsNullOrWhiteSpace(pella);
+ var dimensionDeviceCodes = w.Select(x => x.DeviceCode).Concat(w.Where(x => x.LoadingDeviceCode != "").Select(x => x.LoadingDeviceCode)).Distinct();
  var totals=await w.GroupBy(_=>1).Select(g=>new{Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services),Amount=g.Sum(x=>x.Amount),Rows=g.Count()}).SingleOrDefaultAsync();
  var daily=await w.GroupBy(x=>x.OperationDate).Select(g=>new{Date=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderBy(x=>x.Date).ToListAsync();
  var bases=await w.GroupBy(x=>x.BaseCategoryName).Select(g=>new{Category=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderByDescending(x=>x.Weight).ToListAsync();
  var deviceRows=await w.GroupBy(x=>x.DeviceCode).Select(g=>new{Code=g.Key,Weight=g.Sum(x=>x.Weight),Services=g.Sum(x=>x.Services)}).OrderByDescending(x=>x.Weight).Take(8).ToListAsync();
  var deviceNames=await db.Devices.AsNoTracking().ToDictionaryAsync(x=>x.Code,x=>x.Name);var deviceData=deviceRows.Select(x=>new{x.Code,Name=deviceNames.GetValueOrDefault(x.Code,x.Code),x.Weight,x.Services}).ToList();
- var h=db.HourOperations.AsNoTracking();var f=db.FuelOperations.AsNoTracking();if (contractorCodes is not null) { h = h.Where(x => contractorCodes.Contains(x.DeviceCode)); f = f.Where(x => contractorCodes.Contains(x.DeviceCode)); }if(from is not null){h=h.Where(x=>x.OperationDate>=from);f=f.Where(x=>x.OperationDate>=from);}if(to is not null){h=h.Where(x=>x.OperationDate<=to);f=f.Where(x=>x.OperationDate<=to);}if(!string.IsNullOrWhiteSpace(deviceCode)){h=h.Where(x=>x.DeviceCode==deviceCode);f=f.Where(x=>x.DeviceCode==deviceCode);}if (jalaliMonthDates is not null) { h = h.Where(x => jalaliMonthDates.Contains(x.OperationDate)); f = f.Where(x => jalaliMonthDates.Contains(x.OperationDate)); }
+ var h=db.HourOperations.AsNoTracking();var f=db.FuelOperations.AsNoTracking();if (contractorCodes is not null) { h = h.Where(x => contractorCodes.Contains(x.DeviceCode)); f = f.Where(x => contractorCodes.Contains(x.DeviceCode)); }if(from is not null){h=h.Where(x=>x.OperationDate>=from);f=f.Where(x=>x.OperationDate>=from);}if(to is not null){h=h.Where(x=>x.OperationDate<=to);f=f.Where(x=>x.OperationDate<=to);}if(!string.IsNullOrWhiteSpace(deviceCode)){h=h.Where(x=>x.DeviceCode==deviceCode);f=f.Where(x=>x.DeviceCode==deviceCode);}if(filterAuxiliaryByWeightDimensions){h=h.Where(x=>dimensionDeviceCodes.Contains(x.DeviceCode));f=f.Where(x=>dimensionDeviceCodes.Contains(x.DeviceCode));}if (jalaliMonthDates is not null) { h = h.Where(x => jalaliMonthDates.Contains(x.OperationDate)); f = f.Where(x => jalaliMonthDates.Contains(x.OperationDate)); }
  var hours=await h.GroupBy(_=>1).Select(g=>new{Regular=g.Sum(x=>x.RegularHours),Overtime=g.Sum(x=>x.OvertimeHours),Amount=g.Sum(x=>x.Amount)}).SingleOrDefaultAsync();var fuel=await f.GroupBy(_=>1).Select(g=>new{Purchase=g.Sum(x=>x.Purchase),Consumption=g.Sum(x=>x.Consumption)}).SingleOrDefaultAsync();
  var contractors=await(from op in w join d in db.Devices.AsNoTracking() on op.DeviceCode equals d.Code join c in db.Contractors.AsNoTracking() on d.ContractorId equals (int?)c.Id group new{op,c} by c.Name into g select new{Name=g.Key,Weight=g.Sum(x=>x.op.Weight),Services=g.Sum(x=>x.op.Services)}).OrderByDescending(x=>x.Weight).Take(8).ToListAsync();
  var settings=await db.CompanySettings.AsNoTracking().SingleAsync(x=>x.Id==1);var gross=(totals?.Amount??0m)+(hours?.Amount??0m);var retention=decimal.Round(gross*settings.RetentionPercent/100m,2);

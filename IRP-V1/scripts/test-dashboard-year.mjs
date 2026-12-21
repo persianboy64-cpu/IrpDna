@@ -69,7 +69,12 @@ assert.ok(dashboardApiStart >= 0 && dashboardApiEnd > dashboardApiStart, 'dashbo
 const dashboardApi = program.slice(dashboardApiStart, dashboardApiEnd);
 assert.ok(dashboardApi.includes('int? contractorId'), 'dashboard API must accept the contractor filter');
 assert.ok(dashboardApi.includes('x.Pella == pella'), 'dashboard API must filter stored weight operations by their own pella value');
-assert.ok(dashboardApi.includes('contractorCodes.Contains(x.DeviceCode)'), 'dashboard API must apply contractor filtering');
+assert.ok(dashboardApi.includes('contractorCodes.Contains(x.DeviceCode)') && dashboardApi.includes('contractorCodes.Contains(x.LoadingDeviceCode)'), 'dashboard API must apply contractor filtering to carrier and loading devices');
+assert.ok(dashboardApi.includes('filterAuxiliaryByWeightDimensions') && dashboardApi.includes('dimensionDeviceCodes.Contains(x.DeviceCode)'), 'category and pella filters must also constrain hours and fuel charts');
+assert.ok(dashboardApi.includes('x.LoadingDeviceCode==deviceCode'), 'device filter must include loading-device operations');
+assert.ok(program.includes('DashboardPreferencesJson') && program.includes('/dashboard/preferences'), 'chart preferences must be persisted per account');
+assert.ok(html.includes('aryaChartPalette') && html.includes('aryaChartHeight') && html.includes('aryaChartSort'), 'chart customization must expose palette, height and sort settings');
+assert.ok(html.includes('loadDashboardChartPreferences()') && html.includes('preferencesJson:JSON.stringify(dashboardChartPreferences)'), 'chart preferences must load from and save to the signed-in profile');
 assert.ok(!dashboardApi.includes('RawScaleRecords'), 'dashboard pella filtering must not depend on unrelated raw-scale imports');
 assert.ok(html.includes('dashboardRenderSequence') && html.includes('requestVersion!==dashboardRenderSequence'), 'older dashboard responses must not overwrite newer results');
 assert.ok(html.includes("if(value&&value!=='__all__')q.set(key,value)"), 'dashboard must omit the all-option sentinel from API query parameters');

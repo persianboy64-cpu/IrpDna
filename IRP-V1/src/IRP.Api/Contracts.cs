@@ -39,3 +39,5 @@ public sealed record UserPasswordInput(string CurrentPassword, string NewPasswor
 public sealed record UserResetPasswordInput(string NewPassword);
 
 public sealed record FuelTypeInput(string Name);
+
+public sealed record DashboardPreferencesInput(string PreferencesJson);

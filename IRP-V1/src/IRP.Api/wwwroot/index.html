@@ -1158,6 +1158,9 @@ button,input,select,textarea{font-family:var(--ui-font)}
    <label>عنوان مقدار / راهنما<input id="aryaChartValueLabel" maxlength="50"></label>
    <label id="aryaChartSecondaryLabelWrap">عنوان سری دوم<input id="aryaChartSecondaryLabel" maxlength="50"></label>
    <label>نوع نمایش<select id="aryaChartType"></select></label>
+   <label>رنگ‌بندی نمودار<select id="aryaChartPalette"><option value="blue">آبی</option><option value="ocean">اقیانوسی</option><option value="green">سبز</option><option value="sunset">گرم</option><option value="violet">بنفش</option></select></label>
+   <label>ارتفاع نمودار<select id="aryaChartHeight"><option value="170">کوتاه</option><option value="220">استاندارد</option><option value="280">بلند</option><option value="340">خیلی بلند</option></select></label>
+   <label id="aryaChartSortWrap">ترتیب نمایش<select id="aryaChartSort"><option value="desc">بیشترین مقدار ابتدا</option><option value="asc">کمترین مقدار ابتدا</option></select></label>
    <label id="aryaChartMaxItemsWrap">تعداد موارد قابل نمایش<input id="aryaChartMaxItems" type="number" min="1" max="30" step="1"></label>
    <label class="arya-chart-setting-check"><input id="aryaChartShowValues" type="checkbox"> نمایش مقادیر روی نمودار</label>
    <label class="arya-chart-setting-check" id="aryaChartShowLegendWrap"><input id="aryaChartShowLegend" type="checkbox"> نمایش راهنما و توضیحات</label>
@@ -1863,7 +1866,7 @@ function exportDiagnostics(){
  const payload={generatedAt:new Date().toISOString(),client:window.irpClientDiagnostics||[],serverRows:$('diagServerRows')?.innerText||'',databaseBenchmark:$('diagDbDetail')?.innerText||''};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='گزارش-عیب‌یابی-آریا.json';a.click();URL.revokeObjectURL(url);
 }
-async function boot(){try{initDashboardFilters();await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);await loadDashboardPeriods();initDashboardFilters(true);await loadExecutiveDashboard();}catch(e){toast(e.message)}}
+async function boot(){try{initDashboardFilters();await ensureServerReady();await loadSettings();await Promise.all([loadSummary(),loadDevices(),loadContractors(),loadRates(),loadBaseMappings(),loadPellas(),loadBaseCategories()]);await loadDashboardPeriods();initDashboardFilters(true);await loadDashboardChartPreferences();await loadExecutiveDashboard();}catch(e){toast(e.message)}}
 
 $('selfPasswordForm').addEventListener('submit',async e=>{
  e.preventDefault();
@@ -2046,18 +2049,18 @@ function resetDashboardFilters(){
 function aryaEmpty(t){return '<div class="empty">'+t+'</div>'}
 
 function renderAryaTrend(rows){
- const cfg=dashboardChartSettings('trend'),b=$('dashTrend');if(!rows?.length){b.innerHTML=aryaEmpty('داده‌ای برای نمایش در این بازه وجود ندارد.');return}
+ const cfg=dashboardChartSettings('trend'),colors=dashboardChartPalette('trend'),b=$('dashTrend');if(!rows?.length){b.innerHTML=aryaEmpty('داده‌ای برای نمایش در این بازه وجود ندارد.');return}
  const d=rows.slice(-cfg.maxItems),W=620,H=185,L=45,R=10,T=14,B=29,maxW=Math.max(...d.map(x=>+x.weight||0),1),maxS=Math.max(...d.map(x=>+x.services||0),1),xAt=i=>L+i*(W-L-R)/Math.max(d.length-1,1),yAt=(v,m)=>T+(H-T-B)*(1-(+v||0)/m),weightPts=d.map((x,i)=>[xAt(i),yAt(x.weight,maxW)]),servicePts=d.map((x,i)=>[xAt(i),yAt(x.services,maxS)]),path=pts=>pts.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
- const grid=[0,1,2,3].map(i=>{const y=T+i*(H-T-B)/3;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="9" fill="var(--muted)">'+fmt(maxW*(1-i/3))+'</text><text x="'+(W-R+5)+'" y="'+(y+3)+'" text-anchor="start" font-size="9" fill="#d47a2c">'+fmt(maxS*(1-i/3))+'</text>'}).join('');
- const points=d.map((x,i)=>(cfg.showValues?'<text x="'+weightPts[i][0]+'" y="'+(weightPts[i][1]-8)+'" text-anchor="middle" font-size="8" fill="var(--muted)">'+fmtWeight(x.weight)+'</text>':'')+'<circle class="trend-point" tabindex="0" cx="'+weightPts[i][0]+'" cy="'+weightPts[i][1]+'" r="3.5" fill="var(--surface)" stroke="#1872c9" stroke-width="2" title="'+esc(cfg.valueLabel||'تناژ')+' '+fmtWeight(x.weight)+' · '+esc(cfg.secondaryLabel||'خدمات')+' '+fmt(x.services)+' · '+dateFmt(x.date)+'" onclick="selectDashboardMonth(\''+x.date+'\')"><title>'+fmtWeight(x.weight)+' · '+fmt(x.services)+' خدمات · '+dateFmt(x.date)+'</title></circle>').join('');
+ const grid=[0,1,2,3].map(i=>{const y=T+i*(H-T-B)/3;return '<line x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="9" fill="var(--muted)">'+fmt(maxW*(1-i/3))+'</text><text x="'+(W-R+5)+'" y="'+(y+3)+'" text-anchor="start" font-size="9" fill="'+colors[1]+'">'+fmt(maxS*(1-i/3))+'</text>'}).join('');
+ const points=d.map((x,i)=>(cfg.showValues?'<text x="'+weightPts[i][0]+'" y="'+(weightPts[i][1]-8)+'" text-anchor="middle" font-size="8" fill="var(--muted)">'+fmtWeight(x.weight)+'</text>':'')+'<circle class="trend-point" tabindex="0" cx="'+weightPts[i][0]+'" cy="'+weightPts[i][1]+'" r="3.5" fill="var(--surface)" stroke="'+colors[0]+'" stroke-width="2" title="'+esc(cfg.valueLabel||'تناژ')+' '+fmtWeight(x.weight)+' · '+esc(cfg.secondaryLabel||'خدمات')+' '+fmt(x.services)+' · '+dateFmt(x.date)+'" onclick="selectDashboardMonth(\''+x.date+'\')"><title>'+fmtWeight(x.weight)+' · '+fmt(x.services)+' خدمات · '+dateFmt(x.date)+'</title></circle>').join('');
  const labels=d.map((x,i)=>'<text x="'+xAt(i)+'" y="'+(H-5)+'" text-anchor="middle" font-size="8" fill="var(--muted)">'+dateFmt(x.date,{month:'short'})+'</text>').join('');
- const area=cfg.type==='area'?'<path d="'+path(weightPts)+' L '+weightPts[weightPts.length-1][0]+' '+(H-B)+' L '+weightPts[0][0]+' '+(H-B)+' Z" fill="#1872c9" opacity=".13"/>':'';
- const legend=cfg.showLegend?'<div class="arya-chart-legend"><span><i style="background:#1872c9"></i>'+esc(cfg.valueLabel||'تناژ')+'</span><span><i style="background:#f28b35"></i>'+esc(cfg.secondaryLabel||'تعداد سرویس')+'</span></div>':'';
- b.innerHTML=legend+'<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+grid+area+'<path class="trend-line" d="'+path(weightPts)+'" stroke="#1872c9"/><path class="trend-line" d="'+path(servicePts)+'" stroke="#f28b35"/>'+points+labels+'</svg>';
+ const area=cfg.type==='area'?'<path d="'+path(weightPts)+' L '+weightPts[weightPts.length-1][0]+' '+(H-B)+' L '+weightPts[0][0]+' '+(H-B)+' Z" fill="'+colors[0]+'" opacity=".13"/>':'';
+ const legend=cfg.showLegend?'<div class="arya-chart-legend"><span><i style="background:'+colors[0]+'"></i>'+esc(cfg.valueLabel||'تناژ')+'</span><span><i style="background:'+colors[1]+'"></i>'+esc(cfg.secondaryLabel||'تعداد سرویس')+'</span></div>':'';
+ b.innerHTML=legend+'<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'+grid+area+'<path class="trend-line" d="'+path(weightPts)+'" stroke="'+colors[0]+'"/><path class="trend-line" d="'+path(servicePts)+'" stroke="'+colors[1]+'"/>'+points+labels+'</svg>';
 }
 function renderAryaBases(rows,total){
  const cfg=dashboardChartSettings('bases'),b=$('dashBaseChart');if(!rows?.length||!total){b.innerHTML=aryaEmpty('توزیع دسته‌بندی ثبت نشده است.');return}
- const visible=rows.slice(0,cfg.maxItems),colors=['#2874c8','#f18b35','#42a66b','#8556c6','#24a9b5','#9aa4b2','#c6a342'];let a=0;
+ const colors=dashboardChartPalette('bases'),visible=[...rows].sort((a,b)=>cfg.sortOrder==='asc'?(+a.weight)-(+b.weight):(+b.weight)-(+a.weight)).slice(0,cfg.maxItems);let a=0;
  const stops=visible.map((x,i)=>{const start=a;a+=+x.weight/total*100;return colors[i%colors.length]+' '+start+'% '+a+'%'}).join(',');
  const legend=cfg.showLegend?'<div class="arya-legend">'+visible.map((x,i)=>'<button type="button" data-category="'+esc(x.category||'')+'" title="فیلتر بر اساس '+esc(x.category||'بدون دسته‌بندی')+'"><i style="background:'+colors[i%colors.length]+'"></i>'+esc(x.category||'بدون دسته‌بندی')+(cfg.showValues?' · '+Math.round(+x.weight/total*100).toLocaleString('fa-IR-u-nu-arabext')+'٪':'')+'</button>').join('')+'</div>':'';
  b.innerHTML='<div class="arya-donut '+(cfg.type==='pie'?'arya-pie-solid':'')+'" style="background:conic-gradient('+stops+')" title="برای فیلتر دسته‌بندی روی راهنما کلیک کنید"><div class="arya-donut-center">'+fmtWeight(total)+'<small>'+weightUnit()+'</small></div></div>'+legend;
@@ -2065,14 +2068,14 @@ function renderAryaBases(rows,total){
 }
 function renderAryaDevices(rows){
  const cfg=dashboardChartSettings('devices'),b=$('dashDeviceChart');if(!rows?.length){b.innerHTML=aryaEmpty('عملکرد دستگاهی ثبت نشده است.');return}
- const d=rows.slice(0,cfg.maxItems),max=Math.max(...d.map(x=>+x.weight||0),1);
- b.innerHTML=d.map(x=>'<button type="button" class="arya-device-bar" onclick="selectDashboardDevice(\''+esc(x.code||'')+'\')" title="فیلتر بر اساس '+esc(x.name)+'">'+(cfg.showValues?'<b>'+fmtWeight(x.weight)+'</b>':'')+'<i style="'+(cfg.type==='horizontal'?'width:'+Math.max(3,+x.weight/max*100)+'%;height:13px':'height:'+Math.max(3,+x.weight/max*70)+'%')+'"></i><span>'+esc(x.name)+'</span></button>').join('');
+ const colors=dashboardChartPalette('devices'),d=[...rows].sort((a,b)=>cfg.sortOrder==='asc'?(+a.weight)-(+b.weight):(+b.weight)-(+a.weight)).slice(0,cfg.maxItems),max=Math.max(...d.map(x=>+x.weight||0),1);
+ b.innerHTML=d.map(x=>'<button type="button" class="arya-device-bar" onclick="selectDashboardDevice(\''+esc(x.code||'')+'\')" title="فیلتر بر اساس '+esc(x.name)+'">'+(cfg.showValues?'<b>'+fmtWeight(x.weight)+'</b>':'')+'<i style="background:'+colors[0]+';'+(cfg.type==='horizontal'?'width:'+Math.max(3,+x.weight/max*100)+'%;height:13px':'height:'+Math.max(3,+x.weight/max*70)+'%')+'"></i><span>'+esc(x.name)+'</span></button>').join('');
  b.classList.toggle('arya-device-horizontal',cfg.type==='horizontal');
 }
 function renderAryaDaily(rows){
  const cfg=dashboardChartSettings('daily'),b=$('dashDaily');if(!rows?.length){b.innerHTML=aryaEmpty('داده روزانه موجود نیست.');return}
- const d=rows.slice(-cfg.maxItems),max=Math.max(...d.map(x=>+x.weight||0),1);
- b.innerHTML=d.map(x=>'<button type="button" title="'+dateFmt(x.date)+' · '+fmtWeight(x.weight)+'" onclick="selectDashboardDay(\''+x.date+'\')"><i style="height:'+Math.max(2,+x.weight/max*75)+'%"></i>'+(cfg.showValues?'<b>'+fmtWeight(x.weight)+'</b>':'')+'<span>'+dateFmt(x.date,{day:'numeric'})+'</span></button>').join('');
+ const colors=dashboardChartPalette('daily'),d=rows.slice(-cfg.maxItems),max=Math.max(...d.map(x=>+x.weight||0),1);
+ b.innerHTML=d.map(x=>'<button type="button" title="'+dateFmt(x.date)+' · '+fmtWeight(x.weight)+'" onclick="selectDashboardDay(\''+x.date+'\')"><i style="background:'+colors[0]+';height:'+Math.max(2,+x.weight/max*75)+'%"></i>'+(cfg.showValues?'<b>'+fmtWeight(x.weight)+'</b>':'')+'<span>'+dateFmt(x.date,{day:'numeric'})+'</span></button>').join('');
 }
 function renderAryaContractors(rows){$('dashContractors').innerHTML=rows?.length?rows.slice(0,6).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+fmt(x.services)+'</td><td>'+fmtWeight(x.weight)+'</td><td>'+fmt(x.amount/1000000)+'</td></tr>').join(''):'<tr><td colspan="4">اطلاعات پیمانکاری ثبت نشده است.</td></tr>';$('dashRanking').innerHTML=rows?.length?rows.slice(0,5).map((x,i)=>'<div><i>'+(i+1).toLocaleString(dateLocale())+'</i><span>'+esc(x.name)+'</span><b>'+fmtWeight(x.weight)+'</b></div>').join(''):aryaEmpty('رتبه‌بندی موجود نیست.')}
 
@@ -2520,31 +2523,50 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  else{scan(document);new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)scan(n)}))).observe(document.body,{childList:true,subtree:true})}
 })();
 
-/* Per-chart dashboard customization. Preferences are stored separately for each signed-in profile on this device. */
+/* Per-user dashboard chart preferences, synchronized with the API. */
 const dashboardChartDefinitions={
- trend:{title:'روند ماهانه عملکرد',subtitle:'تناژ و تعداد خدمات',valueLabel:'تناژ ('+weightUnit()+')',secondaryLabel:'تعداد سرویس',maxItems:12,showValues:true,showLegend:true,type:'line',types:[['line','خطی'],['area','سطحی']]},
- bases:{title:'توزیع بار بر اساس دسته‌بندی',subtitle:'سهم از تناژ',valueLabel:'وزن ('+weightUnit()+')',secondaryLabel:'',maxItems:6,showValues:true,showLegend:true,type:'donut',types:[['donut','حلقه‌ای'],['pie','دایره‌ای']]},
- devices:{title:'عملکرد دستگاه‌ها',subtitle:'تناژ به تفکیک دستگاه',valueLabel:'وزن ('+weightUnit()+')',secondaryLabel:'',maxItems:5,showValues:true,showLegend:false,type:'column',types:[['column','ستونی'],['horizontal','میله‌ای افقی']]},
- daily:{title:'عملکرد روزانه بارگیری',subtitle:'۳۰ روز اخیر · انتخاب روز برای جزئیات',valueLabel:'وزن روزانه ('+weightUnit()+')',secondaryLabel:'',maxItems:30,showValues:false,showLegend:false,type:'column',types:[['column','ستونی']]},
- fuel:{title:'مصرف سوخت',subtitle:'لیتر',valueLabel:'مصرف سوخت',secondaryLabel:'',maxItems:3,showValues:true,showLegend:true,type:'gauge',types:[['gauge','نشانگر نیم‌دایره‌ای'],['summary','خلاصه آماری']]}
+ trend:{title:'روند ماهانه عملکرد',subtitle:'تناژ و تعداد خدمات',valueLabel:'تناژ ('+weightUnit()+')',secondaryLabel:'تعداد سرویس',maxItems:12,showValues:true,showLegend:true,type:'line',palette:'blue',height:220,sortOrder:'desc',types:[['line','خطی'],['area','سطحی']]},
+ bases:{title:'توزیع بار بر اساس دسته‌بندی',subtitle:'سهم از تناژ',valueLabel:'وزن ('+weightUnit()+')',secondaryLabel:'',maxItems:6,showValues:true,showLegend:true,type:'donut',palette:'blue',height:220,sortOrder:'desc',types:[['donut','حلقه‌ای'],['pie','دایره‌ای']]},
+ devices:{title:'عملکرد دستگاه‌ها',subtitle:'تناژ به تفکیک دستگاه',valueLabel:'وزن ('+weightUnit()+')',secondaryLabel:'',maxItems:5,showValues:true,showLegend:false,type:'column',palette:'blue',height:220,sortOrder:'desc',types:[['column','ستونی'],['horizontal','میله‌ای افقی']]},
+ daily:{title:'عملکرد روزانه بارگیری',subtitle:'۳۰ روز اخیر · انتخاب روز برای جزئیات',valueLabel:'وزن روزانه ('+weightUnit()+')',secondaryLabel:'',maxItems:30,showValues:false,showLegend:false,type:'column',palette:'blue',height:220,sortOrder:'desc',types:[['column','ستونی']]},
+ fuel:{title:'مصرف سوخت',subtitle:'لیتر',valueLabel:'مصرف سوخت',secondaryLabel:'',maxItems:3,showValues:true,showLegend:true,type:'gauge',palette:'blue',height:220,sortOrder:'desc',types:[['gauge','نشانگر نیم‌دایره‌ای'],['summary','خلاصه آماری']]}
 };
-let activeDashboardChartKey=null;
-function dashboardChartStorageKey(){return 'arya_dashboard_chart_settings_v1_'+(currentUser||'local');}
-function dashboardChartSettings(key){
- const base=dashboardChartDefinitions[key];if(!base)return null;let saved={};try{saved=JSON.parse(localStorage.getItem(dashboardChartStorageKey())||'{}')||{}}catch{}
- return {...base,...(saved[key]||{}),types:base.types};
+const dashboardChartPalettes={
+ blue:['#2874c8','#f18b35','#42a66b','#8556c6','#24a9b5','#9aa4b2','#c6a342'],
+ ocean:['#147d92','#e18a3b','#43a6a0','#4769ba','#8b65b5','#9ab6c1','#c4a35a'],
+ green:['#2f855a','#d69e2e','#3182ce','#805ad5','#38a169','#718096','#b7791f'],
+ sunset:['#d65f35','#f0a43c','#7d5ba6','#2a9d8f','#cf5c8b','#6c757d','#e9c46a'],
+ violet:['#7654c8','#d46a9a','#3e8ed0','#e39a42','#4aa78a','#8e7ba8','#a7a7b0']
+};
+let activeDashboardChartKey=null,dashboardChartPreferences={};
+function dashboardChartStorageKey(){return 'arya_dashboard_chart_settings_v2_'+encodeURIComponent(currentUser||'local');}
+function readLocalDashboardChartPreferences(){
+ try{const current=JSON.parse(localStorage.getItem(dashboardChartStorageKey())||'null');if(current&&typeof current==='object')return current;}catch{}
+ try{return JSON.parse(localStorage.getItem('arya_dashboard_chart_settings_v1_'+(currentUser||'local'))||'{}')||{};}catch{return {};}
 }
-function saveDashboardChartSettingsMap(key,value){
- let saved={};try{saved=JSON.parse(localStorage.getItem(dashboardChartStorageKey())||'{}')||{}}catch{}
- const clean={};['title','subtitle','valueLabel','secondaryLabel','maxItems','showValues','showLegend','type'].forEach(k=>{if(value[k]!==undefined)clean[k]=value[k]});
- saved[key]=clean;localStorage.setItem(dashboardChartStorageKey(),JSON.stringify(saved));
+function dashboardChartSettings(key){const base=dashboardChartDefinitions[key];if(!base)return null;return {...base,...(dashboardChartPreferences[key]||{}),types:base.types};}
+function dashboardChartPalette(key){const cfg=dashboardChartSettings(key);return dashboardChartPalettes[cfg?.palette]||dashboardChartPalettes.blue;}
+function persistDashboardChartPreferencesLocal(){localStorage.setItem(dashboardChartStorageKey(),JSON.stringify(dashboardChartPreferences));}
+async function loadDashboardChartPreferences(){
+ const local=readLocalDashboardChartPreferences();
+ try{
+  const result=await api('/api/dashboard/preferences',{cache:'no-store'}),remote=result?.preferences&&typeof result.preferences==='object'?result.preferences:{};
+  if(!Object.keys(remote).length&&Object.keys(local).length){dashboardChartPreferences=local;persistDashboardChartPreferencesLocal();await api('/api/dashboard/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferencesJson:JSON.stringify(local)})});}
+  else dashboardChartPreferences=remote;
+ }catch{dashboardChartPreferences=local;}
+ persistDashboardChartPreferencesLocal();applyAllDashboardChartSettings();
+}
+async function saveDashboardChartSettingsMap(key,value){
+ const clean={};['title','subtitle','valueLabel','secondaryLabel','maxItems','showValues','showLegend','type','palette','height','sortOrder'].forEach(k=>{if(value[k]!==undefined)clean[k]=value[k]});
+ dashboardChartPreferences={...dashboardChartPreferences,[key]:clean};persistDashboardChartPreferencesLocal();
+ try{const result=await api('/api/dashboard/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferencesJson:JSON.stringify(dashboardChartPreferences)})});return result?.saved!==false;}catch{return false;}
 }
 function initDashboardChartCustomization(){
  [['trend','dashTrend'],['bases','dashBaseChart'],['devices','dashDeviceChart'],['daily','dashDaily'],['fuel','dashFuelValue']].forEach(([key,id])=>{
   const chart=$(id),panel=chart?.closest('.arya-panel');if(!panel||panel.querySelector('.arya-chart-settings-trigger'))return;
   panel.classList.add('arya-chart-panel','arya-chart-panel-'+key);
   const trigger=document.createElement('button');trigger.type='button';trigger.className='arya-chart-settings-trigger';trigger.title='شخصی‌سازی این نمودار';trigger.setAttribute('aria-label','شخصی‌سازی نمودار');
-  trigger.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>';
+  trigger.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l-.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l-.1-.1a1.7 1.7 0 1 1 2.4 2.4l.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>';
   trigger.addEventListener('click',()=>openDashboardChartSettings(key));panel.appendChild(trigger);
  });
  applyAllDashboardChartSettings();
@@ -2552,8 +2574,11 @@ function initDashboardChartCustomization(){
 function applyDashboardChartSettings(key){
  const cfg=dashboardChartSettings(key),ids={trend:'dashTrend',bases:'dashBaseChart',devices:'dashDeviceChart',daily:'dashDaily',fuel:'dashFuelValue'};if(!cfg)return;
  const panel=$(ids[key])?.closest('.arya-panel');if(!panel)return;
- const heading=panel.querySelector('header b'),sub=panel.querySelector('header span');if(heading)heading.textContent=cfg.title;if(sub)sub.textContent=cfg.subtitle;if(key==='fuel'){const unit=panel.querySelector('.arya-gauge small');if(unit)unit.textContent=cfg.valueLabel||'لیتر مصرف';}
- panel.dataset.chartType=cfg.type;const chart=$(ids[key]);if(chart){chart.classList.toggle('arya-chart-hide-values',!cfg.showValues);chart.classList.toggle('arya-chart-hide-legend',!cfg.showLegend);}
+ const heading=panel.querySelector('header b'),sub=panel.querySelector('header span');if(heading)heading.textContent=cfg.title;if(sub)sub.textContent=cfg.subtitle;
+ if(key==='fuel'){const unit=panel.querySelector('.arya-gauge small');if(unit)unit.textContent=cfg.valueLabel||'لیتر مصرف';}
+ const height=Math.max(150,Math.min(360,Number(cfg.height)||220));
+ panel.style.setProperty('--arya-chart-height',height+'px');panel.style.setProperty('--arya-chart-color',dashboardChartPalette(key)[0]);
+ panel.dataset.chartType=cfg.type;const chart=$(ids[key]);if(chart){chart.classList.toggle('arya-chart-hide-values',!cfg.showValues);chart.classList.toggle('arya-chart-hide-legend',!cfg.showLegend);chart.style.minHeight=height+'px';}
  if(key==='fuel')panel.classList.toggle('arya-fuel-summary-mode',cfg.type==='summary');
 }
 function applyAllDashboardChartSettings(){Object.keys(dashboardChartDefinitions).forEach(applyDashboardChartSettings);}
@@ -2561,25 +2586,28 @@ function openDashboardChartSettings(key){
  const cfg=dashboardChartSettings(key);if(!cfg)return;activeDashboardChartKey=key;
  $('aryaChartSettingsTitle').textContent='شخصی‌سازی نمودار';$('aryaChartSettingsDescription').textContent=cfg.title;
  $('aryaChartTitle').value=cfg.title;$('aryaChartSubtitle').value=cfg.subtitle;$('aryaChartValueLabel').value=cfg.valueLabel||'';$('aryaChartSecondaryLabel').value=cfg.secondaryLabel||'';
- $('aryaChartSecondaryLabelWrap').hidden=key!=='trend';$('aryaChartShowLegendWrap').hidden=!['trend','bases'].includes(key);$('aryaChartMaxItemsWrap').hidden=key==='fuel';
+ $('aryaChartSecondaryLabelWrap').hidden=key!=='trend';$('aryaChartShowLegendWrap').hidden=!['trend','bases'].includes(key);$('aryaChartMaxItemsWrap').hidden=key==='fuel';$('aryaChartSortWrap').hidden=!['bases','devices'].includes(key);
  $('aryaChartType').innerHTML=cfg.types.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');$('aryaChartType').value=cfg.type;
+ $('aryaChartPalette').value=cfg.palette||'blue';$('aryaChartHeight').value=String(cfg.height||220);$('aryaChartSort').value=cfg.sortOrder||'desc';
  $('aryaChartMaxItems').value=cfg.maxItems;$('aryaChartShowValues').checked=!!cfg.showValues;$('aryaChartShowLegend').checked=!!cfg.showLegend;
  $('dashboardChartSettingsBackdrop').hidden=false;document.body.classList.add('arya-chart-settings-open');$('aryaChartTitle').focus();
 }
 function closeDashboardChartSettings(){const el=$('dashboardChartSettingsBackdrop');if(el)el.hidden=true;document.body.classList.remove('arya-chart-settings-open');activeDashboardChartKey=null;}
-function saveDashboardChartSettings(event){
+async function saveDashboardChartSettings(event){
  event?.preventDefault();const key=activeDashboardChartKey;if(!key)return;const old=dashboardChartSettings(key);
- const value={title:$('aryaChartTitle').value.trim(),subtitle:$('aryaChartSubtitle').value.trim(),valueLabel:$('aryaChartValueLabel').value.trim(),secondaryLabel:$('aryaChartSecondaryLabel').value.trim(),type:$('aryaChartType').value,maxItems:Math.max(1,Math.min(30,Number($('aryaChartMaxItems').value)||old.maxItems)),showValues:$('aryaChartShowValues').checked,showLegend:$('aryaChartShowLegend').checked};
+ const value={title:$('aryaChartTitle').value.trim(),subtitle:$('aryaChartSubtitle').value.trim(),valueLabel:$('aryaChartValueLabel').value.trim(),secondaryLabel:$('aryaChartSecondaryLabel').value.trim(),type:$('aryaChartType').value,maxItems:Math.max(1,Math.min(30,Number($('aryaChartMaxItems').value)||old.maxItems)),showValues:$('aryaChartShowValues').checked,showLegend:$('aryaChartShowLegend').checked,palette:$('aryaChartPalette').value,height:Number($('aryaChartHeight').value)||220,sortOrder:$('aryaChartSort').value};
  if(!value.title){toast('عنوان نمودار را وارد کنید.');return;}
- saveDashboardChartSettingsMap(key,value);closeDashboardChartSettings();applyDashboardChartSettings(key);
- if(key==='fuel'){}else loadExecutiveDashboard(false,true);
- toast('تنظیمات نمودار ذخیره شد.');
+ const synced=await saveDashboardChartSettingsMap(key,value);closeDashboardChartSettings();applyDashboardChartSettings(key);
+ if(key!=='fuel')await loadExecutiveDashboard(false,true);
+ toast(synced?'تنظیمات نمودار ذخیره و با حساب کاربری همگام شد.':'تنظیمات در همین دستگاه ذخیره شد؛ همگام‌سازی سرور در دسترس نبود.');
 }
-function resetDashboardChartSettings(){
- const key=activeDashboardChartKey;if(!key)return;let saved={};try{saved=JSON.parse(localStorage.getItem(dashboardChartStorageKey())||'{}')||{}}catch{}
- delete saved[key];localStorage.setItem(dashboardChartStorageKey(),JSON.stringify(saved));closeDashboardChartSettings();applyDashboardChartSettings(key);
- if(key!=='fuel')loadExecutiveDashboard(false,true);toast('تنظیمات پیش‌فرض نمودار بازگردانی شد.');
+async function resetDashboardChartSettings(){
+ const key=activeDashboardChartKey;if(!key)return;const next={...dashboardChartPreferences};delete next[key];dashboardChartPreferences=next;persistDashboardChartPreferencesLocal();
+ let synced=false;try{const result=await api('/api/dashboard/preferences',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferencesJson:JSON.stringify(dashboardChartPreferences)})});synced=result?.saved!==false;}catch{}
+ closeDashboardChartSettings();applyDashboardChartSettings(key);if(key!=='fuel')await loadExecutiveDashboard(false,true);
+ toast(synced?'تنظیمات پیش‌فرض نمودار بازگردانی و همگام شد.':'تنظیمات پیش‌فرض در همین دستگاه بازگردانی شد.');
 }
+
 </script>
 <style id="settings-compact-layout">
 /* Compact settings cards, form controls and quick actions */
@@ -2666,6 +2694,9 @@ function resetDashboardChartSettings(){
 .arya-chart-settings input:not([type=checkbox]),.arya-chart-settings select{width:100%;min-height:37px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:11px}
 .arya-chart-setting-check{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}.arya-chart-setting-check input{accent-color:var(--blue)}
 .arya-chart-settings-actions{display:flex;flex-wrap:wrap;gap:7px;padding-top:8px;border-top:1px solid var(--line)}.arya-chart-settings-actions button{flex:1;min-width:90px;padding:9px 10px;font-size:10px}
+.arya-chart-panel #dashTrend,.arya-chart-panel #dashBaseChart,.arya-chart-panel #dashDeviceChart,.arya-chart-panel #dashDaily{min-height:var(--arya-chart-height,220px)}
+.arya-chart-panel #dashTrend>svg{height:var(--arya-chart-height,220px);min-height:var(--arya-chart-height,220px)}
+.arya-chart-panel .arya-donut{border-color:var(--arya-chart-color,#2874c8)}
 body.arya-chart-settings-open{overflow:hidden}@media(hover:none){.arya-chart-settings-trigger{opacity:1;visibility:visible;transform:none}}
 @media(max-width:520px){.arya-chart-settings-actions{display:grid;grid-template-columns:1fr 1fr}.arya-chart-settings-actions button:last-child{grid-column:1/-1}}
 </style></body></html>
