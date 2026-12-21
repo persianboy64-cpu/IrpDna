@@ -77,6 +77,9 @@ try {
     if ($device.StatusCode -ne 201) { throw "Manager could not register a contractor device." }
     $baseCategory = Invoke-Api POST "/api/base-categories" $managerToken @{ name = "Smoke Base" }
     if ($baseCategory.StatusCode -ne 201) { throw "Manager could not create a tariff base category." }
+    $baseCategoryId = ($baseCategory.Content | ConvertFrom-Json).id
+    $mapping = Invoke-Api POST "/api/base-mappings" $managerToken @{ cargoType = "کلینکر"; origin = "معدن"; pella = "پله آزمایشی ۱"; destination = "کارخانه"; baseCategoryId = $baseCategoryId }
+    if ($mapping.StatusCode -ne 200) { throw "Manager could not assign a category to the exact cargo, origin, step and destination combination." }
     $weightRate = Invoke-Api POST "/api/rates" $managerToken @{
         effectiveDate = "2026-12-09"; identifierType = "دسته‌بندی"; identifierValue = "Smoke Base";
         deviceCode = ""; rateType = "بارگیرنده"; regularHours = 0; amount = 1000
@@ -102,7 +105,7 @@ try {
     $operatorOperationAllowed = $false
     try {
         Invoke-Api POST "/api/operations/weight" $operatorToken @{
-            operationDate = "2026-12-09"; deviceCode = "UNKNOWN"; baseName = "Smoke"; workGroup = "Test"; weight = 1; services = 1
+            operationDate = "2026-12-09"; deviceCode = "UNKNOWN"; workGroup = "Test"; weight = 1; services = 1
         } | Out-Null
     } catch {
         $status = [int]$_.Exception.Response.StatusCode
@@ -112,10 +115,11 @@ try {
 
     $validOperation = Invoke-Api POST "/api/operations/weight" $operatorToken @{
         operationDate = "2026-12-09"; operationTime = "08:30"; deviceCode = "SMOKE-TRUCK";
-        baseName = ""; baseCategoryName = "Smoke Base"; workGroup = "Test"; cargoType = "کلینکر";
-        origin = "معدن"; pella = "پله آزمایشی"; destination = "کارخانه"; weight = 2; services = 1
+        workGroup = "Test"; cargoType = "کلینکر"; origin = "معدن"; pella = "پله آزمایشی ۱"; destination = "کارخانه"; weight = 2; services = 1
     }
-    if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a valid weight operation with the new fields." }
+    if ($validOperation.StatusCode -ne 201 -or ($validOperation.Content | ConvertFrom-Json).baseCategoryName -ne "Smoke Base" -or ($validOperation.Content | ConvertFrom-Json).destination -ne "کارخانه") { throw "Operator could not create a weight operation resolved through the exact four-field category mapping." }
+    $wrongCombination = Invoke-Api POST "/api/operations/weight" $operatorToken @{ operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; workGroup = "Test"; cargoType = "کلینکر"; origin = "مبدأ متفاوت"; pella = "پله آزمایشی ۱"; destination = "کارخانه"; weight = 1; services = 1 }
+    if ($wrongCombination.StatusCode -ne 400) { throw "A different origin must not reuse another combination category mapping." }
 
     $hourV2 = Invoke-Api POST "/api/operations/hours" $operatorToken @{
         operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; regularHours = 8; overtimeHours = 0;
