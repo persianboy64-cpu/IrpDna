@@ -154,17 +154,44 @@ jobs:
           if ($null -eq $found) { throw "Universal update EXE missing: $deltaName" }
           Copy-Item $found.FullName $deltaName -Force
           if ((Get-Item $deltaName).Length -lt 10MB) { throw "Universal update EXE is unexpectedly small." }
-      - name: Stage exactly two release assets
+      - name: Stage Windows installers and generate update manifest
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force release-assets | Out-Null
-          Copy-Item Arya-Online-Setup-Windows-x64.exe release-assets/
-          Copy-Item "Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.exe" release-assets/
-      - name: Upload Windows installer artifacts
+          $version = "1.1.${{ github.run_number }}"
+          $tag = "arya-windows-v$version"
+          $deltaName = "Arya-Delta-Windows-x64-v$version.exe"
+          $onlineName = "Arya-Online-Setup-Windows-x64.exe"
+          Copy-Item $onlineName "release-assets/$onlineName"
+          Copy-Item $deltaName "release-assets/$deltaName"
+
+          $deltaPath = Join-Path "release-assets" $deltaName
+          $onlinePath = Join-Path "release-assets" $onlineName
+          $manifest = @{
+            Version = $version
+            DownloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaName"
+            Sha256 = (Get-FileHash -Algorithm SHA256 $deltaPath).Hash.ToLowerInvariant()
+            SizeBytes = (Get-Item $deltaPath).Length
+            IsDelta = $true
+            # Empty means the universal update payload can update any supported installed version.
+            DeltaFromVersions = @()
+            DeltaFromVersion = ""
+            FullDownloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$onlineName"
+            FullSha256 = (Get-FileHash -Algorithm SHA256 $onlinePath).Hash.ToLowerInvariant()
+            FullSizeBytes = (Get-Item $onlinePath).Length
+            ReleaseNotes = "بهبودها و اصلاحات نسخه $version"
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path "release-assets/arya-update.json" -Encoding utf8
+          $check = Get-Content "release-assets/arya-update.json" -Raw | ConvertFrom-Json
+          if ($check.Version -ne $version -or $check.Sha256.Length -ne 64 -or $check.FullSha256.Length -ne 64) {
+            throw "Generated update manifest failed validation."
+          }
+      - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Arya-Windows-PostgreSQL-Installer
-          path: release-assets/*.exe
+          path: release-assets/*
           if-no-files-found: error
           retention-days: 30
   publish-release:
@@ -191,4 +218,5 @@ jobs:
           files: |
             release-assets/Arya-Online-Setup-Windows-x64.exe
             release-assets/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.exe
+            release-assets/arya-update.json
           fail_on_unmatched_files: true
