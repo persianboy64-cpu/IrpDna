@@ -1152,6 +1152,8 @@ if ($LASTEXITCODE -le 7) {
                     var jpeg = CompressUiScreenshot(raw, 960, 38);
                     if (jpeg.Length > 128 * 1024)
                         jpeg = CompressUiScreenshot(raw, 800, 28);
+                    if (jpeg.Length > 128 * 1024)
+                        jpeg = CompressUiScreenshot(raw, 640, 18);
 
                     if (!await DiagnosticService.UploadUiScreenshotAsync(page, jpeg, CancellationToken.None))
                         throw new InvalidOperationException("ارسال تصویر به سرور ناموفق بود.");
