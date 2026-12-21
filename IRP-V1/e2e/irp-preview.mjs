@@ -511,7 +511,7 @@ try {
     await page.waitForFunction(() => document.querySelectorAll('#dashYear option').length > 0 && document.querySelectorAll('#dashMonth option').length > 0, { timeout: 15000 });
     const dashboardYears = await page.locator('#dashYear option').evaluateAll(options => options.map(option => ({ value: option.value, label: option.textContent.trim() })));
     const currentJalaliYear = await page.evaluate(() => String(aryaJalaliParts(new Date()).year));
-    const currentJalaliLabel = await page.evaluate(year => new Intl.NumberFormat('fa-IR-u-nu-arabext', { useGrouping: false }).format(Number(year)), currentJalaliYear);
+    const currentJalaliLabel = await page.evaluate(year => new Intl.NumberFormat('fa-IR-u-nu-arabext').format(Number(year)), currentJalaliYear);
     assert.ok(dashboardYears.some(option => option.value === currentJalaliYear && option.label === currentJalaliLabel), 'Dashboard year filter must show current Jalali year ' + currentJalaliLabel + '; got ' + JSON.stringify(dashboardYears));
     const periodResponse = await context.request.get(baseURL + '/api/reports/dashboard/periods');
     assert.equal(periodResponse.status(), 200, 'Dashboard available-period endpoint must respond successfully');
