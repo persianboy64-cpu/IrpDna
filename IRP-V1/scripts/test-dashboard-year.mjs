@@ -54,5 +54,6 @@ assert.ok(dashboardApi.includes('x.Pella == pella'), 'dashboard API must filter 
 assert.ok(dashboardApi.includes('contractorCodes.Contains(x.DeviceCode)'), 'dashboard API must apply contractor filtering');
 assert.ok(!dashboardApi.includes('RawScaleRecords'), 'dashboard pella filtering must not depend on unrelated raw-scale imports');
 assert.ok(html.includes('dashboardRenderSequence') && html.includes('requestVersion!==dashboardRenderSequence'), 'older dashboard responses must not overwrite newer results');
+assert.ok(html.includes("if(value&&value!=='__all__')q.set(key,value)"), 'dashboard must omit the all-option sentinel from API query parameters');
 assert.ok(html.includes('initDashboardFilters(true,selectedYear,selectedMonth)'), 'dashboard period refresh must preserve selected filters');
 console.log('Dashboard refresh and filter regression tests passed.');
