@@ -76,7 +76,7 @@ assert.ok(html.includes("if(value&&value!=='__all__')q.set(key,value)"), 'dashbo
 assert.ok(html.includes('initDashboardFilters(true,selectedYear,selectedMonth)'), 'dashboard period refresh must preserve selected filters');
 
 const bootStart = html.indexOf('async function boot()');
-const bootEnd = html.indexOf("\n\n$('selfPasswordForm')", bootStart);
+const bootEnd = html.indexOf("$('selfPasswordForm')", bootStart);
 assert.ok(bootStart >= 0 && bootEnd > bootStart, 'application boot function was not found');
 const bootFunction = html.slice(bootStart, bootEnd);
 assert.ok(bootFunction.indexOf('initDashboardFilters();') >= 0 && bootFunction.indexOf('initDashboardFilters();') < bootFunction.indexOf('await ensureServerReady();'), 'dashboard filters must be initialized before slow startup API requests');
