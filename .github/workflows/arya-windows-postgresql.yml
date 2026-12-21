@@ -9,7 +9,6 @@ on:
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/src/IRP.Bootstrapper/**"
-      - "IRP-V1/scripts/Build-DeltaPackage.ps1"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - "IRP-V1/installer/AryaSetup.iss"
       - "scripts/smoke-test-offline.ps1"
@@ -123,80 +122,38 @@ jobs:
           dotnet restore IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj
           dotnet publish IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/online-setup
           Copy-Item artifacts/online-setup/AryaOnlineSetup.exe Arya-Online-Setup-Windows-x64.exe
-      - name: Compile offline Windows EXE
+      - name: Stage universal update payload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package-update/LocalServer | Out-Null
+          Copy-Item package/* package-update/ -Exclude Prerequisites,Install-LocalPostgreSQL.ps1 -Recurse -Force
+          Copy-Item package/LocalServer/* package-update/LocalServer/ -Recurse -Force
+          if (!(Test-Path package-update/AryaContractorManagement.exe)) { throw "Universal update payload is missing the desktop executable." }
+          if (!(Test-Path package-update/LocalServer/IRP.Api.exe)) { throw "Universal update payload is missing the local API." }
+      - name: Compile universal update EXE
         shell: pwsh
         run: |
           $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
           $iscc = "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
-          & $iscc IRP-V1/installer/AryaSetup.iss
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
-          $installerName = "Arya-Setup-Windows-x64-v$env:ARYA_VERSION.exe"
-          $foundInstaller = Get-ChildItem -Path . -Filter $installerName -File -Recurse | Select-Object -First 1
-          if ($null -eq $foundInstaller) { throw "Installer output missing: $installerName" }
-          $installer = Join-Path (Get-Location).Path $installerName
-          if ($foundInstaller.FullName -ne $installer) { Copy-Item $foundInstaller.FullName $installer -Force }
-          if ((Get-Item $installer).Length -lt 100MB) { throw "Installer output is unexpectedly small." }
-      - name: Build payload archive and delta package
-        id: delta
-        shell: pwsh
-        run: ./IRP-V1/scripts/Build-DeltaPackage.ps1 -CurrentDirectory package -OutputDirectory release-staging -Version "1.1.${{ github.run_number }}"
-      - name: Create update manifest
-        id: manifest
-        shell: pwsh
-        run: |
-          $version = "1.1.${{ github.run_number }}"
-          $installer = Get-ChildItem -Path . -Filter "Arya-Setup-Windows-x64-v$version.exe" -File -Recurse | Select-Object -First 1
-          if ($null -eq $installer) { throw "Full installer missing." }
-          $fullHash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $fullSize = (Get-Item $installer.FullName).Length
-          $tag = "arya-windows-v$version"
-          $fullUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($installer.Name)"
-          $deltaIndexPath = "release-staging/delta-index.json"
-          $deltaPackages = @()
-          if (Test-Path $deltaIndexPath) {
-            $deltaIndex = Get-Content $deltaIndexPath -Raw | ConvertFrom-Json
-            foreach ($item in @($deltaIndex)) {
-              if (!$item.fileName -or !(Test-Path (Join-Path "release-staging" $item.fileName))) { continue }
-              $deltaPackages += @{
-                baseVersion = [string]$item.baseVersion
-                downloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$($item.fileName)"
-                sha256 = [string]$item.sha256
-                sizeBytes = [long]$item.sizeBytes
-                fileName = [string]$item.fileName
-              }
-            }
-          }
-          $manifest = @{
-            version = $version
-            downloadUrl = $fullUrl
-            sha256 = $fullHash
-            sizeBytes = [long]$fullSize
-            isDelta = $false
-            deltaFromVersion = ""
-            deltaFromVersions = @()
-            deltaPackages = $deltaPackages
-            fullDownloadUrl = $fullUrl
-            fullSha256 = $fullHash
-            fullSizeBytes = [long]$fullSize
-            releaseNotes = "نسخه ویندوز آریا؛ دریافت بسته تغییرات متناسب با نسخه نصب‌شده و نصب فقط فایل‌های تغییرکرده."
-            publishedAt = (Get-Date).ToUniversalTime().ToString("o")
-          } | ConvertTo-Json -Depth 6
-          $manifest | Set-Content -Encoding UTF8 arya-update.json
-      - name: Stage release assets
+          & $iscc /DIsUpdatePackage=yes IRP-V1/installer/AryaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Universal update EXE compilation failed: $LASTEXITCODE" }
+          $deltaName = "Arya-Delta-Windows-x64-v$env:ARYA_VERSION.exe"
+          $found = Get-ChildItem -Path . -Filter $deltaName -File -Recurse | Select-Object -First 1
+          if ($null -eq $found) { throw "Universal update EXE missing: $deltaName" }
+          Copy-Item $found.FullName $deltaName -Force
+          if ((Get-Item $deltaName).Length -lt 10MB) { throw "Universal update EXE is unexpectedly small." }
+      - name: Stage exactly two release assets
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force release-assets | Out-Null
-          Copy-Item (Get-ChildItem -Path . -Filter "Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe" -File -Recurse | Select-Object -First 1).FullName release-assets/
           Copy-Item Arya-Online-Setup-Windows-x64.exe release-assets/
-          Copy-Item arya-update.json release-assets/
-          Copy-Item release-staging/arya-payload.zip release-assets/
-          Get-ChildItem release-staging -Filter "Arya-Delta-Windows-x64-v*.zip" -File | Copy-Item -Destination release-assets/
+          Copy-Item "Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.exe" release-assets/
       - name: Upload Windows installer artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Arya-Windows-PostgreSQL-Installer
-          path: release-assets/*
+          path: release-assets/*.exe
           if-no-files-found: error
           retention-days: 30
   publish-release:
@@ -221,9 +178,6 @@ jobs:
           make_latest: true
           generate_release_notes: true
           files: |
-            release-assets/Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe
-            release-assets/arya-update.json
             release-assets/Arya-Online-Setup-Windows-x64.exe
-            release-assets/arya-payload.zip
-            release-assets/*.zip
-          fail_on_unmatched_files: false
+            release-assets/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.exe
+          fail_on_unmatched_files: true

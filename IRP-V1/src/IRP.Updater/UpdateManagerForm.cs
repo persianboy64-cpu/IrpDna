@@ -9,8 +9,9 @@ using System.Text;
 
 internal sealed class UpdateManagerForm : Form
 {
-    private const string ManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(30) };
+    private const string ReleaseApiUrl = "https://api.github.com/repos/persianboy64-cpu/IrpDna/releases/latest";
+    private static readonly HttpClient Http = CreateHttpClient();
+    private static HttpClient CreateHttpClient() { var c = new HttpClient { Timeout = TimeSpan.FromMinutes(30) }; c.DefaultRequestHeaders.UserAgent.ParseAdd("AryaUpdater/1.0"); c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json"); return c; }
     private readonly TextBox _installPath = new() { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly Label _current = new() { AutoSize = true, Text = "نسخه نصب‌شده: در حال شناسایی..." };
     private readonly Label _latest = new() { AutoSize = true, Text = "نسخه جدید: هنوز بررسی نشده است." };
@@ -216,12 +217,12 @@ internal sealed class UpdateManagerForm : Form
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-                using var response = await Http.GetAsync(ManifestUrl, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                using var response = await Http.GetAsync(ReleaseApiUrl, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 Add("دسترسی به سرور نسخه‌ها", response.IsSuccessStatusCode,
                     "HTTP " + (int)response.StatusCode);
                 if (response.IsSuccessStatusCode)
                 {
-                    var manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>(cancellationToken: timeout.Token);
+                    var manifest = await ReadLatestReleaseAsync(response.Content, timeout.Token);
                     var validVersion = manifest is not null && Version.TryParse(NormalizeVersion(manifest.Version), out _);
                     var selectedUrl = manifest is null ? "" : manifest.IsDelta ? manifest.DownloadUrl : 
                         (!string.IsNullOrWhiteSpace(manifest.FullDownloadUrl) ? manifest.FullDownloadUrl : manifest.DownloadUrl);
@@ -234,8 +235,7 @@ internal sealed class UpdateManagerForm : Form
                     var validHash = IsSha256(selectedHash);
                     var validSize = selectedSize > 0;
                     var validDelta = manifest is not null && (!manifest.IsDelta ||
-                        (selectedUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                         manifest.GetDeltaFromVersions().Count > 0));
+                        (selectedUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)));
                     Add("اعتبار مانیفست", validVersion && validUrl && validHash && validSize && validDelta,
                         validVersion && validUrl && validHash && validSize && validDelta
                             ? "نسخه، نشانی، SHA-256 و نوع بسته معتبر است"
@@ -295,9 +295,9 @@ internal sealed class UpdateManagerForm : Form
         ResetSelection();
         try
         {
-            using var response = await Http.GetAsync(ManifestUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await Http.GetAsync(ReleaseApiUrl, HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
-            _manifest = await response.Content.ReadFromJsonAsync<UpdateManifest>()
+            _manifest = await ReadLatestReleaseAsync(response.Content)
                 ?? throw new InvalidDataException("اطلاعات نسخه جدید قابل خواندن نیست.");
             if (!Version.TryParse(NormalizeVersion(_manifest.Version), out var latest))
                 throw new InvalidDataException("شماره نسخه منتشرشده معتبر نیست.");
@@ -323,8 +323,8 @@ internal sealed class UpdateManagerForm : Form
                 (Version.TryParse(NormalizeVersion(_manifest.DeltaFromVersion), out var legacy) &&
                  UpdaterPackageRules.CompareReleaseVersions(legacy, current) == 0);
 
-            _isDelta = matchingDelta is not null || (_manifest.IsDelta && legacyBaseMatches);
-            _selectedBaseVersion = matchingDelta?.BaseVersion ?? (_isDelta ? current.ToString(3) : "");
+            _isDelta = matchingDelta is not null || _manifest.IsDelta;
+            _selectedBaseVersion = matchingDelta?.BaseVersion ?? "";
             _selectedUrl = matchingDelta?.DownloadUrl ?? (_isDelta ? _manifest.DownloadUrl :
                 (!string.IsNullOrWhiteSpace(_manifest.FullDownloadUrl) ? _manifest.FullDownloadUrl : _manifest.DownloadUrl));
             _selectedHash = matchingDelta?.Sha256 ?? (_isDelta ? _manifest.Sha256 :
@@ -337,7 +337,7 @@ internal sealed class UpdateManagerForm : Form
                 throw new InvalidDataException("نشانی یا شناسه صحت بسته به‌روزرسانی معتبر نیست.");
 
             Directory.CreateDirectory(_cacheDirectory);
-            var fileName = UpdaterPackageRules.BuildCacheFileName(_isDelta, _manifest.Version);
+            var fileName = _isDelta ? $"Arya-Delta-Windows-x64-v{_manifest.Version}.exe" : UpdaterPackageRules.BuildCacheFileName(false, _manifest.Version);
             _selectedFile = Path.Combine(_cacheDirectory, fileName);
             if (!await IsCachedFileValidAsync(_selectedFile))
             {
@@ -485,6 +485,31 @@ internal sealed class UpdateManagerForm : Form
             PersianFormMessageBox.Show("اجرای نصب‌کننده ناموفق بود.\n\n" + ex.Message, Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static async Task<UpdateManifest> ReadLatestReleaseAsync(HttpContent content, CancellationToken cancellationToken = default)
+    {
+        using var doc = await JsonDocument.ParseAsync(await content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        var root = doc.RootElement;
+        var tag = root.GetProperty("tag_name").GetString() ?? "";
+        const string prefix = "arya-windows-v";
+        if (!tag.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("برچسب نسخه آخرین انتشار معتبر نیست.");
+        var version = tag[prefix.Length..];
+        if (!Version.TryParse(NormalizeVersion(version), out _)) throw new InvalidDataException("شماره نسخه آخرین انتشار معتبر نیست.");
+        var asset = root.GetProperty("assets").EnumerateArray().FirstOrDefault(x =>
+        {
+            var name = x.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            return name.StartsWith("Arya-Delta-Windows-x64-v", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+        });
+        if (asset.ValueKind != JsonValueKind.Object) throw new InvalidDataException("بسته به‌روزرسانی EXE در آخرین انتشار پیدا نشد.");
+        var url = asset.GetProperty("browser_download_url").GetString() ?? "";
+        var digest = asset.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : "";
+        if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) digest = digest[7..];
+        var size = asset.GetProperty("size").GetInt64();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || !IsSha256(digest) || size <= 0)
+            throw new InvalidDataException("نشانی، شناسه صحت یا حجم بسته به‌روزرسانی معتبر نیست.");
+        return new UpdateManifest { Version = version, DownloadUrl = url, Sha256 = digest, SizeBytes = size, IsDelta = true };
     }
 
     private void ResetSelection()

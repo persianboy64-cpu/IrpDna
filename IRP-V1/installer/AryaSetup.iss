@@ -1,8 +1,15 @@
 
 #define MyAppVersion GetEnv("ARYA_VERSION")
-#define SourceDir "..\\..\\package"
-#define IsDeltaBuild "no"
-#define BaseVersion ""
+#ifndef IsUpdatePackage
+  #define IsUpdatePackage "no"
+#endif
+#if IsUpdatePackage == "yes"
+  #define SourceDir "..\\..\\package-update"
+  #define OutputBaseFilename "Arya-Delta-Windows-x64-v" + MyAppVersion
+#else
+  #define SourceDir "..\\..\\package"
+  #define OutputBaseFilename "Arya-Setup-Windows-x64-v" + MyAppVersion
+#endif
 [Setup]
 AppId={{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}}
 AppName=Arya Contractor Management
@@ -11,7 +18,7 @@ AppPublisher=Arya
 DefaultDirName={autopf}\AryaContractorManagement
 DefaultGroupName=Arya
 OutputDir=.
-OutputBaseFilename=Arya-Setup-Windows-x64-v{#MyAppVersion}
+OutputBaseFilename={#OutputBaseFilename}
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
@@ -33,7 +40,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{group}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Check: not IsExtractOnly
 Name: "{autodesktop}\Arya"; Filename: "{app}\AryaContractorManagement.exe"; Tasks: desktopicon; Check: not IsExtractOnly
 [Run]
-Filename: "{app}\Prerequisites\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "در حال نصب پیش‌نیاز نمایش رابط برنامه..."; Check: not IsExtractOnly; Flags: runhidden waituntilterminated
+Filename: "{app}\Prerequisites\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "در حال نصب پیش‌نیاز نمایش رابط برنامه..."; Check: IsFullSetup() and not IsExtractOnly(); Flags: runhidden waituntilterminated
 Filename: "{app}\AryaContractorManagement.exe"; Description: "Launch Arya"; Parameters: "{code:GetLaunchParameters}"; Check: ShouldLaunchApp; Flags: nowait runasoriginaluser
 [Registry]
 Root: HKLM64; Subkey: "Software\Arya\ContractorManagement"; ValueType: string; ValueName: "Version"; ValueData: "{#MyAppVersion}"; Flags: uninsdeletevalue; Check: not IsExtractOnly
@@ -50,17 +57,7 @@ var
   InstalledVersion: String;
 begin
   Result := True;
-  if '{#IsDeltaBuild}' = 'yes' then
-  begin
-    InstalledVersion := '';
-    if not RegQueryStringValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}_is1', 'DisplayVersion', InstalledVersion) then
-      RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4F5B6E1-5D8C-4D30-9A2C-4A7A20261217}_is1', 'DisplayVersion', InstalledVersion);
-    if InstalledVersion <> '{#BaseVersion}' then
-    begin
-      MsgBox('This delta installer requires version {#BaseVersion}. Detected: ' + InstalledVersion + '. Please install the full setup package instead.', mbError, MB_OK);
-      Result := False;
-    end;
-  end;
+
 end;
 
 procedure CopyDirectoryRecursive(SourceDir, DestDir: String);
@@ -129,6 +126,11 @@ begin
   InstallBackupReady := True;
 end;
 
+function IsFullSetup(): Boolean;
+begin
+  Result := '{#IsUpdatePackage}' <> 'yes';
+end;
+
 function IsExtractOnly(): Boolean;
 begin
   Result := Pos('/EXTRACTONLY', Uppercase(GetCmdTail)) > 0;
@@ -154,7 +156,7 @@ var
 begin
   if (CurStep = ssInstall) and not IsExtractOnly() then
     CreatePreUpdateBackup();
-  if (CurStep = ssPostInstall) and not IsExtractOnly() then
+  if (CurStep = ssPostInstall) and not IsExtractOnly() and IsFullSetup() then
   begin
     Params := '-NoProfile -ExecutionPolicy Bypass -File "' +
       ExpandConstant('{app}\Install-LocalPostgreSQL.ps1') +
