@@ -85,12 +85,12 @@ assert.ok(bootFunction.includes('initDashboardFilters(true)'), 'dashboard filter
 console.log('Dashboard refresh and filter regression tests passed.');
 
 
-const timeInputs = [...html.matchAll(/<input\\b[^>]*data-time-entry="true"[^>]*>/g)].map(match => match[0]);
+const timeInputs = [...html.matchAll(/<input\b[^>]*data-time-entry="true"[^>]*>/g)].map(match => match[0]);
 assert.equal(timeInputs.length, 3, 'all operation time fields must be present');
-assert.ok(timeInputs.every(input => /\\btype="time"/.test(input)), 'operation time fields must use the native Windows/browser time input');
+assert.ok(timeInputs.every(input => /\btype="time"/.test(input)), 'operation time fields must use the native Windows/browser time input');
 assert.ok(html.includes("if(!control||control.type==='time'||control.dataset.timePickerReady"), 'native time inputs must not receive the custom picker overlay');
 const timeParserStart = html.indexOf('function normalizeTimeDigits(value){');
-const timeParserEnd = html.indexOf('\\nfunction formatTimeEntry', timeParserStart);
+const timeParserEnd = html.indexOf('\nfunction formatTimeEntry', timeParserStart);
 assert.ok(timeParserStart >= 0 && timeParserEnd > timeParserStart, 'native time parser functions must exist');
 vm.runInContext(`
 ${html.slice(timeParserStart, timeParserEnd)}
@@ -100,7 +100,7 @@ try { parseTimeEntry('25:00'); result.push('invalid-time-accepted'); } catch { r
 assert.deepEqual(JSON.parse(JSON.stringify(sandbox.result)), ['08:30:00', '00:00:00', 'invalid-time-rejected'], 'native time values must parse correctly, including midnight');
 
 const numericHelperStart = html.indexOf('function adjustNumericValue(');
-const numericHelperEnd = html.indexOf('\\nfunction attachNumberControl', numericHelperStart);
+const numericHelperEnd = html.indexOf('\nfunction attachNumberControl', numericHelperStart);
 assert.ok(numericHelperStart >= 0 && numericHelperEnd > numericHelperStart, 'integer numeric step helper must exist');
 vm.runInContext(`
 ${html.slice(numericHelperStart, numericHelperEnd)}
