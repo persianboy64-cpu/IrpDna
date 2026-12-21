@@ -512,6 +512,13 @@ try {
     const currentJalaliYear = await page.evaluate(() => new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { year: 'numeric' }).format(new Date()));
     const currentJalaliLabel = await page.evaluate(year => new Intl.NumberFormat('fa-IR-u-nu-arabext', { useGrouping: false }).format(Number(year)), currentJalaliYear);
     assert.ok(dashboardYears.some(option => option.value === currentJalaliYear && option.label === currentJalaliLabel), 'Dashboard year filter must show current Jalali year ' + currentJalaliLabel + '; got ' + JSON.stringify(dashboardYears));
+    const periodResponse = await context.request.get(baseURL + '/api/reports/dashboard/periods');
+    assert.equal(periodResponse.status(), 200, 'Dashboard available-period endpoint must respond successfully');
+    const periodData = await periodResponse.json();
+    const latestOperationDate = [...(periodData.dates || [])].sort().at(-1);
+    assert.ok(latestOperationDate, 'Dashboard period endpoint must return at least one operation date');
+    const latestOperationMonth = await page.evaluate(date => new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', { month: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z')), latestOperationDate);
+    assert.equal(await page.locator('#dashMonth').inputValue(), latestOperationMonth, 'Dashboard must default to the latest available Jalali month, not an empty current month');
     await page.evaluate(() => {
       const year = document.querySelector('#dashYear');
       const month = document.querySelector('#dashMonth');
