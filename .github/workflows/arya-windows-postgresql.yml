@@ -5,6 +5,7 @@ on:
     branches: ["windows-postgresql"]
     paths:
       - "IRP-V1/src/IRP.Api/**"
+      - "IRP-V1/scripts/test-dashboard-year.mjs"
       - "IRP-V1/src/IRP.Desktop/**"
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/src/IRP.Bootstrapper/**"
@@ -38,6 +39,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node.js for dashboard regression tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Jalali dashboard year parsing
+        run: node IRP-V1/scripts/test-dashboard-year.mjs
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
