@@ -1515,15 +1515,24 @@ window.addEventListener('error',e=>recordClientRuntimeError('javascript.error',e
 window.addEventListener('unhandledrejection',e=>recordClientRuntimeError('javascript.unhandled_rejection',e.reason?.message||e.reason));
 setInterval(()=>void flushClientDiagnostics(),15000);
 window.addEventListener('pagehide',()=>{void flushClientDiagnostics()});
-let dashboardRefreshTimer=null,dashboardRefreshRunning=false,dashboardRefreshPending=false;
-function scheduleDashboardRefresh(){
+let dashboardRefreshTimer=null,dashboardRefreshRunning=false,dashboardRefreshPending=false,dashboardPeriodsRefreshPending=false,dashboardRenderSequence=0;
+function scheduleDashboardRefresh(refreshPeriods=false){
+ if(refreshPeriods)dashboardPeriodsRefreshPending=true;
  if(!$('page-dashboard')?.classList.contains('active'))return;
  clearTimeout(dashboardRefreshTimer);
  dashboardRefreshTimer=setTimeout(async()=>{
   if(document.visibilityState!=='visible')return;
   if(dashboardRefreshRunning){dashboardRefreshPending=true;return}
   dashboardRefreshRunning=true;
-  try{await loadExecutiveDashboard(false,true)}
+  try{
+   if(dashboardPeriodsRefreshPending){
+    dashboardPeriodsRefreshPending=false;
+    const selectedYear=$('dashYear')?.value,selectedMonth=$('dashMonth')?.value;
+    await loadDashboardPeriods();
+    initDashboardFilters(true,selectedYear,selectedMonth);
+   }
+   await loadExecutiveDashboard(false,true)
+  }
   finally{
    dashboardRefreshRunning=false;
    if(dashboardRefreshPending){dashboardRefreshPending=false;scheduleDashboardRefresh()}
@@ -1535,7 +1544,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 setInterval(()=>{
  if(document.visibilityState==='visible'&&$('page-dashboard')?.classList.contains('active'))scheduleDashboardRefresh();
-},10000);
+},30000);
 const api=async(path,opts={})=>{
  if(aryaPreparingForUpdate)throw new Error('آریا در حال آماده‌سازی برای به‌روزرسانی است؛ عملیات جدید پذیرفته نمی‌شود.');
   const method=(opts.method||'GET').toUpperCase();
@@ -1553,7 +1562,7 @@ const api=async(path,opts={})=>{
    if(r.status===401){logout();throw new Error('نشست شما پایان یافته است؛ دوباره وارد شوید.')}
    if(!r.ok){let msg=await r.text();try{const j=JSON.parse(msg);msg=(j.message||j.title||msg)+(j.requestId?' (شناسه پیگیری: '+j.requestId+')':'')}catch{}throw new Error(msg||'خطا در ارتباط با سرور')}
    if(r.status===204){
-    if(method!=='GET'){scheduleDashboardRefresh();scheduleUnifiedHistoryRefresh();}
+    if(method!=='GET'){scheduleDashboardRefresh(true);scheduleUnifiedHistoryRefresh();}
     return null;
    }
    const result=r.headers.get('content-type')?.includes('json')?await r.json():await r.blob();
@@ -1664,7 +1673,7 @@ window.addEventListener('popstate',()=>closeMenu());
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 let settingsReturnPage='dashboard';
 function closeSettings(){const target=settingsReturnPage&&settingsReturnPage!=='settings'?settingsReturnPage:'dashboard';go(target)}
-function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}const activePage=document.querySelector('.page.active')?.id?.replace('page-','');if(page==='settings'&&activePage&&activePage!=='settings')settingsReturnPage=activePage;if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',finance:'حسابداری و امور مالی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')loadExecutiveDashboard();if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel'){loadFuel();loadFuelInventory();loadFuelPurchases();loadFuelTypes()}if(page==='finance')loadFinance();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
+function go(page){if(page==='users'){openSettingsDetail('security');loadUsers();return;}const activePage=document.querySelector('.page.active')?.id?.replace('page-','');if(page==='settings'&&activePage&&activePage!=='settings')settingsReturnPage=activePage;if(page==='settings')backToSettingsMenu();document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));const next=$('page-'+page);next.classList.add('active');if(uiPreferences.animation!=='none'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){next.classList.remove('page-enter');void next.offsetWidth;next.classList.add('page-enter');next.addEventListener('animationend',()=>next.classList.remove('page-enter'),{once:true})}document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===page));const labels={dashboard:'داشبورد مدیریتی',finance:'حسابداری و امور مالی',weight:'ثبت عملیات وزنی',hours:'ثبت ساعات کارکرد',fuel:'مدیریت سوخت',records:'سوابق عملیات',devices:'مدیریت دستگاه‌ها',pellas:'مدیریت پله‌ها',basecategories:'دسته‌بندی مبناها',contractors:'پیمانکاران',rates:'تعرفه‌ها',reports:'گزارش و دریافت فایل',users:'کاربران و سطح دسترسی',settings:'تنظیمات',diagnostics:'عیب‌یابی و بنچمارک'};$('pageCrumb').textContent=labels[page];closeMenu();if(page==='dashboard')scheduleDashboardRefresh(true);if(page==='records'){loadUnifiedHistory();}if(page==='weight')loadRecords();if(page==='hours')loadHours();if(page==='fuel'){loadFuel();loadFuelInventory();loadFuelPurchases();loadFuelTypes()}if(page==='finance')loadFinance();if(page==='devices')loadDevices();if(page==='pellas')loadPellas();if(page==='basecategories')loadBaseCategories();if(page==='contractors')loadContractors();if(page==='rates')loadRates();if(page==='reports'){loadSummary();loadBaseCategoryReport();loadContractorMonthlyReport()}if(page==='settings')loadSettings();if(page==='users')loadUsers();if(page==='diagnostics')renderDiagnostics()}
 
 const settingsDetailMeta={general:['عمومی و محاسبات','مشخصات شرکت، زبان، تقویم و واحدهای محاسباتی'],security:['حساب و امنیت','مدیریت رمز عبور و سطح دسترسی حساب'],appearance:['ظاهر و تجربه کاربری','پوسته، فونت، اندازه نوشته‌ها و حرکت صفحات'],updates:['به‌روزرسانی','بررسی نسخه جدید و مدیریت دریافت خودکار']};
 function openSettingsDetail(key){
@@ -1896,17 +1905,21 @@ async function loadDashboardPeriods(){
   dashboardWorkPeriods=(response.dates||[]).map(value=>{const parts=dashboardDateParts(value);return {year:parts.year,month:parts.month};});
  }catch(error){dashboardWorkPeriods=[];}
 }
-function initDashboardFilters(){
+function initDashboardFilters(preserve=false,preferredYear=null,preferredMonth=null){
  const now=aryaJalaliParts(new Date()),years=[...new Set(dashboardWorkPeriods.map(x=>x.year))].sort((a,b)=>b-a);
  if(!years.length)years.push(now.year);
- const selectedYear=years.includes(now.year)?now.year:years[0];
+ const oldYear=preserve?(preferredYear??$('dashYear')?.value):null,oldMonth=preserve?(preferredMonth??$('dashMonth')?.value):null;
+ const oldFilters=preserve?Object.fromEntries(['dashDevice','dashBase','dashContractor','dashPella'].map(id=>[id,$(id)?.value||''])):{};
+ const selectedYear=oldYear==='__all__'?'__all__':(years.includes(Number(oldYear))?Number(oldYear):(years.includes(now.year)?now.year:years[0]));
  $('dashYear').innerHTML='<option value="__all__">همه سال‌ها</option>'+years.map(y=>'<option value="'+y+'" '+(y===selectedYear?'selected':'')+'>'+dashboardYearText(y)+'</option>').join('');
- updateDashboardMonthOptions(selectedYear,selectedYear===now.year?now.month:null);
+ $('dashYear').value=String(selectedYear);
+ updateDashboardMonthOptions(selectedYear,oldMonth&&oldMonth!=='__all__'?Number(oldMonth):(selectedYear===now.year?now.month:null));
  $('dashYear').onchange=()=>{updateDashboardMonthOptions($('dashYear').value);scheduleDashboardRefresh();};
  setDataOptions('dashDevice','همه دستگاه‌ها',devices,x=>x.code,x=>x.name||x.code,'device');setDashboardAllOption('dashDevice','همه دستگاه‌ها');
  setDataOptions('dashBase','همه دسته‌بندی‌ها',baseCategories,x=>x.name,x=>x.name,'base-category');setDashboardAllOption('dashBase','همه دسته‌بندی‌ها');
  setDataOptions('dashContractor','همه پیمانکاران',contractors,x=>x.id,x=>x.name,'contractor');setDashboardAllOption('dashContractor','همه پیمانکاران');
  setDataOptions('dashPella','همه پله‌ها',pellas,x=>x.name,x=>x.name);setDashboardAllOption('dashPella','همه پله‌ها');
+ for(const [id,value] of Object.entries(oldFilters)){const select=$(id);if(value&&[...select.options].some(option=>option.value===value))select.value=value;}
  ['dashMonth','dashDevice','dashBase','dashContractor','dashPella'].forEach(id=>$(id).onchange=scheduleDashboardRefresh);
  $('todayLabel').textContent=new Intl.DateTimeFormat(dateLocale(),{month:'long',year:'numeric'}).format(new Date());
 }
@@ -1958,7 +1971,7 @@ function selectDashboardDay(date){const p=dashboardDateParts(date);$('dashMonth'
 function selectDashboardCategory(name){const el=$('dashBase');const option=[...el.options].find(x=>x.value===name);if(option){el.value=name;loadExecutiveDashboard(true)}}
 function selectDashboardDevice(code){const el=$('dashDevice');const option=[...el.options].find(x=>x.value===code);if(option){el.value=code;loadExecutiveDashboard(true)}}
 function updateDashboardGauge(value,purchase){const ratio=Math.max(0,Math.min(1,(Number(value)||0)/Math.max(Number(purchase)||Number(value)||1,1)));const fill=$('dashGaugeFill'),needle=$('dashGaugeNeedle');if(fill)fill.style.strokeDashoffset=String(236*(1-ratio));if(needle)needle.style.transform='rotate('+(-90+180*ratio)+'deg)'}
-async function loadExecutiveDashboard(showToast=false,silent=false){const button=document.querySelector('.arya-refresh');if(button)button.classList.add('is-loading');try{const yearValue=$('dashYear').value,m=$('dashMonth').value,q=new URLSearchParams();if(yearValue&&yearValue!=='__all__'){const y=Number(yearValue),first=aryaJalaliRange(y,m&&m!=='__all__'?Number(m):1),last=m&&m!=='__all__'?first:aryaJalaliRange(y,12);if(first)q.set('from',first.from);if(last)q.set('to',last.to);}else if(m&&m!=='__all__')q.set('jalaliMonth',m);for(const [id,key] of [['dashDevice','deviceCode'],['dashBase','baseCategoryName'],['dashContractor','contractorId'],['dashPella','pella']])if($(id).value)q.set(key,$(id).value);const x=await api('/api/reports/dashboard?'+q);animateDashboardNumber('dkServices',x.services,fmt);animateDashboardNumber('dkWeight',x.weight,fmtWeight);animateDashboardNumber('dkHours',+x.regularHours + +x.overtimeHours,fmt);animateDashboardNumber('dkFuel',x.fuelConsumption,fmt);animateDashboardNumber('dkAmount',x.grossAmount,fmtMoney);setDashboardChange('dkServicesChange',x.servicesChangePercent);setDashboardChange('dkWeightChange',x.weightChangePercent);setDashboardChange('dkFuelChange',x.fuelChangePercent);setDashboardChange('dkHoursChange',x.hoursChangePercent);setDashboardChange('dkAmountChange',x.amountChangePercent);const dashMoneyUnit=$('dashMoneyUnit');if(dashMoneyUnit)dashMoneyUnit.textContent=moneyUnit()+' · مبلغ ناخالص';$('dashWeightLabel').textContent='تناژ حمل‌شده ('+weightUnit()+')';$('dashFuelValue').textContent=fmt(x.fuelConsumption);$('dashFuelPurchase').textContent=fmt(x.fuelPurchase);$('dashFuelConsumption').textContent=fmt(x.fuelConsumption);$('dashFuelBalance').textContent=fmt(+x.fuelPurchase- +x.fuelConsumption);updateDashboardGauge(x.fuelConsumption,x.fuelPurchase);$('dashActiveDevices').textContent=fmt(x.activeDevices);$('dashActiveContractors').textContent=fmt(x.activeContractors);$('dashOperationRows').textContent=fmt(x.operationRows);renderAryaTrend(x.daily);renderAryaBases(x.bases,x.weight);renderAryaDevices(x.devices);renderAryaDaily(x.daily);renderAryaContractors(x.contractors);$('dashLastRefresh').textContent='آخرین بروزرسانی: '+new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});$('dashDataNote').textContent='داده‌ها از پایگاه داده سامانه و بر اساس فیلترهای انتخابی دریافت شدند.';if(showToast)toast('داشبورد با فیلترهای انتخابی به‌روزرسانی شد.')}catch(e){if(!silent)toast('بارگذاری داشبورد انجام نشد: '+e.message)}finally{if(button)button.classList.remove('is-loading')}}
+async function loadExecutiveDashboard(showToast=false,silent=false){const requestVersion=++dashboardRenderSequence;const button=document.querySelector('.arya-refresh');if(button)button.classList.add('is-loading');try{const yearValue=$('dashYear').value,m=$('dashMonth').value,q=new URLSearchParams();if(yearValue&&yearValue!=='__all__'){const y=Number(yearValue),first=aryaJalaliRange(y,m&&m!=='__all__'?Number(m):1),last=m&&m!=='__all__'?first:aryaJalaliRange(y,12);if(first)q.set('from',first.from);if(last)q.set('to',last.to);}else if(m&&m!=='__all__')q.set('jalaliMonth',m);for(const [id,key] of [['dashDevice','deviceCode'],['dashBase','baseCategoryName'],['dashContractor','contractorId'],['dashPella','pella']])if($(id).value)q.set(key,$(id).value);const x=await api('/api/reports/dashboard?'+q,{cache:'no-store'});if(requestVersion!==dashboardRenderSequence)return;animateDashboardNumber('dkServices',x.services,fmt);animateDashboardNumber('dkWeight',x.weight,fmtWeight);animateDashboardNumber('dkHours',+x.regularHours + +x.overtimeHours,fmt);animateDashboardNumber('dkFuel',x.fuelConsumption,fmt);animateDashboardNumber('dkAmount',x.grossAmount,fmtMoney);setDashboardChange('dkServicesChange',x.servicesChangePercent);setDashboardChange('dkWeightChange',x.weightChangePercent);setDashboardChange('dkFuelChange',x.fuelChangePercent);setDashboardChange('dkHoursChange',x.hoursChangePercent);setDashboardChange('dkAmountChange',x.amountChangePercent);const dashMoneyUnit=$('dashMoneyUnit');if(dashMoneyUnit)dashMoneyUnit.textContent=moneyUnit()+' · مبلغ ناخالص';$('dashWeightLabel').textContent='تناژ حمل‌شده ('+weightUnit()+')';$('dashFuelValue').textContent=fmt(x.fuelConsumption);$('dashFuelPurchase').textContent=fmt(x.fuelPurchase);$('dashFuelConsumption').textContent=fmt(x.fuelConsumption);$('dashFuelBalance').textContent=fmt(+x.fuelPurchase- +x.fuelConsumption);updateDashboardGauge(x.fuelConsumption,x.fuelPurchase);$('dashActiveDevices').textContent=fmt(x.activeDevices);$('dashActiveContractors').textContent=fmt(x.activeContractors);$('dashOperationRows').textContent=fmt(x.operationRows);renderAryaTrend(x.daily);renderAryaBases(x.bases,x.weight);renderAryaDevices(x.devices);renderAryaDaily(x.daily);renderAryaContractors(x.contractors);$('dashLastRefresh').textContent='آخرین بروزرسانی: '+new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'});$('dashDataNote').textContent='داده‌ها از پایگاه داده سامانه و بر اساس فیلترهای انتخابی دریافت شدند.';if(showToast)toast('داشبورد با فیلترهای انتخابی به‌روزرسانی شد.')}catch(e){if(!silent)toast('بارگذاری داشبورد انجام نشد: '+e.message)}finally{if(requestVersion===dashboardRenderSequence&&button)button.classList.remove('is-loading')}}
 
 
 async function loadSummary(){try{let q=new URLSearchParams();const from=$('reportFrom')?.value,to=$('reportTo')?.value;if(from)q.set('from',from);if(to)q.set('to',to);const x=await api('/api/reports/summary'+(q.size?'?'+q:''));$('kWeight').textContent=fmtWeight(x.weight);$('kServices').textContent=fmt(x.services);$('kHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('kGross').textContent=fmtMoney(x.grossAmount);$('kRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('kNet').textContent=fmtMoney(x.netAmount);$('kOvertime').textContent=fmt(x.overtimeHours);$('scopeNote').textContent=x.amountScope;$('rWeight').textContent=fmtWeight(x.weight);$('rServices').textContent=fmt(x.services);$('rHours').textContent=fmt(Number(x.regularHours)+Number(x.overtimeHours));$('rGross').textContent=fmtMoney(x.grossAmount);$('rRetention').textContent=fmtMoney(x.retentionAmount??x.retention10Percent);$('rNet').textContent=fmtMoney(x.netAmount);$('reportScope').textContent=x.amountScope;drawChart();}catch(e){toast(e.message)}}
