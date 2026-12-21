@@ -15,7 +15,7 @@ internal static class UpdaterPackageRules
     }
 
     public static bool IsInstallerMode(bool isDelta, string path) =>
-        !isDelta && string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsSha256(string value) =>
         value is { Length: 64 } && value.All(Uri.IsHexDigit);
@@ -136,6 +136,8 @@ internal static class UpdaterSelfTest
                 UpdaterPackageRules.CompareReleaseVersions(nextManifestVersion, installedAssemblyVersion) > 0);
             Check("delta is not treated as installer",
                 !UpdaterPackageRules.IsInstallerMode(true, "Arya-Delta-123.zip"));
+            Check("universal delta EXE is treated as installer",
+                UpdaterPackageRules.IsInstallerMode(true, "Arya-Delta-Windows-x64-v1.2.3.exe"));
             Check("full EXE is treated as installer",
                 UpdaterPackageRules.IsInstallerMode(false, "Arya-Setup-123.exe"));
             Check("valid relative path accepted",

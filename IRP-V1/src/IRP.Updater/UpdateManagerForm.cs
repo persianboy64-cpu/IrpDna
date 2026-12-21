@@ -400,14 +400,33 @@ internal sealed class UpdateManagerForm : Form
             else
             {
                 var partial = _selectedFile + ".download";
-                try { if (File.Exists(partial)) File.Delete(partial); } catch { }
-                using var response = await Http.GetAsync(_selectedUrl, HttpCompletionOption.ResponseHeadersRead);
+                long received = File.Exists(partial) ? new FileInfo(partial).Length : 0;
+                if (_selectedSize > 0 && received >= _selectedSize)
+                {
+                    await using var completed = File.OpenRead(partial);
+                    var completedHash = Convert.ToHexString(await SHA256.HashDataAsync(completed));
+                    if (received == _selectedSize && string.Equals(completedHash, _selectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Move(partial, _selectedFile, true);
+                        received = 0;
+                    }
+                    else
+                    {
+                        File.Delete(partial);
+                        received = 0;
+                    }
+                }
+                using var request = new HttpRequestMessage(HttpMethod.Get, _selectedUrl);
+                if (received > 0) request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(received, null);
+                using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
                 response.EnsureSuccessStatusCode();
-                var total = _selectedSize > 0 ? _selectedSize : response.Content.Headers.ContentLength ?? 0;
+                var append = received > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                if (!append) received = 0;
+                var total = _selectedSize > 0 ? _selectedSize : received + (response.Content.Headers.ContentLength ?? 0);
                 await using var input = await response.Content.ReadAsStreamAsync();
-                await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
+                await using var output = new FileStream(partial, append ? FileMode.Append : FileMode.Create,
+                    FileAccess.Write, FileShare.None, 131072, true);
                 var buffer = new byte[131072];
-                long received = 0;
                 while (true)
                 {
                     var count = await input.ReadAsync(buffer);

@@ -151,6 +151,8 @@ internal sealed class BootstrapForm : Form
                     throw new InvalidDataException("تأیید صحت نصاب ناموفق بود؛ فایل اجرا نشد.");
             }
             File.Move(partial, target, true);
+            if (ReadInstalledVersion().Major <= 0)
+                await InstallFirstRunPrerequisitesAsync(folder);
             _status.Text = "صحت فایل تأیید شد؛ در حال اجرای نصب‌کننده...";
             var process = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
             if (process is null) throw new InvalidOperationException("اجرای نصب‌کننده آغاز نشد.");
@@ -162,6 +164,58 @@ internal sealed class BootstrapForm : Form
             _status.Text = "نصب انجام نشد: " + ex.Message;
             _install.Enabled = true; _close.Enabled = true;
         }
+    }
+
+    private async Task InstallFirstRunPrerequisitesAsync(string folder)
+    {
+        _status.Text = "نصب اولیه است؛ در حال آماده‌سازی پایگاه داده و پیش‌نیاز نمایش...";
+        var postgres = Path.Combine(folder, "postgresql-18.4-1-windows-x64.exe");
+        var script = Path.Combine(folder, "Install-LocalPostgreSQL.ps1");
+        var webView = Path.Combine(folder, "MicrosoftEdgeWebView2RuntimeInstallerX64.exe");
+        await DownloadExternalAsync("https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe", postgres);
+        await DownloadExternalAsync("https://raw.githubusercontent.com/persianboy64-cpu/IrpDna/windows-postgresql/IRP-V1/scripts/Install-LocalPostgreSQL.ps1", script);
+
+        var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell", "v1.0", "powershell.exe");
+        var ps = new ProcessStartInfo(powershell) { UseShellExecute = true, Verb = "runas" };
+        ps.ArgumentList.Add("-NoProfile");
+        ps.ArgumentList.Add("-ExecutionPolicy");
+        ps.ArgumentList.Add("Bypass");
+        ps.ArgumentList.Add("-File");
+        ps.ArgumentList.Add(script);
+        ps.ArgumentList.Add("-InstallerPath");
+        ps.ArgumentList.Add(postgres);
+        using (var databaseSetup = Process.Start(ps) ?? throw new InvalidOperationException("راه‌اندازی پایگاه داده آغاز نشد."))
+        {
+            await databaseSetup.WaitForExitAsync();
+            if (databaseSetup.ExitCode != 0) throw new InvalidOperationException("نصب و آماده‌سازی PostgreSQL ناموفق بود؛ کد خروج: " + databaseSetup.ExitCode);
+        }
+
+        var webViewRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            "Microsoft", "EdgeWebView", "Application");
+        var webViewExists = Directory.Exists(webViewRoot) &&
+            Directory.EnumerateDirectories(webViewRoot).Any(x => File.Exists(Path.Combine(x, "msedgewebview2.exe")));
+        if (!webViewExists)
+        {
+            await DownloadExternalAsync("https://go.microsoft.com/fwlink/?linkid=2124701", webView);
+            var web = new ProcessStartInfo(webView) { UseShellExecute = true, Verb = "runas" };
+            web.ArgumentList.Add("/silent");
+            web.ArgumentList.Add("/install");
+            using var webSetup = Process.Start(web) ?? throw new InvalidOperationException("نصب WebView2 آغاز نشد.");
+            await webSetup.WaitForExitAsync();
+            if (webSetup.ExitCode != 0) throw new InvalidOperationException("نصب WebView2 ناموفق بود؛ کد خروج: " + webSetup.ExitCode);
+        }
+    }
+
+    private static async Task DownloadExternalAsync(string url, string path)
+    {
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        await using var input = await response.Content.ReadAsStreamAsync();
+        await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 131072, true);
+        await input.CopyToAsync(output);
+        await output.FlushAsync();
+        if (new FileInfo(path).Length == 0) throw new InvalidDataException("فایل پیش‌نیاز دریافت‌شده خالی است: " + Path.GetFileName(path));
     }
 
     private static string FormatBytes(long bytes)
