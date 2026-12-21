@@ -1048,27 +1048,37 @@ function ensureServerReady(){
 void ensureServerReady().catch(()=>{});
 window.irpClientDiagnostics=window.irpClientDiagnostics||[];
 const aryaDiagnosticSession=(()=>{try{let id=sessionStorage.getItem('arya-diagnostic-session');if(!id){id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));sessionStorage.setItem('arya-diagnostic-session',id)}return id}catch{return 'session-'+Date.now().toString(36)}})();
-let aryaDiagnosticQueue=[],aryaDiagnosticSending=false;
+const aryaDiagnosticStorageKey='arya-diagnostic-queue-v1';
+let aryaDiagnosticQueue=(()=>{try{return JSON.parse(localStorage.getItem(aryaDiagnosticStorageKey)||'[]').slice(-200)}catch{return []}})(),aryaDiagnosticSending=false;
+function persistClientDiagnostics(){try{localStorage.setItem(aryaDiagnosticStorageKey,JSON.stringify(aryaDiagnosticQueue.slice(-200)))}catch{}}
 async function flushClientDiagnostics(){
  if(aryaDiagnosticSending||!aryaDiagnosticQueue.length)return;
  aryaDiagnosticSending=true;
- const events=aryaDiagnosticQueue.splice(0,50);
+ const events=aryaDiagnosticQueue.splice(0,50);persistClientDiagnostics();
  try{
   const response=await fetch('/diagnostics/ingest',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
    body:JSON.stringify({sessionId:aryaDiagnosticSession,version:document.querySelector('.side-version')?.textContent?.trim()||'unknown',
-    events:events.map(x=>({atUtc:x.at,eventName:'api.request',level:x.status===0||x.status>=500?'error':x.status>=400?'warning':'info',
+    events:events.map(x=>({atUtc:x.at,eventName:x.eventName||'api.request',level:x.status===0||x.status>=500?'error':x.status>=400?'warning':'info',
      details:{path:x.path,method:x.method,status:x.status,elapsedMs:x.elapsedMs,errorMessage:x.error||''}}))})});
   if(!response.ok)throw new Error('diagnostic ingest '+response.status);
- }catch(e){aryaDiagnosticQueue=[...events,...aryaDiagnosticQueue].slice(-200)}
+ }catch(e){aryaDiagnosticQueue=[...events,...aryaDiagnosticQueue].slice(-200);persistClientDiagnostics()}
  finally{aryaDiagnosticSending=false}
 }
 function recordClientMetric(path,method,status,elapsed,error){
- const item={at:new Date().toISOString(),path:String(path).split('?')[0],method,status,elapsedMs:Math.round(elapsed),error:error||null};
+ const item={at:new Date().toISOString(),eventName:'api.request',path:String(path).split('?')[0],method,status,elapsedMs:Math.round(elapsed),error:error||null};
  window.irpClientDiagnostics.push(item);
  if(window.irpClientDiagnostics.length>500)window.irpClientDiagnostics.shift();
- aryaDiagnosticQueue.push(item);
+ aryaDiagnosticQueue.push(item);persistClientDiagnostics();
  if(aryaDiagnosticQueue.length>=10)void flushClientDiagnostics();
 }
+function recordClientRuntimeError(eventName,errorText){
+ const item={at:new Date().toISOString(),eventName,path:'client.runtime',method:'JS',status:0,elapsedMs:0,error:String(errorText||'Unknown client error').slice(0,800)};
+ window.irpClientDiagnostics.push(item);
+ if(window.irpClientDiagnostics.length>500)window.irpClientDiagnostics.shift();
+ aryaDiagnosticQueue.push(item);persistClientDiagnostics();void flushClientDiagnostics();
+}
+window.addEventListener('error',e=>recordClientRuntimeError('javascript.error',e.message||'Script error'));
+window.addEventListener('unhandledrejection',e=>recordClientRuntimeError('javascript.unhandled_rejection',e.reason?.message||e.reason));
 setInterval(()=>void flushClientDiagnostics(),15000);
 window.addEventListener('pagehide',()=>{void flushClientDiagnostics()});
 let dashboardRefreshTimer=null,dashboardRefreshRunning=false,dashboardRefreshPending=false;
