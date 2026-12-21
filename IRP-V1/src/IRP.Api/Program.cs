@@ -1120,7 +1120,7 @@ api.MapGet("/reports/dashboard", async (DateOnly? from, DateOnly? to, string? de
      ? await db.Devices.AsNoTracking().Where(x => x.ContractorId == selectedContractorId).Select(x => x.Code).ToListAsync()
      : null;
  if (contractorCodes is not null) w = w.Where(x => contractorCodes.Contains(x.DeviceCode));
- if (contractorId is not null) { var contractorCodes = await db.Devices.AsNoTracking().Where(x => x.ContractorId == contractorId.Value).Select(x => x.Code).ToListAsync(); w = w.Where(x => contractorCodes.Contains(x.DeviceCode)); }
+
  List<DateOnly>? jalaliMonthDates = null;
  if (jalaliMonth is >= 1 and <= 12) {
      var allOperationDates = new HashSet<DateOnly>();
