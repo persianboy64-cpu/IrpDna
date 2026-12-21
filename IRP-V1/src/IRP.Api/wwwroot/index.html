@@ -461,7 +461,25 @@ button,input,select,textarea{font-family:var(--ui-font)}
  .irp-form-base .form-actions{display:grid;grid-template-columns:1fr}
  .irp-form-base .form-actions>.btn{width:100%;min-width:0}
 }
-</style></head>
+</style><style id="arya-form-layout-repair">
+.page .panel form .form-grid,.page .panel form .irp-form-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:start!important;gap:16px 18px!important;width:100%}
+.page .panel form .form-grid>.field,.page .panel form .irp-form-grid>.field{display:flex;flex-direction:column;align-items:stretch;min-width:0;width:100%}
+.page .panel form .form-grid>.field>label,.page .panel form .irp-form-grid>.field>label{display:block;min-height:20px;margin:0 0 7px;line-height:1.6;white-space:normal}
+.page .panel form .form-grid>.field>input:not([type=hidden]),.page .panel form .form-grid>.field>select,.page .panel form .form-grid>.field>textarea,.page .panel form .irp-form-grid>.field>input:not([type=hidden]),.page .panel form .irp-form-grid>.field>select,.page .panel form .irp-form-grid>.field>textarea{box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0;height:40px;min-height:40px;margin:0;padding:0 11px}
+.page .panel form .form-grid>.field>.date-control,.page .panel form .irp-form-grid>.field>.date-control{display:flex!important;position:relative;box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;height:40px!important;min-height:40px!important;padding:0 5px!important;overflow:hidden}
+.page .panel form .form-grid>.field>.date-control>.date-display,.page .panel form .irp-form-grid>.field>.date-control>.date-display{box-sizing:border-box;width:100%!important;max-width:100%!important;min-width:0!important;height:38px!important;min-height:38px!important;padding:0 34px 0 30px!important;text-align:center}
+.page .panel form .form-grid>.field>.date-control>.date-open-btn,.page .panel form .irp-form-grid>.field>.date-control>.date-open-btn{inset-inline-start:5px;width:27px;height:27px;min-height:27px}
+.page .panel form .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}
+.page .panel form .form-actions>.btn{min-height:40px}
+.page .panel .table-wrap{width:100%;max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.page .panel .data-grid{width:100%;min-width:880px;border-collapse:separate;border-spacing:0}
+.page .panel .data-grid th,.page .panel .data-grid td{padding:11px 12px;vertical-align:middle;line-height:1.6}
+.page .panel .panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.page .panel{min-width:0}
+@media(max-width:1100px){.page .panel form .form-grid,.page .panel form .irp-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:760px){.page .panel form .form-grid,.page .panel form .irp-form-grid{grid-template-columns:1fr!important;gap:13px!important}.page .panel form .form-actions{align-items:stretch}.page .panel form .form-actions>.btn{flex:1 1 100%}.page .panel .panel-head{align-items:flex-start}.page .panel .panel-head>.btn{width:auto;max-width:100%}}
+</style>
+</head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
 <defs>
