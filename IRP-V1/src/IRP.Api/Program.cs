@@ -1214,9 +1214,9 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
         });
     }
     var grouped = raw.Select(x => new {
-        x.OperationDate, DeviceCode = x.CarrierDeviceCode, x.BaseCategoryName, x.LoadingDeviceCode,
+        x.OperationDate, DeviceCode = x.CarrierDeviceCode, x.CargoType, x.Origin, x.Pella, x.Destination, x.BaseCategoryName, x.LoadingDeviceCode,
         Weight = settings.WeightUnit == "kg" ? x.Weight / 1000m : x.Weight
-    }).GroupBy(x => new { x.OperationDate, x.DeviceCode, x.BaseCategoryName, x.LoadingDeviceCode });
+    }).GroupBy(x => new { x.OperationDate, x.DeviceCode, x.CargoType, x.Origin, x.Pella, x.Destination, x.BaseCategoryName, x.LoadingDeviceCode });
     var operations = new List<WeightOperation>();
     foreach (var group in grouped)
     {
@@ -1231,7 +1231,9 @@ api.MapPost("/import/scale-finalize", async (ScaleImportFinalizeInput input, Irp
         var loaderAmount = totalWeight * (loaderRate?.Amount ?? 0m);
         operations.Add(new WeightOperation {
             OperationDate = group.Key.OperationDate, DeviceCode = group.Key.DeviceCode, LoadingDeviceCode = group.Key.LoadingDeviceCode,
-            BaseName = "", BaseCategoryName = group.Key.BaseCategoryName, WorkGroup = "", Weight = totalWeight, Services = group.Count(),
+            BaseName = "", BaseCategoryName = group.Key.BaseCategoryName, WorkGroup = group.Key.CargoType,
+            CargoType = group.Key.CargoType, Origin = group.Key.Origin, Pella = group.Key.Pella, Destination = group.Key.Destination,
+            Weight = totalWeight, Services = group.Count(),
             UnitRate = carrierRate.Amount, LoadingUnitRate = loaderRate?.Amount ?? 0m, LoadingAmount = loaderAmount,
             Amount = carrierAmount + loaderAmount, SourceReference = "SCALE_IMPORT"
         });
