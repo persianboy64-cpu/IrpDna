@@ -2111,8 +2111,8 @@ function updateRateIdentifierOptions(preserve=''){
 async function loadRateLookups(){
  const [categories,devices,hours,rates]=await Promise.all([api('/api/base-categories'),api('/api/devices'),api('/api/operations/hours'),api('/api/rates')]);
  rateLookup.categories=[...new Set([...(categories||[]).filter(x=>x.isActive!==false).map(x=>x.name),...(rates||[]).filter(x=>x.identifierType==='دسته‌بندی').map(x=>x.identifierValue)].filter(x=>Boolean(x)&&x!=='*'))].sort();
- rateLookup.deviceTypes=[...new Set([...(devices||[]).map(x=>x.type),...(rates||[]).filter(x=>x.identifierType==='نوع دستگاه').map(x=>x.identifierValue)].filter(Boolean))].sort();
- rateLookup.workTypes=[...new Set([...(hours||[]).map(x=>x.workType),...(rates||[]).filter(x=>x.identifierType==='نوع کارکرد').map(x=>x.identifierValue)].filter(Boolean))].sort();
+ rateLookup.deviceTypes=[...new Set([...(devices||[]).map(x=>x.type),...(rates||[]).filter(x=>x.identifierType==='نوع دستگاه').map(x=>x.identifierValue)].filter(x=>Boolean(x)&&x!=='*'))].sort();
+ rateLookup.workTypes=[...new Set([...(hours||[]).map(x=>x.workType),...(rates||[]).filter(x=>x.identifierType==='نوع کارکرد').map(x=>x.identifierValue)].filter(x=>Boolean(x)&&x!=='*'))].sort();
  $('rateDevice').innerHTML='<option value="">تمام دستگاه‌ها (عمومی)</option>'+(devices||[]).map(d=>'<option value="'+esc(d.code)+'">'+esc(d.code+' — '+d.name)+'</option>').join('');
  updateRateIdentifierOptions();
 }
