@@ -1403,15 +1403,15 @@ function parseTimeEntry(value){
  const raw=normalizeTimeDigits(value).trim().replace(/:/g,'.');
  if(!raw)return null;
  const parts=raw.split('.');
- if(parts.length<1||parts.length>3||parts.some(x=>x===''||!/^\\d{1,2}$/.test(x)))throw new Error('زمان واردشده معتبر نیست.');
+ if(parts.length<1||parts.length>3||parts.some(x=>x===''||!/^\d{1,2}$/.test(x)))throw new Error('زمان واردشده معتبر نیست.');
  let [h,m=0,sec=0]=parts.map(Number);
  if(m>59||sec>59)throw new Error('زمان واردشده معتبر نیست.');
- if(h<1||h>24||(h===24&&(m!==0||sec!==0)))throw new Error('زمان واردشده معتبر نیست.');
+ if(h>23)throw new Error('زمان واردشده معتبر نیست.');
  return [h,m,sec].map(x=>String(x).padStart(2,'0')).join(':');
 }
 function formatTimeEntry(value){
  if(!value)return '';
- const m=String(value).match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?/);if(!m)return value;
+ const m=String(value).match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(!m)return value;
  return [String(Number(m[1])).padStart(2,'0'),m[2],m[3]||'00'].join(':');
 }
 function prepareTimeEntries(){
