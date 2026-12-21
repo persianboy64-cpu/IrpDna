@@ -1328,7 +1328,7 @@ async function flushClientDiagnostics(){
  const events=aryaDiagnosticQueue.splice(0,50);persistClientDiagnostics();
  try{
   const response=await fetch('/diagnostics/ingest',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
-   body:JSON.stringify({sessionId:aryaDiagnosticSession,version:document.querySelector('.side-version')?.textContent?.trim()||'unknown',
+   body:JSON.stringify({sessionId:aryaDiagnosticSession,source:'arya-web',version:document.querySelector('.side-version')?.textContent?.trim()||'unknown',
     events:events.map(x=>({atUtc:x.at,eventName:x.eventName||'api.request',level:x.status===0||x.status>=500?'error':x.status>=400?'warning':'info',
      details:{path:x.path,method:x.method,status:x.status,elapsedMs:x.elapsedMs,errorMessage:x.error||''}}))})});
   if(!response.ok)throw new Error('diagnostic ingest '+response.status);
