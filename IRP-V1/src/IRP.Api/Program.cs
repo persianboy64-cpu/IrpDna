@@ -597,7 +597,7 @@ api.MapPost("/contractors", async (ContractorInput input, IrpDb db) => {
         await db.SaveChangesAsync();
         db.ContractorStatusHistories.Add(new ContractorStatusHistory { ContractorId = entity.Id, IsActive = true, EffectiveFrom = start });
         await db.SaveChangesAsync();
-    } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); { return Results.Conflict("این پیمانکار قبلاً ثبت شده یا اطلاعات ثبت‌شده نامعتبر است."); }
+    } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); return Results.Conflict("این پیمانکار قبلاً ثبت شده یا اطلاعات ثبت‌شده نامعتبر است."); }
     return Results.Created($"/api/contractors/{entity.Id}", entity);
 });
 api.MapPut("/contractors/{id:int}", async (int id, ContractorInput input, IrpDb db) => {
@@ -609,7 +609,7 @@ api.MapPut("/contractors/{id:int}", async (int id, ContractorInput input, IrpDb 
     entity.NationalId = Clean(input.NationalId); entity.BankName = Clean(input.BankName); entity.AccountNumber = Clean(input.AccountNumber);
     entity.Iban = NormalizeIban(input.Iban); entity.ContractStartDate = input.ContractStartDate; entity.ContractEndDate = input.ContractEndDate;
     try { await db.SaveChangesAsync(); }
-    catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); { return Results.Conflict("نام پیمانکار یا اطلاعات ثبت‌شده تکراری/نامعتبر است."); }
+    catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); return Results.Conflict("نام پیمانکار یا اطلاعات ثبت‌شده تکراری/نامعتبر است."); }
     return Results.Ok(entity);
 });
 api.MapPut("/contractors/{id:int}/status", async (int id, ContractorStatusInput input, IrpDb db) => {
@@ -669,7 +669,7 @@ api.MapPost("/devices", async (DeviceInput input, IrpDb db) => {
     };
     db.Devices.Add(entity);
     try { await db.SaveChangesAsync(); }
-    catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); { return Results.Conflict("کد دستگاه یا شماره پلاک تکراری است؛ اطلاعات را بررسی کنید."); }
+    catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); return Results.Conflict("کد دستگاه یا شماره پلاک تکراری است؛ اطلاعات را بررسی کنید."); }
     return Results.Created($"/api/devices/{entity.Id}", entity);
 });
 api.MapPut("/devices/{id:int}", async (int id, DeviceInput input, IrpDb db) => {
@@ -683,7 +683,7 @@ api.MapPut("/devices/{id:int}", async (int id, DeviceInput input, IrpDb db) => {
     if (await db.Devices.AnyAsync(x => x.Id != id && x.Code == code)) return Results.Conflict("کد دستگاه تکراری است.");
     if (normalized is not null && await db.Devices.AnyAsync(x => x.Id != id && x.LicensePlateNormalized == normalized)) return Results.Conflict("شماره پلاک تکراری است.");
     entity.Code=code; entity.Name=string.IsNullOrWhiteSpace(input.Name)?plate!:input.Name.Trim(); entity.Type=input.Type.Trim(); entity.WorkRole=input.WorkRole.Trim(); entity.ContractorId=input.ContractorId; entity.OwnerName=string.IsNullOrWhiteSpace(input.OwnerName)?null:input.OwnerName.Trim(); entity.IdentityMode=mode; entity.LicensePlate=mode=="plate"?plate:null; entity.LicensePlateNormalized=normalized;
-    try { await db.SaveChangesAsync(); } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); { return Results.Conflict("کد یا پلاک تکراری است."); }
+    try { await db.SaveChangesAsync(); } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); return Results.Conflict("کد یا پلاک تکراری است."); }
     return Results.Ok(entity);
 });
 api.MapPut("/devices/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => {
@@ -1105,7 +1105,7 @@ api.MapPost("/pellas", async (PellaInput input, IrpDb db) => {
         try {
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
-        } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED"); {
+        } catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");
             return (IResult)Results.Conflict("این پله قبلاً ثبت شده است.");
         }
         return (IResult)Results.Created($"/api/pellas/{x.Id}", x);
@@ -1115,11 +1115,11 @@ api.MapPost("/pellas", async (PellaInput input, IrpDb db) => {
 api.MapPut("/pellas/{id:int}", async (int id, PellaInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>100)return Results.BadRequest("نام پله معتبر نیست.");if(await db.Pellas.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این پله قبلاً ثبت شده است.");var oldName=x.Name;
     var linkedMappings=await db.BaseMappings.Where(m=>m.Pella==oldName).ToListAsync();
     foreach(var mapping in linkedMappings){var newKey=ScaleMatchKey(mapping.CargoType,name);if(await db.BaseMappings.AnyAsync(m=>m.Id!=mapping.Id&&m.MatchKey==newKey))return Results.Conflict("تغییر نام پله باعث تداخل در نگاشت نوع بار و پله می‌شود.");mapping.Pella=name;mapping.MatchKey=newKey;mapping.UpdatedAtUtc=DateTime.UtcNow;}
-    x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");{return Results.Conflict("این پله یا نگاشت مرتبط با آن با اطلاعات دیگری تداخل دارد.");}return Results.Ok(x); });
+    x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");return Results.Conflict("این پله یا نگاشت مرتبط با آن با اطلاعات دیگری تداخل دارد.");}return Results.Ok(x); });
 api.MapPut("/pellas/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => { var x=await db.Pellas.FindAsync(id);if(x is null)return Results.NotFound();x.IsActive=input.IsActive;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
 api.MapGet("/base-categories", async (IrpDb db) => await db.BaseCategories.AsNoTracking().OrderBy(x=>x.Name).ToListAsync());
-api.MapPost("/base-categories", async (BaseCategoryInput input, IrpDb db) => { var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی الزامی است.");if(await db.BaseCategories.AnyAsync(x=>x.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");var x=new BaseCategory{Name=name};db.BaseCategories.Add(x);try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");{return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");}return Results.Created($"/api/base-categories/{x.Id}",x); });
-api.MapPut("/base-categories/{id:int}", async (int id, BaseCategoryInput input, IrpDb db) => { var x=await db.BaseCategories.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی معتبر نیست.");if(await db.BaseCategories.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");{return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");}return Results.Ok(x); });
+api.MapPost("/base-categories", async (BaseCategoryInput input, IrpDb db) => { var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی الزامی است.");if(await db.BaseCategories.AnyAsync(x=>x.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");var x=new BaseCategory{Name=name};db.BaseCategories.Add(x);try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");}return Results.Created($"/api/base-categories/{x.Id}",x); });
+api.MapPut("/base-categories/{id:int}", async (int id, BaseCategoryInput input, IrpDb db) => { var x=await db.BaseCategories.FindAsync(id);if(x is null)return Results.NotFound();var name=input.Name?.Trim();if(string.IsNullOrWhiteSpace(name)||name.Length>150)return Results.BadRequest("نام دسته‌بندی معتبر نیست.");if(await db.BaseCategories.AnyAsync(y=>y.Id!=id&&y.Name.ToUpper()==name.ToUpper()))return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");x.Name=name;x.UpdatedAtUtc=DateTime.UtcNow;try{await db.SaveChangesAsync();}catch (DbUpdateException ex) { app.Logger.LogError(ex, "ARYA_DATABASE_WRITE_FAILED");return Results.Conflict("این دسته‌بندی قبلاً ثبت شده است.");}return Results.Ok(x); });
 api.MapPut("/base-categories/{id:int}/status", async (int id, DeviceStatusInput input, IrpDb db) => { var x=await db.BaseCategories.FindAsync(id);if(x is null)return Results.NotFound();x.IsActive=input.IsActive;x.UpdatedAtUtc=DateTime.UtcNow;await db.SaveChangesAsync();return Results.Ok(x); });
 api.MapGet("/base-mappings", async (IrpDb db) => await db.BaseMappings.AsNoTracking().OrderBy(x=>x.CargoType).ThenBy(x=>x.Pella).Select(x=>new {x.Id,x.CargoType,x.Pella,x.MatchKey,x.BaseName,x.BaseCategoryId,IsAssigned=!string.IsNullOrWhiteSpace(x.BaseName)&&x.BaseCategoryId!=null,BaseCategoryName=db.BaseCategories.Where(c=>c.Id==x.BaseCategoryId).Select(c=>c.Name).FirstOrDefault()}).ToListAsync());
 api.MapPost("/base-mappings/discover", async (BaseMappingDiscoverInput input, IrpDb db) => {
