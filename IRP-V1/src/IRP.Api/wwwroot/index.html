@@ -2473,3 +2473,21 @@ body.arya-chart-settings-open{overflow:hidden}@media(hover:none){.arya-chart-set
  .arya-dashboard-shell{grid-template-columns:218px minmax(0,1fr)!important}
 }
 </style>
+
+<style id="arya-final-form-layout-and-date-controls">
+/* Final override: prevent legacy panel rules from forcing a fixed four-column layout. */
+.irp-form-base .form-grid,.page .panel form .form-grid,.page .panel form .irp-form-grid {
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px 16px!important;width:100%;
+}
+.irp-form-base .field,.page .panel form .form-grid>.field,.page .panel form .irp-form-grid>.field {min-width:0!important;width:100%!important}
+.date-control,.date-control.irp-date-control {position:relative!important;display:flex!important;align-items:center!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important}
+.date-control>.date-display {box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding-inline:36px!important;text-align:center!important}
+.date-control>.date-open-btn {position:absolute!important;right:5px!important;left:auto!important;top:50%!important;transform:translateY(-50%)!important;z-index:4!important}
+.date-control>.control-clear-button {position:absolute!important;left:5px!important;right:auto!important;top:50%!important;transform:translateY(-50%)!important;z-index:4!important}
+@media(min-width:761px) and (max-width:1100px) {
+ .irp-form-base .form-grid,.page .panel form .form-grid,.page .panel form .irp-form-grid {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:760px) {
+ .irp-form-base .form-grid,.page .panel form .form-grid,.page .panel form .irp-form-grid {grid-template-columns:minmax(0,1fr)!important;gap:11px!important}
+}
+</style>
