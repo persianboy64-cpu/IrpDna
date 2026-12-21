@@ -100,9 +100,20 @@ jobs:
           if ($reportText -notmatch 'Failures:\s*0') {
             throw "Arya updater self-test report does not confirm zero failures."
           }
-      - name: Download WebView2 Evergreen Standalone installer
+      - name: Download and verify WebView2 Evergreen Standalone installer
         shell: pwsh
-        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uri = "https://go.microsoft.com/fwlink/?linkid=2124701"
+          $out = "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          if (Test-Path $out) { Remove-Item $out -Force }
+          & curl.exe --location --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 900 --connect-timeout 30 --max-time 1200 --continue-at - --output $out $uri
+          if ($LASTEXITCODE -ne 0) { throw "WebView2 download failed after retries (curl exit $LASTEXITCODE)." }
+          if (!(Test-Path $out) -or (Get-Item $out).Length -lt 10MB) { throw "Downloaded WebView2 installer is missing or unexpectedly small." }
+          $signature = Get-AuthenticodeSignature $out
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft') { throw "Downloaded WebView2 installer failed Microsoft Authenticode signature validation." }
+          Write-Host "Verified WebView2 installer: $((Get-Item $out).Length) bytes; signer=$($signature.SignerCertificate.Subject)"
       - name: Stage offline installer files
         shell: pwsh
         run: |
