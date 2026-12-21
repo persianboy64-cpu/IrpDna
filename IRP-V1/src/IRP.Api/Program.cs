@@ -219,6 +219,9 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         UPDATE "Rates" SET "IdentifierType"='نوع دستگاه', "IdentifierValue"='*' WHERE "IdentifierValue"='';
         ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "RegularRate" numeric(18,2) NOT NULL DEFAULT 0;
         ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "OvertimeRate" numeric(18,2) NOT NULL DEFAULT 0;
+        ALTER TABLE "HourOperations" ADD COLUMN IF NOT EXISTS "TotalHours" numeric(10,2) NOT NULL DEFAULT 0;
+        UPDATE "HourOperations" SET "TotalHours" = "RegularHours" + "OvertimeHours" WHERE "TotalHours" = 0;
+
         CREATE INDEX IF NOT EXISTS "IX_Rates_IdentifierType_IdentifierValue_EffectiveDate" ON "Rates" ("IdentifierType","IdentifierValue","EffectiveDate");
 
         ALTER TABLE "FuelOperations" ADD COLUMN IF NOT EXISTS "FuelType" character varying(100) NOT NULL DEFAULT 'سوخت دولتی از شرکت نفت';
@@ -856,7 +859,7 @@ api.MapPut("/operations/hours/{id:long}", async (long id, HoursInput input, IrpD
     if(total<=0)return Results.BadRequest("مجموع ساعات کارکرد باید بیشتر از صفر باشد.");
     var oldDate=entity.OperationDate;var oldCode=entity.DeviceCode;
     var before=new{entity.OperationDate,entity.DeviceCode,entity.StartTime,entity.EndTime,entity.BreakHours,entity.WorkType,entity.IsApproved,entity.Notes,entity.RegularHours,entity.OvertimeHours,entity.RegularRate,entity.OvertimeRate,entity.Amount};
-    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=total;entity.OvertimeHours=0;entity.StartTime=input.StartTime;entity.EndTime=input.EndTime;entity.BreakHours=input.BreakHours;entity.WorkType=input.WorkType?.Trim()??"";entity.IsApproved=input.IsApproved;entity.Notes=input.Notes?.Trim();
+    entity.OperationDate=input.OperationDate;entity.DeviceCode=input.DeviceCode;entity.RegularHours=0;entity.OvertimeHours=0;entity.TotalHours=total;entity.StartTime=input.StartTime;entity.EndTime=input.EndTime;entity.BreakHours=input.BreakHours;entity.WorkType=input.WorkType?.Trim()??"";entity.IsApproved=input.IsApproved;entity.Notes=input.Notes?.Trim();
     await db.SaveChangesAsync();
     var err=await RecalculateDailyHoursAsync(db,oldDate,oldCode);
     if(err is null)err=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
@@ -1073,7 +1076,7 @@ api.MapPost("/operations/hours", async (HoursInput input, IrpDb db, ClaimsPrinci
     var totalHours=input.RegularHours+input.OvertimeHours;
     if(input.StartTime.HasValue&&input.EndTime.HasValue){var sm=input.StartTime.Value.Hour*60+input.StartTime.Value.Minute;var em=input.EndTime.Value.Hour*60+input.EndTime.Value.Minute;var span=(em-sm+1440)%1440;if(span==0||input.BreakHours>span/60m)return Results.BadRequest("بازه زمانی یا مدت توقف معتبر نیست.");totalHours=span/60m-input.BreakHours;}
     if(totalHours<=0)return Results.BadRequest("مجموع ساعات کارکرد باید بیشتر از صفر باشد.");
-    var entity=new HourOperation{OperationDate=input.OperationDate,DeviceCode=input.DeviceCode,RegularHours=totalHours,StartTime=input.StartTime,EndTime=input.EndTime,BreakHours=input.BreakHours,WorkType=input.WorkType?.Trim()??"",IsApproved=input.IsApproved,Notes=input.Notes?.Trim()};
+    var entity=new HourOperation{OperationDate=input.OperationDate,DeviceCode=input.DeviceCode,RegularHours=0,TotalHours=totalHours,StartTime=input.StartTime,EndTime=input.EndTime,BreakHours=input.BreakHours,WorkType=input.WorkType?.Trim()??"",IsApproved=input.IsApproved,Notes=input.Notes?.Trim()};
     db.HourOperations.Add(entity);await db.SaveChangesAsync();
     var calcError=await RecalculateDailyHoursAsync(db,input.OperationDate,input.DeviceCode);
     if(calcError is not null){db.HourOperations.Remove(entity);await db.SaveChangesAsync();return Results.BadRequest(calcError);}
@@ -1467,7 +1470,7 @@ static async Task<List<ContractorReportRow>> BuildContractorReportAsync(IrpDb db
 
 static async Task<string?> RecalculateDailyHoursAsync(IrpDb db, DateOnly date, string deviceCode)
 {
-    var rows=await db.HourOperations.Where(x=>x.OperationDate==date&&x.DeviceCode==deviceCode&&x.IsApproved).OrderBy(x=>x.StartTime).ThenBy(x=>x.Id).ToListAsync();
+    var rows=await db.HourOperations.Where(x=>x.OperationDate==date&&x.DeviceCode==deviceCode).OrderBy(x=>x.StartTime).ThenBy(x=>x.Id).ToListAsync();
     if(rows.Count==0)return null;
     var device=await db.Devices.AsNoTracking().FirstOrDefaultAsync(x=>x.Code==deviceCode);
     if(device is null)return "دستگاه برای محاسبه تعرفه پیدا نشد.";
@@ -1476,12 +1479,14 @@ static async Task<string?> RecalculateDailyHoursAsync(IrpDb db, DateOnly date, s
         rates.Where(x=>x.IdentifierType==kind&&x.IdentifierValue==value&&x.RateType==type).OrderByDescending(x=>x.DeviceCode==deviceCode).ThenByDescending(x=>x.EffectiveDate).FirstOrDefault()
         ?? rates.Where(x=>x.IdentifierType==kind&&x.IdentifierValue=="*"&&x.RateType==type).OrderByDescending(x=>x.DeviceCode==deviceCode).ThenByDescending(x=>x.EffectiveDate).FirstOrDefault();
     var deviceRegular=Find("نوع دستگاه",device.Type,"موظفی");
-    var quota=deviceRegular?.RegularHours??0m;
-    if(quota<=0)return $"برای نوع دستگاه «{device.Type}» تعرفه موظفی با ساعت موظفی روزانه ثبت نشده است.";
+    var firstWorkRate=rows.Where(x=>x.IsApproved).Select(x=>Find("نوع کارکرد",x.WorkType,"موظفی")).FirstOrDefault(x=>x is not null);
+    var quota=deviceRegular?.RegularHours??firstWorkRate?.RegularHours??0m;
+    if(rows.Any(x=>x.IsApproved)&&quota<=0)return $"برای نوع دستگاه «{device.Type}» تعرفه موظفی با ساعت موظفی روزانه ثبت نشده است.";
     var remaining=quota;
     foreach(var row in rows)
     {
-        var total=row.RegularHours+row.OvertimeHours;
+        var total=row.TotalHours>0?row.TotalHours:row.RegularHours+row.OvertimeHours;
+        if(!row.IsApproved){row.RegularHours=0;row.OvertimeHours=0;row.RegularRate=0;row.OvertimeRate=0;row.Amount=0;continue;}
         var regular=Math.Min(total,remaining);var overtime=total-regular;remaining-=regular;
         var regularRate=Find("نوع کارکرد",row.WorkType,"موظفی")??deviceRegular;
         var overtimeRate=Find("نوع کارکرد",row.WorkType,"اضافه‌کاری")??Find("نوع دستگاه",device.Type,"اضافه‌کاری");
