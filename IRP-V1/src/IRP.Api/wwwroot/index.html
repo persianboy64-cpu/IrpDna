@@ -2096,8 +2096,10 @@ let cachedRates=[],rateLookup={categories:[],deviceTypes:[],workTypes:[]};
 function updateRateTypeOptions(){
  const kind=$('rateIdentifierType').value,select=$('rateType'),quota=$('rateRegularHours');
  const options=kind==='دسته‌بندی'?['بارکننده','بارگیرنده']:['موظفی','اضافه‌کاری'];
- select.innerHTML=options.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
- quota.disabled=kind==='دسته‌بندی';if(kind==='دسته‌بندی')quota.value='0';
+ const current=select.value;select.innerHTML=options.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
+ if(options.includes(current))select.value=current;
+ const disabled=kind==='دسته‌بندی'||select.value==='اضافه‌کاری';quota.disabled=disabled;
+ if(disabled)quota.value='0';
 }
 function updateRateIdentifierOptions(preserve=''){
  const kind=$('rateIdentifierType').value,select=$('rateIdentifierValue');
@@ -2149,7 +2151,7 @@ let editingDeviceId=null,editingRateId=null;
 $('deviceForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={code:f.get('code'),name:f.get('name'),identityMode:f.get('identityMode'),licensePlate:f.get('licensePlate'),type:f.get('type'),workRole:f.get('workRole'),contractorId:f.get('contractorId')?Number(f.get('contractorId')):null,ownerName:String(f.get('ownerName')||'').trim()||null};try{await api(editingDeviceId?'/api/devices/'+editingDeviceId:'/api/devices',{method:editingDeviceId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingDeviceId?'دستگاه ویرایش شد.':'دستگاه ثبت شد.');editingDeviceId=null;e.target.reset();e.target.querySelector('button[type=submit]').textContent='ثبت دستگاه';$('deviceIdentityMode').dispatchEvent(new Event('change'));await loadDevices()}catch(err){toast(err.message)}});
 $('contractorStatusDate').value=localTodayIso();refreshDateControls();loadRateLookups().catch(e=>toast('دریافت گزینه‌های تعرفه ناموفق بود: '+e.message));
 $('contractorForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target);const payload={name:f.get('name'),phone:f.get('phone'),nationalId:f.get('nationalId'),address:f.get('address'),bankName:f.get('bankName'),accountNumber:f.get('accountNumber'),iban:f.get('iban'),contractStartDate:f.get('contractStartDate')||null,contractEndDate:f.get('contractEndDate')||null};const btn=$('saveContractorBtn');btn.disabled=true;try{if(editingContractorId){await api('/api/contractors/'+editingContractorId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast('اطلاعات پیمانکار ویرایش شد.')}else{await post('/api/contractors',payload);toast('پیمانکار ثبت شد.')}resetContractorForm();await loadContractors()}catch(err){toast(err.message)}finally{btn.disabled=false}});
-$('rateIdentifierType').addEventListener('change',()=>updateRateIdentifierOptions());
+$('rateIdentifierType').addEventListener('change',()=>updateRateIdentifierOptions());$('rateType').addEventListener('change',()=>updateRateTypeOptions());
 $('rateForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),payload={effectiveDate:f.get('effectiveDate'),identifierType:f.get('identifierType'),identifierValue:f.get('identifierValue'),deviceCode:f.get('deviceCode'),rateType:f.get('rateType'),regularHours:Number(f.get('regularHours')||0),amount:Number(f.get('amount'))};try{await api(editingRateId?'/api/rates/'+editingRateId:'/api/rates',{method:editingRateId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});toast(editingRateId?'تعرفه ویرایش شد.':'تعرفه ثبت شد.');resetRateForm();await loadRates()}catch(err){toast(err.message)}});
 $('rateForm').querySelector('button[type=submit]').id='saveRateBtn';
 let unifiedHistoryRefreshTimer=null;
