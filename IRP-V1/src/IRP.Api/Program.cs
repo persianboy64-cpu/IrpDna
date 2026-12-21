@@ -759,6 +759,8 @@ static string? ValidateRateInput(RateInput input)
     if (input.IdentifierType == "دسته‌بندی" && input.RateType is not ("بارکننده" or "بارگیرنده")) return "برای شناسه دسته‌بندی، نوع تعرفه باید بارکننده یا بارگیرنده باشد.";
     if (input.IdentifierType != "دسته‌بندی" && input.RateType is not ("موظفی" or "اضافه‌کاری")) return "برای تعرفه ساعتی، نوع تعرفه باید موظفی یا اضافه‌کاری باشد.";
     if (input.IdentifierType == "دسته‌بندی" && input.RegularHours != 0) return "ساعت موظفی فقط برای تعرفه‌های ساعتی قابل ثبت است.";
+    if (input.IdentifierType != "دسته‌بندی" && input.RateType == "موظفی" && input.RegularHours <= 0) return "برای تعرفه موظفی، تعداد ساعات موظفی روزانه باید بیشتر از صفر باشد.";
+    if (input.RateType == "اضافه‌کاری" && input.RegularHours != 0) return "برای تعرفه اضافه‌کاری، ساعت موظفی باید صفر باشد.";
     return null;
 }
 static async Task<Rate?> FindCategoryRateAsync(IrpDb db, DateOnly date, string category, string role, string deviceCode)
