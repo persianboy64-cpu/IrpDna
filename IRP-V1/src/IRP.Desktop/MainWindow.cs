@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Drawing.Imaging;
 using System.Text;
 using System.IO.Pipes;
 
@@ -22,6 +23,8 @@ public sealed class MainWindow : Form
     private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _rollbackUpdate = new("بازگشت به نسخه پایدار قبلی") { ToolTipText = "بازگردانی نسخه قبلی آریا به‌صورت آفلاین", Visible = false };
     private readonly ToolStripButton _diagnosticsButton = new("خطایابی آنلاین") { ToolTipText = "مشاهده و خروجی گزارش خطایابی" };
+    private readonly ToolStripButton _uiTestButton = new("تست خودکار رابط") { ToolTipText = "ثبت و ارسال تصاویر کم‌حجم صفحات برنامه" };
+    private int _uiTestRunning;
     private CancellationTokenSource? _updateDownloadCts;
     private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
@@ -62,6 +65,8 @@ public sealed class MainWindow : Form
         strip.Items.Add(_rollbackUpdate);
         strip.Items.Add(_diagnosticsButton);
         _diagnosticsButton.Click += (_, _) => ShowDiagnostics();
+        strip.Items.Add(_uiTestButton);
+        _uiTestButton.Click += async (_, _) => await RunUiScreenshotTestAsync();
         strip.Items.Add(_stopUpdate);
         strip.Items.Add(_cancelUpdate);
         _cancelUpdate.Click += (_, _) => CancelUpdateDownload();
@@ -1086,6 +1091,126 @@ if ($LASTEXITCODE -le 7) {
             server.Dispose();
             _server = null;
         }
+    }
+
+    // ثبت تصاویر رابط فقط با درخواست صریح کاربر در نسخه ویندوز اجرا می‌شود.
+    // از هر صفحه یک تصویر کم‌حجم گرفته می‌شود؛ مقادیر فیلدها و داده‌های جدولی پوشانده می‌شوند.
+    private async Task RunUiScreenshotTestAsync()
+    {
+        if (Interlocked.Exchange(ref _uiTestRunning, 1) != 0) return;
+        var pages = new[]
+        {
+            "dashboard", "weight", "hours", "fuel", "records", "devices", "contractors",
+            "rates", "finance", "reports", "pellas", "basecategories", "diagnostics", "settings"
+        };
+        try
+        {
+            if (_web.CoreWebView2 is null || _web.IsDisposed)
+                throw new InvalidOperationException("رابط برنامه هنوز آماده نیست.");
+
+            var consent = FormMessageBox.Show(this,
+                "تست خودکار، صفحات اصلی آریا را باز می‌کند و از هر صفحه فقط یک تصویر کم‌حجم می‌گیرد. " +
+                "مقادیر فیلدها و محتوای ردیف‌های جدول پیش از ارسال پوشانده می‌شوند. " +
+                "تصاویر برای بررسی رابط به سرور خطایابی ارسال و پس از ۳۰ روز حذف می‌شوند.\n\nادامه می‌دهید؟",
+                "ثبت تصاویر عیب‌یابی رابط", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (consent != DialogResult.Yes) return;
+
+            var originalPageJson = await _web.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('.page.active')?.id?.replace('page-','') || ''");
+            var originalPage = JsonSerializer.Deserialize<string>(originalPageJson) ?? "";
+            var uploaded = 0;
+            var failed = new List<string>();
+            _uiTestButton.Enabled = false;
+
+            foreach (var page in pages)
+            {
+                try
+                {
+                    var navigation = await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { if (typeof go !== 'function') return false; go(" +
+                        JsonSerializer.Serialize(page) + "); return true; })()");
+                    if (!string.Equals(navigation, "true", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("تابع پیمایش رابط در دسترس نیست.");
+
+                    await Task.Delay(850);
+                    await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { const p=document.querySelector('.page.active'); if(!p)return;" +
+                        "let s=document.getElementById('__arya_ui_test_mask'); if(s)s.remove();" +
+                        "s=document.createElement('style'); s.id='__arya_ui_test_mask';" +
+                        "s.textContent='input:not([type=button]):not([type=submit]),textarea,select," +
+                        ".page table tbody td,#sideUser{color:transparent!important;text-shadow:0 0 7px currentColor!important;}" +
+                        "input,textarea,select{caret-color:transparent!important;}';" +
+                        "document.head.appendChild(s); p.scrollTop=p.scrollHeight; window.scrollTo(0,document.documentElement.scrollHeight); })()");
+                    await Task.Delay(180);
+                    await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { const p=document.querySelector('.page.active'); if(p)p.scrollTop=0; window.scrollTo(0,0); })()");
+                    await Task.Delay(180);
+
+                    using var raw = new MemoryStream();
+                    await _web.CoreWebView2.CapturePreviewAsync(
+                        CoreWebView2CapturePreviewImageFormat.Jpeg, raw);
+                    var jpeg = CompressUiScreenshot(raw, 960, 38);
+                    if (jpeg.Length > 128 * 1024)
+                        jpeg = CompressUiScreenshot(raw, 800, 28);
+
+                    if (!await DiagnosticService.UploadUiScreenshotAsync(page, jpeg, CancellationToken.None))
+                        throw new InvalidOperationException("ارسال تصویر به سرور ناموفق بود.");
+                    uploaded++;
+                }
+                catch (Exception ex)
+                {
+                    failed.Add(page);
+                    DiagnosticService.Record("ui.screenshot.failed",
+                        new { page, exceptionType = ex.GetType().Name }, "warning");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(originalPage))
+                await _web.CoreWebView2.ExecuteScriptAsync("go(" + JsonSerializer.Serialize(originalPage) + ")");
+            await _web.CoreWebView2.ExecuteScriptAsync(
+                "document.getElementById('__arya_ui_test_mask')?.remove()");
+            DiagnosticService.Record("ui.screenshot.test.completed",
+                new { total = pages.Length, uploaded, failed = failed.Count, failedPages = failed.ToArray() });
+            FormMessageBox.Show(this,
+                $"تست رابط پایان یافت.\nتصاویر ارسال‌شده: {uploaded} از {pages.Length}" +
+                (failed.Count > 0 ? "\nصفحات ناموفق: " + string.Join("، ", failed) : ""),
+                "نتیجه تست رابط", MessageBoxButtons.OK,
+                failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticService.Exception("ui.screenshot.test", ex);
+            FormMessageBox.Show(this, "اجرای تست رابط ناموفق بود: " + ex.Message,
+                "خطای تست رابط", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _uiTestButton.Enabled = true;
+            Interlocked.Exchange(ref _uiTestRunning, 0);
+        }
+    }
+
+    private static byte[] CompressUiScreenshot(Stream source, int maxWidth, long quality)
+    {
+        source.Position = 0;
+        using var original = Image.FromStream(source);
+        var scale = Math.Min(1d, (double)maxWidth / original.Width);
+        var width = Math.Max(1, (int)Math.Round(original.Width * scale));
+        var height = Math.Max(1, (int)Math.Round(original.Height * scale));
+        using var bitmap = new Bitmap(width, height);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighSpeed;
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Low;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighSpeed;
+            graphics.DrawImage(original, 0, 0, width, height);
+        }
+        using var output = new MemoryStream();
+        var encoder = ImageCodecInfo.GetImageEncoders().First(x => x.MimeType == "image/jpeg");
+        using var parameters = new EncoderParameters(1);
+        parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+        bitmap.Save(output, encoder, parameters);
+        return output.ToArray();
     }
 
     private void ShowDiagnostics()
