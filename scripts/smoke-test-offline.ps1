@@ -29,7 +29,7 @@ function Invoke-Api($Method, $Path, $Token, $Body = $null) {
         $params.ContentType = "application/json"
         $params.Body = ($Body | ConvertTo-Json -Depth 20 -Compress)
     }
-    return Invoke-WebRequest @params
+    try { return Invoke-WebRequest @params } catch { throw "API request $Method $Path failed: $($_.Exception.Message)" }
 }
 
 try {
