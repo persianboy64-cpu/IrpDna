@@ -495,6 +495,71 @@ button,input,select,textarea{font-family:var(--ui-font)}
 .irp-form-base .field>.numeric-control-wrap>.numeric-control-step:hover:not(:disabled),.irp-form-base .field>.numeric-control-wrap>.numeric-control-clear:hover:not(:disabled){color:var(--blue)!important;background:var(--surface-soft)!important}
 .irp-form-base .field>.numeric-control-wrap>.numeric-control-step:disabled,.irp-form-base .field>.numeric-control-wrap>.numeric-control-clear:disabled{opacity:.2}
 </style>
+<style id="arya-universal-input-system">
+/* Single visual contract for every input action; behavior remains type-specific. */
+:root{--arya-input-action-size:28px;--arya-input-action-radius:7px}
+.field,.date-control,.numeric-control-wrap,.search-select-wrap{min-width:0}
+.field.has-clear-control,.field.has-select-clear-control,.field.has-time-picker-control,
+.date-control,.numeric-control-wrap,.search-select-wrap{position:relative}
+.arya-input-action,
+.field .control-clear-button,.field .time-picker-trigger,.date-control .date-open-btn,
+.numeric-control-wrap .numeric-control-step,.numeric-control-wrap .numeric-control-clear,
+.search-select-wrap .search-select-add-icon{
+ box-sizing:border-box!important;display:grid!important;place-items:center!important;
+ width:var(--arya-input-action-size)!important;height:var(--arya-input-action-size)!important;
+ min-width:var(--arya-input-action-size)!important;min-height:var(--arya-input-action-size)!important;
+ max-width:var(--arya-input-action-size)!important;max-height:var(--arya-input-action-size)!important;
+ padding:0!important;margin:0!important;border:1px solid var(--line)!important;
+ border-radius:var(--arya-input-action-radius)!important;background:var(--surface,#fff)!important;
+ color:var(--muted)!important;box-shadow:none!important;font-size:15px!important;line-height:1!important;
+ opacity:0;visibility:hidden;pointer-events:none;transform:none!important;
+ transition:opacity .14s ease,visibility .14s ease,background .14s ease,border-color .14s ease,color .14s ease;
+}
+.field:hover .arya-input-action,.field:focus-within .arya-input-action,
+.date-control:hover .arya-input-action,.date-control:focus-within .arya-input-action,
+.numeric-control-wrap:hover .arya-input-action,.numeric-control-wrap:focus-within .arya-input-action,
+.search-select-wrap:hover .arya-input-action,.search-select-wrap:focus-within .arya-input-action,
+.field:hover>.control-clear-button,.field:focus-within>.control-clear-button,
+.field:hover>.time-picker-trigger,.field:focus-within>.time-picker-trigger,
+.date-control:hover>.date-open-btn,.date-control:focus-within>.date-open-btn,
+.numeric-control-wrap:hover .numeric-control-step,.numeric-control-wrap:focus-within .numeric-control-step,
+.numeric-control-wrap:hover .numeric-control-clear,.numeric-control-wrap:focus-within .numeric-control-clear,
+.search-select-wrap:hover .search-select-add-icon,.search-select-wrap:focus-within .search-select-add-icon{
+ opacity:1;visibility:visible;pointer-events:auto
+}
+@media(hover:none),(pointer:coarse){
+ .arya-input-action,.field .control-clear-button,.field .time-picker-trigger,.date-control .date-open-btn,
+ .numeric-control-wrap .numeric-control-step,.numeric-control-wrap .numeric-control-clear,
+ .search-select-wrap .search-select-add-icon{opacity:1;visibility:visible;pointer-events:auto}
+}
+.arya-input-action:hover:not(:disabled),.field .control-clear-button:hover:not(:disabled),
+.field .time-picker-trigger:hover,.date-control .date-open-btn:hover,
+.numeric-control-wrap .numeric-control-step:hover:not(:disabled),
+.numeric-control-wrap .numeric-control-clear:hover:not(:disabled),
+.search-select-wrap .search-select-add-icon:hover{
+ border-color:var(--blue)!important;background:var(--surface-soft,var(--input-bg))!important;color:var(--blue)!important
+}
+.arya-input-action:disabled,.field .control-clear-button:disabled,
+.numeric-control-wrap .numeric-control-step:disabled,.numeric-control-wrap .numeric-control-clear:disabled{opacity:.22!important;cursor:default}
+.field.has-clear-control>.control-clear-button,.field.has-select-clear-control>.control-clear-button,
+.field.has-time-picker-control>.time-picker-trigger{
+ position:absolute!important;top:31px!important;transform:none!important;z-index:5!important
+}
+.field.has-clear-control>.control-clear-button,.field.has-select-clear-control>.control-clear-button{left:6px!important;right:auto!important}
+.field.has-time-picker-control>.time-picker-trigger{right:6px!important;left:auto!important}
+.field.has-clear-control>input,.field.has-clear-control>textarea,
+.field.has-time-picker-control>input,.field.has-select-clear-control>select{padding-inline:40px!important}
+.numeric-control-wrap{display:inline-flex!important;direction:rtl!important;align-items:stretch!important;overflow:hidden!important;gap:0!important;border:1px solid var(--line)!important;border-radius:8px!important;box-sizing:border-box!important}
+.numeric-control-wrap>.numeric-control-stepper{flex:0 0 30px!important;width:30px!important;display:flex!important;flex-direction:column!important;gap:1px!important;padding:1px!important}
+.numeric-control-wrap .numeric-control-step{flex:1 1 50%!important;width:26px!important;height:calc(50% - 1px)!important;min-height:0!important;max-height:none!important;border-radius:6px!important;font-size:11px!important}
+.numeric-control-wrap>.numeric-control-clear{flex:0 0 28px!important;width:28px!important;height:28px!important;align-self:center!important;margin-inline:2px!important}
+.numeric-control-wrap>input{min-width:0!important;flex:1 1 auto!important}
+.date-control>.date-open-btn{position:absolute!important;right:5px!important;left:auto!important;top:50%!important;transform:translateY(-50%)!important;z-index:5!important}
+.date-control>.control-clear-button{position:absolute!important;left:5px!important;right:auto!important;top:50%!important;transform:translateY(-50%)!important;z-index:5!important}
+.date-control>.date-display{padding-inline:40px!important;min-width:0!important}
+.time-native-picker{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;inset:auto!important}
+.search-select-wrap .search-select-add-icon{position:absolute!important;inset-inline-start:5px!important;top:50%!important;transform:translateY(-50%)!important;z-index:5!important}
+</style>
 </head>
 <body>
 <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;overflow:hidden">
@@ -1339,11 +1404,26 @@ function attachTimePicker(control){
  native.addEventListener('change',()=>{if(!native.value)return;control.value=formatTimeEntry(native.value);control.dataset.timeCanonical=native.value;control.setCustomValidity('');control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));});
  host.classList.add('has-time-picker-control');host.append(trigger,native);control.dataset.timePickerReady='1';
 }
-function refreshClearControls(root=document){
- const controls=[];if(root.matches?.('input,textarea,select'))controls.push(root);
- root.querySelectorAll?.('input,textarea,select').forEach(control=>controls.push(control));
- controls.forEach(control=>{if(control.type==='number')attachNumberControl(control);else if(control.tagName==='SELECT')attachSelectClearButton(control);else{attachClearButton(control);attachTimePicker(control)}});
+class AryaInputControl{
+ static enhance(control){
+  if(!control||!control.matches?.('input,textarea,select'))return;
+  if(control.type==='number')attachNumberControl(control);
+  else if(control.tagName==='SELECT')attachSelectClearButton(control);
+  else{attachClearButton(control);attachTimePicker(control)}
+  const host=control.closest('.field,.date-control,.numeric-control-wrap');
+  if(!host)return;
+  host.querySelectorAll('.control-clear-button,.time-picker-trigger,.date-open-btn,.numeric-control-step,.numeric-control-clear,.search-select-add-icon').forEach(button=>{
+   button.classList.add('arya-input-action');
+   button.setAttribute('data-arya-input-action','true');
+  });
+ }
+ static enhanceTree(root=document){
+  const controls=[];if(root.matches?.('input,textarea,select'))controls.push(root);
+  root.querySelectorAll?.('input,textarea,select').forEach(control=>controls.push(control));
+  controls.forEach(control=>this.enhance(control));
+ }
 }
+function refreshClearControls(root=document){AryaInputControl.enhanceTree(root);}
 refreshClearControls();
 document.addEventListener('reset',e=>setTimeout(()=>refreshClearControls(e.target),0),true);
 const clearControlObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){refreshClearControls(node);node.querySelectorAll?.('form').forEach(form=>FormBase.enhance(form))}})));
