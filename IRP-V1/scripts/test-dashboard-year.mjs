@@ -74,4 +74,12 @@ assert.ok(!dashboardApi.includes('RawScaleRecords'), 'dashboard pella filtering 
 assert.ok(html.includes('dashboardRenderSequence') && html.includes('requestVersion!==dashboardRenderSequence'), 'older dashboard responses must not overwrite newer results');
 assert.ok(html.includes("if(value&&value!=='__all__')q.set(key,value)"), 'dashboard must omit the all-option sentinel from API query parameters');
 assert.ok(html.includes('initDashboardFilters(true,selectedYear,selectedMonth)'), 'dashboard period refresh must preserve selected filters');
+
+const bootStart = html.indexOf('async function boot()');
+const bootEnd = html.indexOf("\\n\\n$('selfPasswordForm')", bootStart);
+assert.ok(bootStart >= 0 && bootEnd > bootStart, 'application boot function was not found');
+const bootFunction = html.slice(bootStart, bootEnd);
+assert.ok(bootFunction.indexOf('initDashboardFilters();') >= 0 && bootFunction.indexOf('initDashboardFilters();') < bootFunction.indexOf('await ensureServerReady();'), 'dashboard filters must be initialized before slow startup API requests');
+assert.ok(bootFunction.includes('initDashboardFilters(true)'), 'dashboard filters must be refreshed after available periods are loaded');
+
 console.log('Dashboard refresh and filter regression tests passed.');
