@@ -1047,11 +1047,30 @@ function ensureServerReady(){
 // Wake the preview service as soon as the page opens, instead of making the login request pay the cold-start delay.
 void ensureServerReady().catch(()=>{});
 window.irpClientDiagnostics=window.irpClientDiagnostics||[];
+const aryaDiagnosticSession=(()=>{try{let id=sessionStorage.getItem('arya-diagnostic-session');if(!id){id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));sessionStorage.setItem('arya-diagnostic-session',id)}return id}catch{return 'session-'+Date.now().toString(36)}})();
+let aryaDiagnosticQueue=[],aryaDiagnosticSending=false;
+async function flushClientDiagnostics(){
+ if(aryaDiagnosticSending||!aryaDiagnosticQueue.length)return;
+ aryaDiagnosticSending=true;
+ const events=aryaDiagnosticQueue.splice(0,50);
+ try{
+  const response=await fetch('/diagnostics/ingest',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+   body:JSON.stringify({sessionId:aryaDiagnosticSession,version:document.querySelector('.side-version')?.textContent?.trim()||'unknown',
+    events:events.map(x=>({atUtc:x.at,eventName:'api.request',level:x.status===0||x.status>=500?'error':x.status>=400?'warning':'info',
+     details:{path:x.path,method:x.method,status:x.status,elapsedMs:x.elapsedMs,errorMessage:x.error||''}}))})});
+  if(!response.ok)throw new Error('diagnostic ingest '+response.status);
+ }catch(e){aryaDiagnosticQueue=[...events,...aryaDiagnosticQueue].slice(-200)}
+ finally{aryaDiagnosticSending=false}
+}
 function recordClientMetric(path,method,status,elapsed,error){
  const item={at:new Date().toISOString(),path:String(path).split('?')[0],method,status,elapsedMs:Math.round(elapsed),error:error||null};
  window.irpClientDiagnostics.push(item);
  if(window.irpClientDiagnostics.length>500)window.irpClientDiagnostics.shift();
+ aryaDiagnosticQueue.push(item);
+ if(aryaDiagnosticQueue.length>=10)void flushClientDiagnostics();
 }
+setInterval(()=>void flushClientDiagnostics(),15000);
+window.addEventListener('pagehide',()=>{void flushClientDiagnostics()});
 let dashboardRefreshTimer=null,dashboardRefreshRunning=false,dashboardRefreshPending=false;
 function scheduleDashboardRefresh(){
  if(!$('page-dashboard')?.classList.contains('active'))return;
