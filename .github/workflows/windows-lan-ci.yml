@@ -13,6 +13,8 @@ on:
       - "scripts/smoke-test-offline.ps1"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - ".github/workflows/windows-lan-ci.yml"
+      - "IRP-V1/installer/AryaSetup.iss"
+      - "IRP-V1/src/IRP.Bootstrapper/**"
   pull_request:
     branches: ["windows-lan"]
     paths:
@@ -24,6 +26,8 @@ on:
       - "scripts/smoke-test-offline.ps1"
       - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - ".github/workflows/windows-lan-ci.yml"
+      - "IRP-V1/installer/AryaSetup.iss"
+      - "IRP-V1/src/IRP.Bootstrapper/**"
   workflow_dispatch:
 
 permissions:
@@ -84,6 +88,9 @@ jobs:
       - name: Download PostgreSQL 18 installer
         shell: pwsh
         run: Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe" -OutFile "artifacts-postgresql-installer.exe"
+      - name: Download WebView2 installer for Windows package
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile "artifacts-webview2-installer.exe"
       - name: Provision local PostgreSQL for acceptance tests
         shell: pwsh
         run: ./IRP-V1/scripts/Install-LocalPostgreSQL.ps1 -InstallerPath (Join-Path (Get-Location).Path 'artifacts-postgresql-installer.exe')
@@ -99,6 +106,7 @@ jobs:
           Copy-Item artifacts/desktop/* package/ -Recurse -Force
           Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse -Force
           Copy-Item artifacts-postgresql-installer.exe package/Prerequisites/postgresql-18.4-1-windows-x64.exe
+          Copy-Item artifacts-webview2-installer.exe package/Prerequisites/MicrosoftEdgeWebView2RuntimeInstallerX64.exe
           Copy-Item IRP-V1/scripts/Install-LocalPostgreSQL.ps1 package/Install-LocalPostgreSQL.ps1
           choco install innosetup --yes --no-progress
           $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
