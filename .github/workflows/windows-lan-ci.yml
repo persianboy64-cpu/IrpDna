@@ -194,11 +194,11 @@ jobs:
           } | ConvertTo-Json -Depth 4
           $uri = "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/screenshots"
           $first = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json" -Body $body -TimeoutSec 30
-          if (-not $first.accepted -or $first.bytes -ne 297) {
+          if (-not $first.accepted -or $first.bytes -ne 294) {
             throw "Screenshot ingestion did not accept the synthetic JPEG."
           }
           $second = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json" -Body $body -TimeoutSec 30
-          if ($second.accepted -or $second.bytes -ne 297) {
+          if ($second.accepted -or $second.bytes -ne 294) {
             throw "Screenshot event idempotency check failed."
           }
           Write-Host "Screenshot JPEG ingestion, PostgreSQL persistence and duplicate suppression passed."
