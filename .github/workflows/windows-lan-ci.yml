@@ -67,6 +67,9 @@ jobs:
       - name: Build Windows desktop
         run: dotnet build IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --no-restore
 
+      - name: Publish Windows desktop for installer validation
+        run: dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/desktop
+
       - name: Publish local API
         run: dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/local-server
 
@@ -88,6 +91,24 @@ jobs:
         shell: pwsh
         run: ./scripts/smoke-test-offline.ps1
 
+      - name: Stage and compile PostgreSQL Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force package/LocalServer, package/Prerequisites | Out-Null
+          Copy-Item artifacts/desktop/* package/ -Recurse -Force
+          Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse -Force
+          Copy-Item artifacts-postgresql-installer.exe package/Prerequisites/postgresql-18.4-1-windows-x64.exe
+          Copy-Item IRP-V1/scripts/Install-LocalPostgreSQL.ps1 package/Install-LocalPostgreSQL.ps1
+          choco install innosetup --yes --no-progress
+          $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
+          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc IRP-V1/installer/AryaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw "PostgreSQL installer compilation failed: $LASTEXITCODE" }
+          $installer = "IRP-V1/installer/Arya-Setup-Windows-x64-v$env:ARYA_VERSION.exe"
+          if (!(Test-Path $installer)) { throw "Compiled PostgreSQL installer is missing: $installer" }
+          Write-Host "Compiled PostgreSQL-only Windows installer: $installer"
       - name: Smoke test live diagnostics PostgreSQL ingestion
         shell: pwsh
         env:
