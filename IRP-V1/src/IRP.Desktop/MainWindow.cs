@@ -96,7 +96,18 @@ public sealed class MainWindow : Form
             if (!File.Exists(serverExe))
                 throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
 
-            var databasePath = Path.Combine(_dataDirectory, "arya.db");
+            // Product owner confirmed all existing local records are disposable test data.
+            // Start with the unified PostgreSQL database; legacy SQLite files are not used.
+            var databaseConfigPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "AryaContractorManagement", "database.json");
+            if (!File.Exists(databaseConfigPath))
+                throw new FileNotFoundException("تنظیمات پایگاه‌داده PostgreSQL نصب نشده است.", databaseConfigPath);
+            using var databaseConfig = JsonDocument.Parse(await File.ReadAllTextAsync(databaseConfigPath));
+            var databaseConnection = databaseConfig.RootElement.GetProperty("connectionString").GetString();
+            if (string.IsNullOrWhiteSpace(databaseConnection))
+                throw new InvalidDataException("رشته اتصال PostgreSQL معتبر نیست.");
+
             var start = new ProcessStartInfo(serverExe)
             {
                 WorkingDirectory = serverDirectory,
@@ -112,10 +123,9 @@ public sealed class MainWindow : Form
                 : LocalUrl;
             start.Environment["ASPNETCORE_URLS"] = listenUrls;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-            start.Environment["IRP_STORAGE"] = "sqlite";
             // Windows builds must always use real per-user authentication. Preview bypass is reserved for the isolated hosted preview.
             start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "false";
-            start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
+            start.Environment["ConnectionStrings__Irp"] = databaseConnection;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
             start.Environment["Jwt__SigningKey"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
@@ -129,7 +139,7 @@ public sealed class MainWindow : Form
             _server.BeginOutputReadLine();
             _server.BeginErrorReadLine();
             DiagnosticService.Record("local-server.started", new { processId = _server.Id });
-            _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
+            _status.Text = "در حال آماده‌سازی پایگاه‌داده PostgreSQL محلی...";
             await WaitForServerAsync();
 
             await EnsureWebView2RuntimeAsync();
@@ -192,7 +202,7 @@ public sealed class MainWindow : Form
                 }
                 else if (e.IsSuccess) _webRecoveryAttempts = 0;
                 _status.Text = e.IsSuccess
-                    ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
+                    ? (_lanMode ? "میزبان شبکه آریا فعال است | PostgreSQL محلی" : "نسخه آفلاین فعال است | PostgreSQL محلی")
                     : "بارگذاری رابط آریا ناموفق بود.";
                 if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };

@@ -167,7 +167,8 @@ internal sealed class DiagnosticsStore(string connectionString)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync(ct);
-        await using var command = new NpgsqlCommand("""
+
+        await using (var schema = new NpgsqlCommand("""
             CREATE SCHEMA IF NOT EXISTS diagnostics;
             CREATE TABLE IF NOT EXISTS diagnostics.diagnostic_screenshots (
                 event_id varchar(64) PRIMARY KEY,
@@ -182,11 +183,21 @@ internal sealed class DiagnosticsStore(string connectionString)
             );
             DELETE FROM diagnostics.diagnostic_screenshots
             WHERE received_at_utc < now() - interval '30 days';
+            """, connection))
+        {
+            await schema.ExecuteNonQueryAsync(ct);
+        }
+
+        // Use RETURNING instead of ExecuteNonQuery over a multi-statement batch.
+        // Npgsql can report an aggregate affected-row count for the DDL/cleanup
+        // statements rather than the screenshot INSERT, breaking idempotency checks.
+        await using var command = new NpgsqlCommand("""
             INSERT INTO diagnostics.diagnostic_screenshots
                 (event_id, session_id, version, page, captured_at_utc, client_ip_hash, image_jpeg, image_bytes)
             VALUES
                 (@event_id, @session_id, @version, @page, @captured_at_utc, @client_ip_hash, @image_jpeg, @image_bytes)
-            ON CONFLICT (event_id) DO NOTHING;
+            ON CONFLICT (event_id) DO NOTHING
+            RETURNING 1;
             """, connection);
         command.Parameters.AddWithValue("event_id", screenshot.EventId);
         command.Parameters.AddWithValue("session_id", screenshot.SessionId);
@@ -196,7 +207,7 @@ internal sealed class DiagnosticsStore(string connectionString)
         command.Parameters.AddWithValue("client_ip_hash", ipHash);
         command.Parameters.AddWithValue("image_jpeg", NpgsqlDbType.Bytea, image);
         command.Parameters.AddWithValue("image_bytes", image.Length);
-        return await command.ExecuteNonQueryAsync(ct);
+        return await command.ExecuteScalarAsync(ct) is int inserted ? inserted : 0;
     }
 
     public async Task<int> InsertBatchAsync(DiagnosticBatch batch, string ipHash, CancellationToken ct)

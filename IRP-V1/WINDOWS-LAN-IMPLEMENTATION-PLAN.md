@@ -13,7 +13,7 @@ From 2026-12-18 onward, prioritize the Windows edition. Keep the existing standa
 Verified against `irp-v1-mvp`:
 
 - Windows shell is a .NET 10 Windows Forms application using WebView2 (`IRP.Desktop`), not Avalonia.
-- The shell starts the ASP.NET Core API as a child process. The current Windows launcher still points to a local SQLite file; this is legacy behavior to be replaced by local PostgreSQL provisioning.
+- The shell starts the ASP.NET Core API as a child process. The PostgreSQL-only launcher reads a protected local connection profile and starts the API against the local PostgreSQL service; legacy SQLite files are detected and preserved pending explicit migration.
 - `--lan` already exists. It changes Kestrel's URL to `http://0.0.0.0:5187`, then shows IPv4 addresses.
 - The original API configuration had preview-auth bypass enabled in the desktop shell; the current `windows-lan` branch explicitly disables it for Windows builds. In this mode, the API creates a synthetic Manager identity for all API requests, the login endpoint returns 403, and the web UI skips login. This is unsafe on a LAN and must be removed from any network-reachable mode before LAN can be considered usable.
 - The current LAN implementation is therefore only a preliminary listener/demo, not a secure multi-user LAN release.
@@ -21,14 +21,14 @@ Verified against `irp-v1-mvp`:
 - The desktop shell's WebView navigation is restricted to localhost, which is correct for the host's own embedded window. LAN clients currently need a normal browser pointed at the host URL; a desktop LAN-client profile is not yet implemented.
 - README already documents `--lan`, TCP 5187 and firewall guidance, but explicitly lists multi-device LAN testing as incomplete.
 - The current API has JWT login and role claims. The existing frontend already has a login screen and stores the access token in browser local storage.
-- The current API still supports both EF Core providers and has SQLite-specific compatibility code. The target architecture removes SQLite from runtime after a safe legacy import path is delivered.
+- The API runtime is now PostgreSQL-only: the SQLite EF Core provider and compatibility layer have been removed. The legacy SQLite import utility remains a release blocker and must not be bypassed.
 
 ## Database architecture decision: PostgreSQL only
 
 This decision supersedes all earlier SQLite/PostgreSQL split-mode statements in this document.
 
 - PostgreSQL is the only supported application database in every Windows deployment mode: standalone, LAN host, and future LAN desktop clients.
-- SQLite is not used for new installs, runtime storage, or LAN operation. Remove the SQLite EF Core provider and SQLite runtime packages after the explicit legacy-data migration path is implemented and tested.
+- SQLite is not used for new installs, runtime storage, or LAN operation. The API provider and runtime package references have been removed. A separate read-only legacy import utility may use a SQLite reader solely to transfer old data; it must not become an application storage provider.
 - Standalone mode runs a local PostgreSQL service on the same Windows PC. LAN host mode uses that host's local PostgreSQL service. LAN clients access data only through the Arya API; client PCs never connect directly to PostgreSQL.
 - There is one authoritative PostgreSQL database per installation/site. Do not create per-client databases, share database files, or implement background database synchronization.
 - PostgreSQL listens on loopback only by default. Only the Arya API's selected private-LAN interface/port is exposed to client PCs.
