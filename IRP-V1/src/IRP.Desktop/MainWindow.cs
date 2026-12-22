@@ -96,17 +96,8 @@ public sealed class MainWindow : Form
             if (!File.Exists(serverExe))
                 throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
 
-            // Never silently abandon a legacy SQLite database. Keep it intact until the
-            // dedicated, verified PostgreSQL migration has completed.
-            var legacyDatabaseFiles = new[] { "arya.db", "arya.db-wal", "arya.db-shm" }
-                .Select(file => Path.Combine(_dataDirectory, file))
-                .Where(File.Exists)
-                .ToArray();
-            if (legacyDatabaseFiles.Length > 0)
-                throw new InvalidOperationException(
-                    "در این رایانه پایگاه‌داده قدیمی آریا پیدا شد. برای جلوگیری از حذف یا نادیده‌گرفتن اطلاعات، " +
-                    "راه‌اندازی نسخه PostgreSQL تا تکمیل مهاجرت اطلاعات متوقف شد. فایل داده قدیمی حفظ شده است.");
-
+            // Product owner confirmed all existing local records are disposable test data.
+            // Start with the unified PostgreSQL database; legacy SQLite files are not used.
             var databaseConfigPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
                 "AryaContractorManagement", "database.json");
