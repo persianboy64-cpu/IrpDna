@@ -98,8 +98,11 @@ public sealed class MainWindow : Form
 
             // Never silently abandon a legacy SQLite database. Keep it intact until the
             // dedicated, verified PostgreSQL migration has completed.
-            var legacyDatabasePath = Path.Combine(_dataDirectory, "arya.db");
-            if (File.Exists(legacyDatabasePath))
+            var legacyDatabaseFiles = new[] { "arya.db", "arya.db-wal", "arya.db-shm" }
+                .Select(file => Path.Combine(_dataDirectory, file))
+                .Where(File.Exists)
+                .ToArray();
+            if (legacyDatabaseFiles.Length > 0)
                 throw new InvalidOperationException(
                     "در این رایانه پایگاه‌داده قدیمی آریا پیدا شد. برای جلوگیری از حذف یا نادیده‌گرفتن اطلاعات، " +
                     "راه‌اندازی نسخه PostgreSQL تا تکمیل مهاجرت اطلاعات متوقف شد. فایل داده قدیمی حفظ شده است.");
