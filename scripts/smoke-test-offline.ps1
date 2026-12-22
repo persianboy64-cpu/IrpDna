@@ -109,15 +109,19 @@ try {
     }
     if ($hourV2.StatusCode -ne 201 -or !($hourV2.Content | ConvertFrom-Json).isApproved) { throw "New hours fields were not persisted." }
 
+    $smokeFuelTypeName = "SMOKE-POSTGRESQL-" + [Guid]::NewGuid().ToString("N").Substring(0, 8)
+    $smokeFuelType = Invoke-Api POST "/api/fuel/types" $managerToken @{ name = $smokeFuelTypeName }
+    if ($smokeFuelType.StatusCode -ne 201) { throw "Manager could not create an isolated fuel type for inventory acceptance." }
+
     $financeBefore = Invoke-Api GET "/api/finance/summary" $managerToken
     $initialExpense = [decimal](($financeBefore.Content | ConvertFrom-Json).expense)
 
     $fuelPurchase = Invoke-Api POST "/api/fuel/purchases" $managerToken @{
-        operationDate = "2026-12-09"; fuelType = "سوخت دولتی از شرکت نفت"; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
+        operationDate = "2026-12-09"; fuelType = $smokeFuelTypeName; quantity = 100; unitPrice = 1000; supplier = "SMOKE"
     }
     if ($fuelPurchase.StatusCode -ne 201) { throw "Manager could not add fuel to the central tank." }
     $fuelOperation = Invoke-Api POST "/api/operations/fuel" $operatorToken @{
-        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; fuelType = "سوخت دولتی از شرکت نفت"; purchase = 0; consumption = 10
+        operationDate = "2026-12-09"; deviceCode = "SMOKE-TRUCK"; fuelType = $smokeFuelTypeName; purchase = 0; consumption = 10
     }
     if ($fuelOperation.StatusCode -ne 201) { throw "Operator could not create a fuel operation." }
     $fuelRows = Invoke-Api GET "/api/operations/fuel?from=2026-12-09&to=2026-12-09&deviceCode=SMOKE-TRUCK" $operatorToken
@@ -126,7 +130,7 @@ try {
         throw "Fuel balance query did not return the expected filtered balance."
     }
     $fuelTypes = Invoke-Api GET "/api/fuel/types" $managerToken
-    if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3) { throw "Default fuel types were not seeded." }
+    if (@($fuelTypes.Content | ConvertFrom-Json).Count -lt 3 -or @($fuelTypes.Content | ConvertFrom-Json | Where-Object name -eq $smokeFuelTypeName).Count -ne 1) { throw "Default or newly created fuel types were not persisted." }
     $financeSummary = Invoke-Api GET "/api/finance/summary" $managerToken
     if ([decimal](($financeSummary.Content | ConvertFrom-Json).expense) - $initialExpense -ne 100000) { throw "Fuel purchase was not recorded in finance expenses." }
     $incomeEntry = Invoke-Api POST "/api/finance/transactions" $managerToken @{
