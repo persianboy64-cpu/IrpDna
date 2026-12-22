@@ -151,9 +151,6 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
-var
-  ResultCode: Integer;
-  Params: String;
 begin
   if (CurStep = ssInstall) and not IsExtractOnly() then
     CreatePreUpdateBackup();
