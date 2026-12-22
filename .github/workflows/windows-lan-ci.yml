@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: windows-lan-ci-${{ github.ref }}
@@ -202,3 +202,24 @@ jobs:
             throw "Screenshot event idempotency check failed."
           }
           Write-Host "Screenshot JPEG ingestion, PostgreSQL persistence and duplicate suppression passed."
+
+      - name: Upload PostgreSQL Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-PostgreSQL-Windows-x64-v1.1.${{ github.run_number }}
+          path: IRP-V1/installer/Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish official Windows release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/windows-lan'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arya-windows-v1.1.${{ github.run_number }}
+          name: آریا ویندوز نسخه 1.1.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: true
+          files: IRP-V1/installer/Arya-Setup-Windows-x64-v1.1.${{ github.run_number }}.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
