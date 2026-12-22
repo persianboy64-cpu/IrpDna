@@ -118,15 +118,34 @@ jobs:
           $installer = "IRP-V1/installer/Arya-Setup-Windows-x64-v$env:ARYA_VERSION.exe"
           if (!(Test-Path $installer)) { throw "Compiled PostgreSQL installer is missing: $installer" }
           Write-Host "Compiled PostgreSQL-only Windows installer: $installer"
-      - name: Smoke test live diagnostics PostgreSQL ingestion
+      - name: Warm up and verify live diagnostics PostgreSQL
         shell: pwsh
         env:
           ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
         run: |
           $ErrorActionPreference = "Stop"
-          $health = Invoke-RestMethod -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/health/ready" -TimeoutSec 30
-          if ($health.status -ne "ready" -or $health.storage -ne "postgresql") {
-            throw "Diagnostics PostgreSQL readiness check did not return ready."
+          $health = $null
+          $lastHealthError = $null
+          # Render's free instance may need time to wake after inactivity. Keep the
+          # acceptance test strict, but allow a bounded warm-up window instead of
+          # failing on the first cold-start timeout.
+          for ($attempt = 1; $attempt -le 12; $attempt++) {
+            try {
+              $health = Invoke-RestMethod -Uri "$env:ARYA_DIAGNOSTICS_BASE_URL/health/ready" -TimeoutSec 20
+              if ($health.status -eq "ready" -and $health.storage -eq "postgresql") {
+                Write-Host "Diagnostics PostgreSQL is ready (attempt $attempt)."
+                break
+              }
+              $lastHealthError = "Readiness endpoint returned an unexpected response."
+            }
+            catch {
+              $lastHealthError = $_.Exception.Message
+              Write-Warning "Diagnostics warm-up attempt $attempt/12 did not complete: $lastHealthError"
+            }
+            if ($attempt -lt 12) { Start-Sleep -Seconds 5 }
+          }
+          if ($null -eq $health -or $health.status -ne "ready" -or $health.storage -ne "postgresql") {
+            throw "Diagnostics PostgreSQL did not become ready within the 5-minute warm-up window. Last result: $lastHealthError"
           }
 
           $sessionId = "ci-" + [guid]::NewGuid().ToString("N")
