@@ -11,6 +11,7 @@ on:
       - "IRP-V1/src/IRP.Updater/**"
       - "IRP-V1/Directory.Build.props"
       - "scripts/smoke-test-offline.ps1"
+      - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
       - ".github/workflows/windows-lan-ci.yml"
   pull_request:
     branches: ["windows-lan"]
@@ -65,7 +66,21 @@ jobs:
       - name: Publish local API
         run: dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/local-server
 
-      - name: Smoke test SQLite, login, roles, reports and backup
+      - name: Verify SQLite provider is absent from the API runtime
+        shell: pwsh
+        run: |
+          $project = Get-Content IRP-V1/src/IRP.Api/IRP.Api.csproj -Raw
+          $program = Get-Content IRP-V1/src/IRP.Api/Program.cs -Raw
+          if ($project -match 'EntityFrameworkCore\.Sqlite|SQLitePCLRaw') { throw "SQLite provider package is still referenced by the API." }
+          if ($program -match 'UseSqlite|SqliteSchemaCompatibility|IRP_STORAGE') { throw "SQLite runtime selection or compatibility code is still present in the API." }
+          Write-Host "API persistence is PostgreSQL-only."
+      - name: Download PostgreSQL 18 installer
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe" -OutFile "artifacts-postgresql-installer.exe"
+      - name: Provision local PostgreSQL for acceptance tests
+        shell: pwsh
+        run: ./IRP-V1/scripts/Install-LocalPostgreSQL.ps1 -InstallerPath (Join-Path (Get-Location).Path 'artifacts-postgresql-installer.exe')
+      - name: Smoke test PostgreSQL, login, roles, reports and backup
         shell: pwsh
         run: ./scripts/smoke-test-offline.ps1
 
