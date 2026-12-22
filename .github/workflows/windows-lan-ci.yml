@@ -110,7 +110,7 @@ jobs:
           Copy-Item IRP-V1/scripts/Install-LocalPostgreSQL.ps1 package/Install-LocalPostgreSQL.ps1
           choco install innosetup --yes --no-progress
           $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
-          $iscc = "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
           & $iscc IRP-V1/installer/AryaSetup.iss
           if ($LASTEXITCODE -ne 0) { throw "PostgreSQL installer compilation failed: $LASTEXITCODE" }
