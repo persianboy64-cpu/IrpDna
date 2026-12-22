@@ -119,6 +119,7 @@ jobs:
           if (!(Test-Path $installer)) { throw "Compiled PostgreSQL installer is missing: $installer" }
           Write-Host "Compiled PostgreSQL-only Windows installer: $installer"
       - name: Warm up and verify live diagnostics PostgreSQL
+        if: github.event_name == 'push' && github.ref == 'refs/heads/windows-lan'
         shell: pwsh
         env:
           ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
@@ -176,6 +177,7 @@ jobs:
           Write-Host "Diagnostics PostgreSQL readiness, insert and duplicate suppression passed."
 
       - name: Smoke test live screenshot ingestion and idempotency
+        if: github.event_name == 'push' && github.ref == 'refs/heads/windows-lan'
         shell: pwsh
         env:
           ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
