@@ -1,0 +1,69 @@
+name: Arya Standalone CI
+
+on:
+  push:
+    branches: ["contractor-management-system"]
+  pull_request:
+    branches: ["contractor-management-system"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arya-standalone-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate web UI
+        run: node scripts/validate-web.js src/IRP.Api/wwwroot/index.html
+
+      - name: Validate PWA service worker and offline queue
+        shell: pwsh
+        run: |
+          node --check src/IRP.Api/wwwroot/sw.js
+          node scripts/validate-offline-queue.js src/IRP.Api/wwwroot/sw.js
+          Get-Content src/IRP.Api/wwwroot/manifest.webmanifest -Raw | ConvertFrom-Json | Out-Null
+
+      - name: Build API
+        run: dotnet build src/IRP.Api/IRP.Api.csproj -c Release
+
+      - name: Verify PostgreSQL-only API runtime
+        shell: pwsh
+        run: |
+          $project = Get-Content src/IRP.Api/IRP.Api.csproj -Raw
+          $program = Get-Content src/IRP.Api/Program.cs -Raw
+          if ($project -match 'EntityFrameworkCore\.Sqlite|SQLitePCLRaw') { throw "SQLite provider package is referenced by API." }
+          if ($program -match 'UseSqlite|SqliteSchemaCompatibility|IRP_STORAGE') { throw "SQLite runtime code is present in API." }
+
+      - name: Build Windows desktop
+        run: dotnet build src/IRP.Desktop/IRP.Desktop.csproj -c Release
+
+      - name: Build bootstrapper and updater
+        shell: pwsh
+        run: |
+          dotnet build src/IRP.Bootstrapper/IRP.Bootstrapper.csproj -c Release
+          dotnet build src/IRP.Updater/IRP.Updater.csproj -c Release
+
+      - name: Build diagnostics and online setup
+        shell: pwsh
+        run: |
+          dotnet build src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj -c Release
+          dotnet build src/IRP.OnlineSetup/IRP.OnlineSetup.csproj -c Release
