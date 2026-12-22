@@ -208,7 +208,7 @@ public sealed class MainWindow : Form
                 }
                 else if (e.IsSuccess) _webRecoveryAttempts = 0;
                 _status.Text = e.IsSuccess
-                    ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
+                    ? (_lanMode ? "میزبان شبکه آریا فعال است | PostgreSQL محلی" : "نسخه آفلاین فعال است | PostgreSQL محلی")
                     : "بارگذاری رابط آریا ناموفق بود.";
                 if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };
