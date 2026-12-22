@@ -36,26 +36,19 @@ if (Uri.TryCreate(databaseConnection, UriKind.Absolute, out var databaseUri)
     };
     databaseConnection = npgsql.ConnectionString;
 }
-var useSqlite = string.Equals(builder.Configuration["IRP_STORAGE"], "sqlite", StringComparison.OrdinalIgnoreCase)
-    || databaseConnection.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase);
-if (!useSqlite)
+var postgres = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
 {
-    var pool = new Npgsql.NpgsqlConnectionStringBuilder(databaseConnection)
-    {
-        Pooling = true,
-        MinPoolSize = 2,
-        MaxPoolSize = 50,
-        Timeout = 10,
-        CommandTimeout = 30,
-        KeepAlive = 30
-    };
-    databaseConnection = pool.ConnectionString;
-}
+    Pooling = true,
+    MinPoolSize = 2,
+    MaxPoolSize = 80,
+    Timeout = 10,
+    CommandTimeout = 30,
+    KeepAlive = 30
+};
+databaseConnection = postgres.ConnectionString;
 builder.Services.AddDbContextPool<IrpDb>(o =>
-{
-    if (useSqlite) o.UseSqlite(databaseConnection);
-    else o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null));
-}, poolSize: 128);
+    o.UseNpgsql(databaseConnection, npgsql => npgsql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null)),
+    poolSize: 128);
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"]).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
@@ -177,11 +170,7 @@ app.UseStaticFiles(new StaticFileOptions
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<IrpDb>();
     await db.Database.EnsureCreatedAsync();
-    if (useSqlite)
-        await SqliteSchemaCompatibility.EnsureAsync(db);
     await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Username\" ON \"Users\" (\"Username\");");
-    if (!useSqlite)
-    {
     await db.Database.ExecuteSqlRawAsync("""
         ALTER TABLE "Devices" ADD COLUMN IF NOT EXISTS "OwnerName" character varying(200) NULL;
         CREATE INDEX IF NOT EXISTS "IX_Devices_ContractorId" ON "Devices" ("ContractorId");
@@ -310,7 +299,6 @@ await using (var scope = app.Services.CreateAsyncScope()) {
         CREATE INDEX IF NOT EXISTS "IX_OperationAuditEntries_OccurredAtUtc_Id"
             ON "OperationAuditEntries" ("OccurredAtUtc", "Id");
         """);
-    }
     if (!await db.CompanySettings.AnyAsync())
     {
         db.CompanySettings.Add(new CompanySettings());
