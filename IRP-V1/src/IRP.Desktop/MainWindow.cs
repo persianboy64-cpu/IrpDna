@@ -1145,7 +1145,7 @@ if ($LASTEXITCODE -le 7) {
                         "e.classList.add('arya-ui-test-hover');" +
                         "for(const type of ['pointerenter','mouseenter','mouseover','focusin']){try{e.dispatchEvent(new Event(type,{bubbles:true}))}catch{}}" +
                         "});" +
-                        "p.querySelectorAll('button[hidden],button[style*="display: none"],button[style*="visibility: hidden"],[role=button][hidden]').forEach(e=>{e.style.display='inline-flex';e.style.visibility='visible'});" +
+                        "p.querySelectorAll('button[hidden],button[style*=\"display: none\"],button[style*=\"visibility: hidden\"],[role=button][hidden]').forEach(e=>{e.style.display='inline-flex';e.style.visibility='visible'});" +
                         "let s=document.getElementById('__arya_ui_test_mask'); if(s)s.remove();" +
                         "s=document.createElement('style'); s.id='__arya_ui_test_mask';" +
                         "s.textContent='input:not([type=button]):not([type=submit]),textarea,select,.page table tbody td,#sideUser{color:transparent!important;text-shadow:0 0 7px currentColor!important;}'+" +
