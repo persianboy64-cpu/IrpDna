@@ -173,7 +173,7 @@ internal sealed class BootstrapForm : Form
         var script = Path.Combine(folder, "Install-LocalPostgreSQL.ps1");
         var webView = Path.Combine(folder, "MicrosoftEdgeWebView2RuntimeInstallerX64.exe");
         await DownloadExternalAsync("https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe", postgres);
-        await DownloadExternalAsync("https://raw.githubusercontent.com/persianboy64-cpu/IrpDna/feature/postgresql-only-unification/IRP-V1/scripts/Install-LocalPostgreSQL.ps1", script);
+        await DownloadExternalAsync("https://raw.githubusercontent.com/persianboy64-cpu/IrpDna/windows-lan/IRP-V1/scripts/Install-LocalPostgreSQL.ps1", script);
 
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");
