@@ -106,3 +106,31 @@ jobs:
             throw "Diagnostics event idempotency check failed."
           }
           Write-Host "Diagnostics PostgreSQL readiness, insert and duplicate suppression passed."
+
+      - name: Smoke test live screenshot ingestion and idempotency
+        shell: pwsh
+        env:
+          ARYA_DIAGNOSTICS_BASE_URL: https://arya-diagnostics.onrender.com
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sessionId = "ci-" + [guid]::NewGuid().ToString("N")
+          $eventId = [guid]::NewGuid().ToString("N")
+          $jpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABQODxIPDRQSEBIXFRQYHjIhHhwcHj0sLiQySUBMS0dARkVQWnNiUFVtVkVGZIhlbXd7gYKBTmCNl4x9lnN+gXz/2wBDARUXFx4aHjshITt8U0ZTfHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHz/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKUAH//Z"
+          $body = @{
+            eventId = $eventId
+            sessionId = $sessionId
+            version = "ci-smoke"
+            page = "ci-smoke"
+            capturedAtUtc = (Get-Date).ToUniversalTime().ToString("o")
+            imageBase64 = $jpeg
+          } | ConvertTo-Json -Depth 4
+          $uri = "$env:ARYA_DIAGNOSTICS_BASE_URL/v1/diagnostics/screenshots"
+          $first = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json" -Body $body -TimeoutSec 30
+          if (-not $first.accepted -or $first.bytes -ne 285) {
+            throw "Screenshot ingestion did not accept the synthetic JPEG."
+          }
+          $second = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json" -Body $body -TimeoutSec 30
+          if ($second.accepted -or $second.bytes -ne 285) {
+            throw "Screenshot event idempotency check failed."
+          }
+          Write-Host "Screenshot JPEG ingestion, PostgreSQL persistence and duplicate suppression passed."
