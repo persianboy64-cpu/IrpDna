@@ -19,23 +19,23 @@ Standalone, LAN host, LAN client, and Online are deployment/connection modes of 
 - Use one shared web UI, navigation structure, page layouts, terminology, interaction patterns, and design system in every mode and on every supported operating system. Do not create a reduced offline UI or a separate LAN/online application.
 - All business modules and user-facing capabilities must be available in every mode, including master data, operational entry, imports, report designer/library, saved reports, Excel/PDF export, print preview/settings, user/role/permission management, audit, backup/restore, and configuration, subject only to the user's permissions.
 - Switching modes may change the active data profile, connection status, and a small set of mode-specific connection/host controls; it must not change the overall UI or hide modules merely because the user is offline or connected through LAN.
-- Keep business rules, validation, calculations, report definitions, and authorization semantics identical across providers. SQLite and PostgreSQL differences must be handled behind provider/repository abstractions, not exposed as different product behavior.
+- Use PostgreSQL as the only database engine in every deployment mode. Keep one schema, one EF Core provider, one migration path, and identical business rules, validation, calculations, report definitions, and authorization semantics.
 - A feature must not be silently unavailable in one mode. If a capability genuinely depends on infrastructure unavailable in that mode, show the same UI entry point with a clear explanation and safe disabled state; document the dependency and provide an equivalent local workflow where feasible.
 - Apply the same role and per-user permission model in all modes. The identity store and authorization enforcement may be hosted locally or remotely according to the active profile, but permission keys and their meaning must remain identical.
 - Use the same versioned report-definition format and report rendering/export pipeline in all modes. Saved report definitions should be portable between profiles, subject to explicit import/export and compatibility checks.
-- Maintain feature-parity tests across Standalone SQLite, LAN SQLite host/client, and Online PostgreSQL. A feature accepted in one mode must pass equivalent functional tests in the others before release.
+- Maintain feature-parity tests across Standalone PostgreSQL, LAN PostgreSQL host/client, and Online PostgreSQL. A feature accepted in one mode must pass equivalent functional tests in the others before release.
 - Keep version numbers and release cadence aligned. Do not ship mode-specific feature omissions as permanent edition restrictions.
 
 ## Architecture
 
 - Keep the existing ASP.NET Core API as the application service boundary and the Avalonia desktop app as the Windows shell.
-- Introduce a database-provider abstraction. SQLite is the embedded provider for standalone and LAN-host deployments; PostgreSQL remains the hosted online provider.
+- Do not introduce a second database provider. PostgreSQL is the sole database engine for standalone, LAN-host/client, and online deployments; only the connection profile and server location differ.
 - In standalone mode, the installed PWA connects to a local API service. A supported desktop host/installer may manage starting, stopping, health-checking, and updating that service; a browser-only install must explain how the local service is installed and started. Do not claim a browser PWA alone can run an embedded server or bypass browser sandbox restrictions.
-- Standalone data path: %ProgramData%\\IRP\\Data\\irp.db (with per-user logs under %LocalAppData%\\IRP\\Logs).
-- LAN host binds only to a configured private interface, has an explicit firewall setup step, and uses the same SQLite database. LAN clients do not keep an independent authoritative database.
+- Standalone data path: PostgreSQL data directory under %ProgramData%\\AryaContractorManagement\\PostgreSQL; the protected connection profile is stored in %ProgramData%\\AryaContractorManagement\\database.json.
+- LAN host binds only to configured private interfaces and uses its local PostgreSQL service. LAN clients connect only through the host API; they never access the PostgreSQL data directory or database files directly.
 - Online mode connects only to a user-configured HTTPS endpoint. Credentials and tokens are stored using Windows DPAPI/Credential Manager, never in plain text.
 - Bundle all critical static assets, fonts, scripts, and offline resources; no CDN dependency or runtime downloads for core offline operation.
-- Use versioned EF Core migrations. Do not rely on EnsureCreated or PostgreSQL-specific SQL in the cross-provider path.
+- Use versioned EF Core migrations for all new schema changes. The current legacy EnsureCreated/raw-SQL bootstrap must be replaced by a tested PostgreSQL migration chain before production release.
 - Backup/restore before migrations and before any data-mode conversion. Make export/import explicit and auditable.
 
 ## User and permission management
@@ -116,12 +116,12 @@ Required saved-report behavior:
 - No automatic merge between local and online data in the first release.
 - Provide explicit, previewable backup/restore and controlled import/export between profiles.
 - Warn and require confirmation when switching profiles; never delete the previous profile.
-- LAN host is the sole writer for its database; clients must not open the SQLite file over a network share.
+- LAN host is the sole database server for its LAN profile; clients access data only through the authenticated API and never connect directly to PostgreSQL.
 - Use unique operation IDs and audit records for future sync compatibility.
 
 ## Delivery sequence
 
-1. Cross-provider persistence and migrations; prove standalone SQLite operation.
+1. PostgreSQL-only persistence and versioned migrations; prove standalone operation with the local PostgreSQL service.
 2. Windows service supervisor, mode/profile settings, offline self-contained publish and installer.
 3. API-enforced user/role/permission administration and audit.
 4. Report metadata catalogue, safe query/relationship engine, saved report definitions, visual designer, filters, calculations, grouping, preview, Excel/PDF export and Windows printing.
@@ -133,10 +133,10 @@ Required saved-report behavior:
 
 - IRP is installable as a PWA on supported Windows and other supported operating systems, and launches in an app-like standalone window where the platform supports it.\n- Windows desktop package (if required for local-service/native integration) installs and runs standalone with Wi-Fi disabled and no separately installed database; platform packages for macOS/Linux are validated on their target operating systems.
 - Data survives app restart and Windows restart.
-- Two LAN clients can work concurrently through the host; no shared-file SQLite access.
+- Two LAN clients can work concurrently through the host API backed by the same PostgreSQL instance.
 - Online mode connects to the configured hosted API and fails safely when unavailable.
 - The same web frontend, modules, navigation, UI, business rules, and user-facing features are available in installed PWA, browser, optional desktop wrapper, Standalone, LAN, and Online modes; only connection/host configuration and data profile/status may differ.\n- Installable app experience is validated on supported Windows, macOS, Linux, Android, and iOS/iPadOS browser/platform combinations; unsupported OS-level features are clearly documented.
-- Feature-parity automated tests pass against SQLite standalone, SQLite LAN host/client, and PostgreSQL online providers.
+- Feature-parity automated tests pass against PostgreSQL standalone, PostgreSQL LAN host/client, and PostgreSQL online deployments.
 - Read-only user cannot create, edit, delete, export, or print unless each relevant permission is granted.
 - A report can be designed from approved related sources, saved under a custom title, found in the report library, and rerun with editable prefilled parameters.
 - Per-run filter edits do not change the saved report definition unless explicitly saved.
