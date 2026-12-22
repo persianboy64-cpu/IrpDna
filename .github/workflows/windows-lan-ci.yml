@@ -1,4 +1,5 @@
 name: Windows LAN Development CI
+# Compile and validate the PostgreSQL-only Windows package.
 # Includes the Render PostgreSQL diagnostics receiver build gate and validates current delta-updater sources.
 
 on:
