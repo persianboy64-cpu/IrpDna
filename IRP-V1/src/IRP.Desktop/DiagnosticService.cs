@@ -79,6 +79,10 @@ internal static class DiagnosticService
         await DiagnosticCloudUploader.StopAsync();
     }
 
+    // ثبت تصویر فقط در تست خودکار رابط ویندوز و پس از تأیید کاربر انجام می‌شود.
+    public static Task<bool> UploadUiScreenshotAsync(string page, byte[] jpeg, CancellationToken cancellationToken) =>
+        DiagnosticCloudUploader.UploadUiScreenshotAsync(page, jpeg, cancellationToken);
+
     public static void Record(string name, object? details = null, string level = "info")
     {
         try
@@ -238,6 +242,26 @@ internal static class DiagnosticCloudUploader
         catch { /* A diagnostics failure must never affect application behavior. */ }
     }
 
+    public static async Task<bool> UploadUiScreenshotAsync(string page, byte[] jpeg, CancellationToken cancellationToken)
+    {
+        if (!_enabled || !EndpointConfigured || jpeg.Length < 100 || jpeg.Length > 128 * 1024) return false;
+        try
+        {
+            var endpoint = Endpoint[..Endpoint.LastIndexOf("/", StringComparison.Ordinal)] + "/screenshots";
+            using var response = await Http.PostAsJsonAsync(endpoint, new
+            {
+                eventId = Guid.NewGuid().ToString("N"),
+                sessionId = _sessionId,
+                version = _version,
+                page,
+                capturedAtUtc = DateTimeOffset.UtcNow,
+                imageBase64 = Convert.ToBase64String(jpeg)
+            }, JsonOptions, cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch { return false; }
+    }
+
     private static async Task FlushAsync()
     {
         if (!_enabled || !EndpointConfigured || Interlocked.Exchange(ref _sending, 1) != 0) return;
@@ -342,7 +366,7 @@ internal static class DiagnosticCloudUploader
     }
 
     private static readonly Regex SensitiveKey = new(
-        "(password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
+        "(^action$|password|token|secret|authorization|cookie|email|phone|mobile|iban|account|national|address|form|value|inner|url|uri|content|body|record|name|username|supplier|party|description|notes|stacktrace)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static void WriteSafe(Utf8JsonWriter writer, JsonElement value, string? propertyName)

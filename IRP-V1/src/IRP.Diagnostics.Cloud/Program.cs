@@ -50,6 +50,31 @@ app.MapGet("/health/ready", async (DiagnosticsStore store, CancellationToken ct)
     }
 });
 
+// دریافت تصویر فقط از تست صریح نسخه ویندوز؛ سقف حجم ۱۲۸ کیلوبایت و نگهداری ۳۰روزه.
+app.MapPost("/v1/diagnostics/screenshots", async (
+    DiagnosticScreenshot screenshot, DiagnosticsStore store, HttpContext context, CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(screenshot.EventId) || screenshot.EventId.Length > 64 ||
+        !Regex.IsMatch(screenshot.EventId, "^[a-fA-F0-9-]+$") ||
+        string.IsNullOrWhiteSpace(screenshot.SessionId) || screenshot.SessionId.Length > 64 ||
+        string.IsNullOrWhiteSpace(screenshot.Version) || screenshot.Version.Length > 40 ||
+        string.IsNullOrWhiteSpace(screenshot.Page) || !Regex.IsMatch(screenshot.Page, "^[a-z-]{2,40}$") ||
+        string.IsNullOrWhiteSpace(screenshot.ImageBase64) || screenshot.ImageBase64.Length > 180_000)
+        return Results.BadRequest(new { error = "Invalid screenshot metadata or image size." });
+
+    byte[] image;
+    try { image = Convert.FromBase64String(screenshot.ImageBase64); }
+    catch (FormatException) { return Results.BadRequest(new { error = "Invalid image encoding." }); }
+
+    if (image.Length is < 100 or > 128 * 1024 ||
+        image[0] != 0xFF || image[1] != 0xD8 || image[2] != 0xFF)
+        return Results.BadRequest(new { error = "Only JPEG images up to 128 KB are accepted." });
+
+    var accepted = await store.InsertScreenshotAsync(screenshot, image,
+        HashIp(context.Connection.RemoteIpAddress?.ToString()), cancellationToken);
+    return Results.Ok(new { accepted, bytes = image.Length });
+});
+
 app.MapPost("/v1/diagnostics/ingest", async (
     DiagnosticBatch batch, DiagnosticsStore store, HttpContext context, CancellationToken cancellationToken) =>
 {
@@ -139,6 +164,42 @@ internal sealed class DiagnosticsStore(string connectionString)
         await command.ExecuteNonQueryAsync(ct);
     }
 
+    public async Task<int> InsertScreenshotAsync(DiagnosticScreenshot screenshot, byte[] image, string ipHash, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            CREATE SCHEMA IF NOT EXISTS diagnostics;
+            CREATE TABLE IF NOT EXISTS diagnostics.diagnostic_screenshots (
+                event_id varchar(64) PRIMARY KEY,
+                session_id varchar(64) NOT NULL,
+                version varchar(40) NOT NULL,
+                page varchar(40) NOT NULL,
+                captured_at_utc timestamptz NOT NULL,
+                received_at_utc timestamptz NOT NULL DEFAULT now(),
+                client_ip_hash varchar(16) NOT NULL,
+                image_jpeg bytea NOT NULL,
+                image_bytes integer NOT NULL
+            );
+            DELETE FROM diagnostics.diagnostic_screenshots
+            WHERE received_at_utc < now() - interval '30 days';
+            INSERT INTO diagnostics.diagnostic_screenshots
+                (event_id, session_id, version, page, captured_at_utc, client_ip_hash, image_jpeg, image_bytes)
+            VALUES
+                (@event_id, @session_id, @version, @page, @captured_at_utc, @client_ip_hash, @image_jpeg, @image_bytes)
+            ON CONFLICT (event_id) DO NOTHING;
+            """, connection);
+        command.Parameters.AddWithValue("event_id", screenshot.EventId);
+        command.Parameters.AddWithValue("session_id", screenshot.SessionId);
+        command.Parameters.AddWithValue("version", screenshot.Version);
+        command.Parameters.AddWithValue("page", screenshot.Page);
+        command.Parameters.AddWithValue("captured_at_utc", screenshot.CapturedAtUtc.UtcDateTime);
+        command.Parameters.AddWithValue("client_ip_hash", ipHash);
+        command.Parameters.AddWithValue("image_jpeg", NpgsqlDbType.Bytea, image);
+        command.Parameters.AddWithValue("image_bytes", image.Length);
+        return await command.ExecuteNonQueryAsync(ct);
+    }
+
     public async Task<int> InsertBatchAsync(DiagnosticBatch batch, string ipHash, CancellationToken ct)
     {
         await using var connection = new NpgsqlConnection(connectionString);
@@ -176,6 +237,10 @@ internal sealed class DiagnosticsStore(string connectionString)
         return accepted;
     }
 }
+
+internal sealed record DiagnosticScreenshot(
+    string EventId, string SessionId, string Version, string Page,
+    DateTimeOffset CapturedAtUtc, string ImageBase64);
 
 internal sealed record DiagnosticBatch(string SessionId, string Version, List<DiagnosticEvent> Events);
 internal sealed record DiagnosticEvent(

@@ -1,0 +1,228 @@
+name: Arya Windows PostgreSQL Release
+
+on:
+  push:
+    branches: ["windows-lan"]
+    paths:
+      - "IRP-V1/src/IRP.Api/**"
+      - "IRP-V1/scripts/test-dashboard-year.mjs"
+      - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
+      - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/src/IRP.Bootstrapper/**"
+      - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
+      - "IRP-V1/installer/AryaSetup.iss"
+      - "scripts/smoke-test-offline.ps1"
+      - ".github/workflows/arya-windows-postgresql.yml"
+  pull_request:
+    paths:
+      - "IRP-V1/src/IRP.Api/**"
+      - "IRP-V1/src/IRP.Desktop/**"
+      - "IRP-V1/src/IRP.Diagnostics.Cloud/**"
+      - "IRP-V1/src/IRP.Updater/**"
+      - "IRP-V1/scripts/Install-LocalPostgreSQL.ps1"
+      - "IRP-V1/installer/AryaSetup.iss"
+      - "scripts/smoke-test-offline.ps1"
+      - ".github/workflows/arya-windows-postgresql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arya-windows-postgresql-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-package:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js for dashboard regression tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Jalali dashboard year parsing
+        run: node IRP-V1/scripts/test-dashboard-year.mjs
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Setup Python for Persian fonts
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Bundle Persian fonts
+        run: python IRP-V1/scripts/download-fonts.py IRP-V1/src/IRP.Api/wwwroot/fonts
+      - name: Download PostgreSQL 18 installer
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/postgresql-18.4-1-windows-x64.exe" -OutFile "artifacts-postgresql-installer.exe"
+      - name: Provision PostgreSQL for acceptance tests
+        shell: pwsh
+        run: ./IRP-V1/scripts/Install-LocalPostgreSQL.ps1 -InstallerPath (Join-Path (Get-Location).Path 'artifacts-postgresql-installer.exe')
+      - name: Restore and publish API
+        shell: pwsh
+        run: |
+          dotnet restore IRP-V1/src/IRP.Api/IRP.Api.csproj
+          dotnet publish IRP-V1/src/IRP.Api/IRP.Api.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false --output artifacts/local-server
+      - name: Smoke test local PostgreSQL API
+        shell: pwsh
+        run: ./scripts/smoke-test-offline.ps1
+      - name: Build diagnostics cloud service
+        run: |
+          dotnet restore IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj
+          dotnet build IRP-V1/src/IRP.Diagnostics.Cloud/IRP.Diagnostics.Cloud.csproj --configuration Release --no-restore
+      - name: Restore and publish desktop
+        shell: pwsh
+        run: |
+          dotnet restore IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj
+          dotnet publish IRP-V1/src/IRP.Desktop/IRP.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:Version=1.1.${{ github.run_number }} --output artifacts/desktop
+      - name: Restore and publish updater
+        shell: pwsh
+        run: |
+          dotnet restore IRP-V1/src/IRP.Updater/IRP.Updater.csproj
+          dotnet publish IRP-V1/src/IRP.Updater/IRP.Updater.csproj --configuration Release --runtime win-x64 --self-contained true -p:Version=1.1.${{ github.run_number }} -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/updater
+      - name: Run updater self-tests
+        shell: pwsh
+        run: |
+          $selfTest = Start-Process -FilePath (Join-Path (Get-Location).Path 'artifacts/updater/AryaUpdater.exe') -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow
+          Write-Host "Updater self-test process exit code: $($selfTest.ExitCode)"
+          $report = Join-Path (Get-Location).Path 'artifacts/updater/updater-self-test.txt'
+          if (Test-Path $report) {
+            Write-Host "Updater self-test report:"
+            Get-Content $report
+          } else {
+            Write-Host "Updater self-test report was not created."
+          }
+          if ($selfTest.ExitCode -ne 0) {
+            throw "Arya updater self-tests failed with exit code $($selfTest.ExitCode)."
+          }
+          if (!(Test-Path $report)) {
+            throw "Arya updater self-test report is missing."
+          }
+          $reportText = Get-Content $report -Raw
+          if ($reportText -notmatch 'Failures:\s*0') {
+            throw "Arya updater self-test report does not confirm zero failures."
+          }
+      - name: Download and verify WebView2 Evergreen Standalone installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $uri = "https://go.microsoft.com/fwlink/?linkid=2124701"
+          $out = "artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          if (Test-Path $out) { Remove-Item $out -Force }
+          & curl.exe --location --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 900 --connect-timeout 30 --max-time 1200 --continue-at - --output $out $uri
+          if ($LASTEXITCODE -ne 0) { throw "WebView2 download failed after retries (curl exit $LASTEXITCODE)." }
+          if (!(Test-Path $out) -or (Get-Item $out).Length -lt 10MB) { throw "Downloaded WebView2 installer is missing or unexpectedly small." }
+          $signature = Get-AuthenticodeSignature $out
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft') { throw "Downloaded WebView2 installer failed Microsoft Authenticode signature validation." }
+          Write-Host "Verified WebView2 installer: $((Get-Item $out).Length) bytes; signer=$($signature.SignerCertificate.Subject)"
+      - name: Stage offline installer files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package/LocalServer, package/Prerequisites | Out-Null
+          Copy-Item artifacts/desktop/* package/
+          Copy-Item artifacts/updater/AryaUpdater.exe package/AryaUpdater.exe
+          Copy-Item artifacts/local-server/* package/LocalServer/ -Recurse
+          Copy-Item artifacts-postgresql-installer.exe package/Prerequisites/postgresql-18.4-1-windows-x64.exe
+          Copy-Item artifacts/MicrosoftEdgeWebView2RuntimeInstallerX64.exe package/Prerequisites/
+          Copy-Item IRP-V1/scripts/Install-LocalPostgreSQL.ps1 package/Install-LocalPostgreSQL.ps1
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Publish online setup bootstrapper
+        shell: pwsh
+        run: |
+          dotnet restore IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj
+          dotnet publish IRP-V1/src/IRP.Bootstrapper/IRP.Bootstrapper.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/online-setup
+          Copy-Item artifacts/online-setup/AryaOnlineSetup.exe Arya-Online-Setup-Windows-x64.exe
+      - name: Stage universal update payload
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package-update/LocalServer | Out-Null
+          Copy-Item package/* package-update/ -Exclude Prerequisites,Install-LocalPostgreSQL.ps1 -Recurse -Force
+          Copy-Item package/LocalServer/* package-update/LocalServer/ -Recurse -Force
+          if (!(Test-Path package-update/AryaContractorManagement.exe)) { throw "Universal update payload is missing the desktop executable." }
+          if (!(Test-Path package-update/LocalServer/IRP.Api.exe)) { throw "Universal update payload is missing the local API." }
+      - name: Compile universal update EXE
+        shell: pwsh
+        run: |
+          $env:ARYA_VERSION = "1.1.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found: $iscc" }
+          & $iscc /DIsUpdatePackage=yes IRP-V1/installer/AryaSetup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Universal update EXE compilation failed: $LASTEXITCODE" }
+          $deltaName = "Arya-Delta-Windows-x64-v$env:ARYA_VERSION.exe"
+          $found = Get-ChildItem -Path . -Filter $deltaName -File -Recurse | Select-Object -First 1
+          if ($null -eq $found) { throw "Universal update EXE missing: $deltaName" }
+          Copy-Item $found.FullName $deltaName -Force
+          if ((Get-Item $deltaName).Length -lt 10MB) { throw "Universal update EXE is unexpectedly small." }
+      - name: Stage Windows installers and generate update manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force release-assets | Out-Null
+          $version = "1.1.${{ github.run_number }}"
+          $tag = "arya-windows-v$version"
+          $deltaName = "Arya-Delta-Windows-x64-v$version.exe"
+          $onlineName = "Arya-Online-Setup-Windows-x64.exe"
+          Copy-Item $onlineName "release-assets/$onlineName"
+          Copy-Item $deltaName "release-assets/$deltaName"
+
+          $deltaPath = Join-Path "release-assets" $deltaName
+          $onlinePath = Join-Path "release-assets" $onlineName
+          $manifest = @{
+            Version = $version
+            DownloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$deltaName"
+            Sha256 = (Get-FileHash -Algorithm SHA256 $deltaPath).Hash.ToLowerInvariant()
+            SizeBytes = (Get-Item $deltaPath).Length
+            IsDelta = $true
+            # Empty means the universal update payload can update any supported installed version.
+            DeltaFromVersions = @()
+            DeltaFromVersion = ""
+            FullDownloadUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/download/$tag/$onlineName"
+            FullSha256 = (Get-FileHash -Algorithm SHA256 $onlinePath).Hash.ToLowerInvariant()
+            FullSizeBytes = (Get-Item $onlinePath).Length
+            ReleaseNotes = "بهبودها و اصلاحات نسخه $version"
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path "release-assets/arya-update.json" -Encoding utf8
+          $check = Get-Content "release-assets/arya-update.json" -Raw | ConvertFrom-Json
+          if ($check.Version -ne $version -or $check.Sha256.Length -ne 64 -or $check.FullSha256.Length -ne 64) {
+            throw "Generated update manifest failed validation."
+          }
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arya-Windows-PostgreSQL-Installer
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+  publish-release:
+    # Publish only after a push to the approved Windows PostgreSQL release branch.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/windows-lan'
+    needs: build-test-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified installer
+        uses: actions/download-artifact@v4
+        with:
+          name: Arya-Windows-PostgreSQL-Installer
+          path: release-assets
+      - name: Publish versioned Windows release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: arya-windows-v1.1.${{ github.run_number }}
+          name: "آریا ویندوز نسخه 1.1.${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release-assets/Arya-Online-Setup-Windows-x64.exe
+            release-assets/Arya-Delta-Windows-x64-v1.1.${{ github.run_number }}.exe
+            release-assets/arya-update.json
+          fail_on_unmatched_files: true

@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Drawing.Imaging;
 using System.Text;
 using System.IO.Pipes;
 
@@ -22,6 +23,8 @@ public sealed class MainWindow : Form
     private readonly ToolStripButton _stopUpdate = new("■") { ToolTipText = "توقف دریافت به‌روزرسانی", Visible = false };
     private readonly ToolStripButton _rollbackUpdate = new("بازگشت به نسخه پایدار قبلی") { ToolTipText = "بازگردانی نسخه قبلی آریا به‌صورت آفلاین", Visible = false };
     private readonly ToolStripButton _diagnosticsButton = new("خطایابی آنلاین") { ToolTipText = "مشاهده و خروجی گزارش خطایابی" };
+    private readonly ToolStripButton _uiTestButton = new("تست خودکار رابط") { ToolTipText = "ثبت و ارسال تصاویر کم‌حجم صفحات برنامه" };
+    private int _uiTestRunning;
     private CancellationTokenSource? _updateDownloadCts;
     private string _downloadingVersion = "";
     private readonly ToolStripProgressBar _updateProgress = new() { AutoSize = false, Width = 125, Minimum = 0, Maximum = 1000, Height = 7, Visible = false };
@@ -37,6 +40,7 @@ public sealed class MainWindow : Form
         "AryaContractorManagement", "Data");
     private Process? _server;
     private bool _updateCheckRunning;
+    private string _declinedAutomaticUpdateVersion = "";
     private int _webRecoveryAttempts;
     private const string LocalUrl = "http://127.0.0.1:5187";
     private const string UpdateManifestUrl = "https://github.com/persianboy64-cpu/IrpDna/releases/latest/download/arya-update.json";
@@ -61,6 +65,8 @@ public sealed class MainWindow : Form
         strip.Items.Add(_rollbackUpdate);
         strip.Items.Add(_diagnosticsButton);
         _diagnosticsButton.Click += (_, _) => ShowDiagnostics();
+        strip.Items.Add(_uiTestButton);
+        _uiTestButton.Click += async (_, _) => await RunUiScreenshotTestAsync();
         strip.Items.Add(_stopUpdate);
         strip.Items.Add(_cancelUpdate);
         _cancelUpdate.Click += (_, _) => CancelUpdateDownload();
@@ -91,7 +97,16 @@ public sealed class MainWindow : Form
             if (!File.Exists(serverExe))
                 throw new FileNotFoundException("فایل سرویس محلی در بسته نصب پیدا نشد.", serverExe);
 
-            var databasePath = Path.Combine(_dataDirectory, "arya.db");
+            var databaseConfigPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "AryaContractorManagement", "database.json");
+            if (!File.Exists(databaseConfigPath))
+                throw new FileNotFoundException("تنظیمات پایگاه‌داده PostgreSQL نصب نشده است.", databaseConfigPath);
+            using var databaseConfig = JsonDocument.Parse(await File.ReadAllTextAsync(databaseConfigPath));
+            var databaseConnection = databaseConfig.RootElement.GetProperty("connectionString").GetString();
+            if (string.IsNullOrWhiteSpace(databaseConnection))
+                throw new InvalidDataException("رشته اتصال PostgreSQL معتبر نیست.");
+
             var start = new ProcessStartInfo(serverExe)
             {
                 WorkingDirectory = serverDirectory,
@@ -107,10 +122,9 @@ public sealed class MainWindow : Form
                 : LocalUrl;
             start.Environment["ASPNETCORE_URLS"] = listenUrls;
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-            start.Environment["IRP_STORAGE"] = "sqlite";
             // Windows builds must always use real per-user authentication. Preview bypass is reserved for the isolated hosted preview.
             start.Environment["IRP_PREVIEW_AUTH_BYPASS"] = "false";
-            start.Environment["ConnectionStrings__Irp"] = "Data Source=" + databasePath;
+            start.Environment["ConnectionStrings__Irp"] = databaseConnection;
             start.Environment["Jwt__Issuer"] = "Arya.Local";
             start.Environment["Jwt__Audience"] = "Arya.Desktop";
             start.Environment["Jwt__SigningKey"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(48));
@@ -126,6 +140,12 @@ public sealed class MainWindow : Form
             DiagnosticService.Record("local-server.started", new { processId = _server.Id });
             _status.Text = "در حال آماده‌سازی پایگاه‌داده محلی...";
             await WaitForServerAsync();
+            // Remove the abandoned SQLite store only after PostgreSQL reports healthy.
+            foreach (var legacyFile in new[] { "arya.db", "arya.db-wal", "arya.db-shm" })
+            {
+                var legacyPath = Path.Combine(_dataDirectory, legacyFile);
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
+            }
 
             await EnsureWebView2RuntimeAsync();
 
@@ -187,7 +207,7 @@ public sealed class MainWindow : Form
                 }
                 else if (e.IsSuccess) _webRecoveryAttempts = 0;
                 _status.Text = e.IsSuccess
-                    ? (_lanMode ? "میزبان شبکه آریا فعال است | پایگاه‌داده SQLite محلی" : "نسخه آفلاین فعال است | پایگاه‌داده محلی SQLite")
+                    ? (_lanMode ? "میزبان شبکه آریا فعال است | PostgreSQL محلی" : "نسخه آفلاین فعال است | PostgreSQL محلی")
                     : "بارگذاری رابط آریا ناموفق بود.";
                 if (e.IsSuccess) SendUpdatePreferencesToWebView();
             };
@@ -251,9 +271,7 @@ public sealed class MainWindow : Form
             if (latest <= current)
             {
                 _status.Text = "نسخه آریا به‌روز است.";
-                if (showNoUpdate)
-                    FormMessageBox.Show(this, "نسخه فعلی برنامه به‌روز است.\nنسخه: " + FormMessageBox.PersianDigits(current.ToString(3)),
-                        "بررسی بروزرسانی", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (showNoUpdate) _updateDetails.Text = "نسخه " + FormMessageBox.PersianDigits(current.ToString(3)) + " به‌روز است.";
                 return;
             }
 
@@ -314,33 +332,60 @@ public sealed class MainWindow : Form
                 }
             }
 
+            var versionText = latest.ToString(3);
             var notes = string.IsNullOrWhiteSpace(manifest.ReleaseNotes) ? "بهبودها و اصلاحات نسخه جدید." : manifest.ReleaseNotes;
             var updateKind = useDelta ? "به‌روزرسانی کم‌حجم (فقط فایل‌های تغییرکرده)" : "بسته کامل (برای نسخه‌های قدیمی‌تر)";
-            var answer = FormMessageBox.Show(this,
-                "نسخه جدید آریا منتشر شده است.\n\nنسخه فعلی: " + FormMessageBox.PersianDigits(current.ToString(3))
-                + "\nنسخه جدید: " + latest.ToString(3)
-                + "\nروش دریافت: " + updateKind
-                + (selectedSize > 0 ? "\nحجم دانلود: " + FormatBytes(selectedSize) : "")
-                + "\n\nتغییرات:\n" + notes
-                + (cachedIsValid
-                    ? "\n\nفایل کامل این نسخه قبلاً دریافت شده است؛ صحت آن بررسی و تأیید شد و دانلود مجدد لازم نیست.\n\nاکنون نصب شود؟"
-                    : "\n\nفایل‌های لازم در پس‌زمینه دریافت می‌شوند و برنامه هنگام دانلود قابل استفاده است. نصب پس از خروج عادی از برنامه انجام می‌شود.\n\nاکنون دریافت و نصب شود؟"),
-                "به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (answer != DialogResult.Yes)
+            _updateDetails.Text = "نسخه جدید " + FormMessageBox.PersianDigits(versionText) + " · " + updateKind;
+
+            // Scheduled checks may discover an update, but they must never authorize a download.
+            // A declined automatic offer is suppressed for this version until the user checks manually.
+            if (automatic && string.Equals(_declinedAutomaticUpdateVersion, versionText, StringComparison.OrdinalIgnoreCase))
             {
-                _status.Text = "به‌روزرسانی به زمان دیگری موکول شد.";
+                _status.Text = "نسخه جدید شناسایی شده است؛ دانلود آن قبلاً رد شده و بدون تأیید شما آغاز نمی‌شود.";
+                DiagnosticService.Record("update.download.declined_previously", new { version = versionText, automatic = true });
                 return;
             }
 
-            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, automatic, useDelta, latest.ToString(3));
+            var sizeText = selectedSize > 0 ? FormatBytes(selectedSize) : "نامشخص";
+            var cachedText = cachedIsValid
+                ? "فایل این نسخه از قبل دریافت و صحت‌سنجی شده است."
+                : "حجم دریافت: " + sizeText;
+            var approval = FormMessageBox.Show(this,
+                "نسخه جدید آریا " + FormMessageBox.PersianDigits(versionText) + " در دسترس است.\n\n" +
+                updateKind + "\n" + cachedText + "\n\n" +
+                "شرح تغییرات:\n" + notes + "\n\n" +
+                "آیا اجازه می‌دهید دانلود به‌روزرسانی آغاز و پس از دریافت، نصب‌کننده اجرا شود؟",
+                "تأیید دانلود به‌روزرسانی آریا", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (approval != DialogResult.Yes)
+            {
+                if (automatic) _declinedAutomaticUpdateVersion = versionText;
+                _status.Text = "دانلود آغاز نشد؛ برنامه بدون تغییر به کار خود ادامه می‌دهد.";
+                DiagnosticService.Record("update.download.declined", new { version = versionText, automatic });
+                return;
+            }
+
+            _declinedAutomaticUpdateVersion = "";
+            _status.Text = cachedIsValid
+                ? "تأیید شد؛ فایل موجود بررسی و نصب‌کننده اجرا می‌شود."
+                : "تأیید شد؛ دانلود به‌روزرسانی آغاز می‌شود و برنامه قابل استفاده می‌ماند.";
+            DiagnosticService.Record("update.download.approved", new { version = versionText, automatic, cached = cachedIsValid });
+            await DownloadAndInstallUpdateAsync(downloadUri, selectedHash, selectedSize, silent: false, useDelta, versionText);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
             _updateProgress.Visible = false;
             _updateDetails.Text = "";
-            _status.Text = "بررسی به‌روزرسانی به اتصال اینترنت نیاز دارد.";
-            if (showNoUpdate) FormMessageBox.Show(this, "برای بررسی نسخه جدید، اتصال اینترنت را بررسی کنید.",
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            var statusCode = ex.StatusCode;
+            var message = statusCode == HttpStatusCode.NotFound
+                ? "فایل اطلاعات به‌روزرسانی در انتشار فعلی پیدا نشد؛ انتشار ناقص است."
+                : statusCode.HasValue
+                    ? "سرور به‌روزرسانی پاسخ ناموفق داد (HTTP " + (int)statusCode.Value + ")."
+                    : "ارتباط با سرور به‌روزرسانی برقرار نشد؛ اتصال اینترنت یا دسترسی به GitHub را بررسی کنید.";
+            _status.Text = message;
+            if (showNoUpdate) _updateDetails.Text = message;
+            DiagnosticService.Record("update.check.http_failed",
+                new { statusCode = statusCode.HasValue ? (int?)statusCode.Value : null, exception = ex.GetType().Name },
+                statusCode == HttpStatusCode.NotFound || (statusCode.HasValue && (int)statusCode.Value >= 500) ? "error" : "warning");
         }
         catch (TaskCanceledException)
         {
@@ -361,8 +406,7 @@ public sealed class MainWindow : Form
             _updateDownloadCts?.Dispose();
             _updateDownloadCts = null;
             _status.Text = "بررسی به‌روزرسانی ناموفق بود.";
-            if (showNoUpdate) FormMessageBox.Show(this, "بررسی به‌روزرسانی انجام نشد.\n\n" + ex.Message,
-                "به‌روزرسانی آریا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (showNoUpdate) _updateDetails.Text = "خطا در بررسی نسخه جدید: " + ex.Message;
         }
         finally
         {
@@ -1049,6 +1093,142 @@ if ($LASTEXITCODE -le 7) {
         }
     }
 
+    // ثبت تصاویر رابط فقط با درخواست صریح کاربر در نسخه ویندوز اجرا می‌شود.
+    // از هر صفحه یک تصویر کم‌حجم گرفته می‌شود؛ مقادیر فیلدها و داده‌های جدولی پوشانده می‌شوند.
+    private async Task RunUiScreenshotTestAsync()
+    {
+        if (Interlocked.Exchange(ref _uiTestRunning, 1) != 0) return;
+        var pages = new[]
+        {
+            "dashboard", "weight", "hours", "fuel", "records", "devices", "contractors",
+            "rates", "finance", "reports", "pellas", "basecategories", "diagnostics", "settings"
+        };
+        try
+        {
+            if (_web.CoreWebView2 is null || _web.IsDisposed)
+                throw new InvalidOperationException("رابط برنامه هنوز آماده نیست.");
+
+            var consent = FormMessageBox.Show(this,
+                "تست خودکار، صفحات اصلی آریا را باز می‌کند و از هر صفحه فقط یک تصویر کم‌حجم می‌گیرد. " +
+                "مقادیر فیلدها و محتوای ردیف‌های جدول پیش از ارسال پوشانده می‌شوند. " +
+                "تصاویر برای بررسی رابط به سرور خطایابی ارسال و پس از ۳۰ روز حذف می‌شوند.\n\nادامه می‌دهید؟",
+                "ثبت تصاویر عیب‌یابی رابط", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (consent != DialogResult.Yes) return;
+
+            var originalPageJson = await _web.CoreWebView2.ExecuteScriptAsync(
+                "document.querySelector('.page.active')?.id?.replace('page-','') || ''");
+            var originalPage = JsonSerializer.Deserialize<string>(originalPageJson) ?? "";
+            var uploaded = 0;
+            var failed = new List<string>();
+            _uiTestButton.Enabled = false;
+
+            foreach (var page in pages)
+            {
+                try
+                {
+                    var navigation = await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { if (typeof go !== 'function') return false; go(" +
+                        JsonSerializer.Serialize(page) + "); return true; })()");
+                    if (!string.Equals(navigation, "true", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("تابع پیمایش رابط در دسترس نیست.");
+
+                    await Task.Delay(850);
+                    // در تست رابط، کنترل‌های غیرفعال/پنهان و وضعیت‌های تعاملی فقط موقتاً فعال می‌شوند.
+                    // هیچ دکمه عملیاتی کلیک نمی‌شود؛ وضعیت اصلی کنترل‌ها پس از ثبت تصویر برگردانده می‌شود.
+                    await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { const p=document.querySelector('.page.active'); if(!p)return;" +
+                        "window.__aryaUiTestRestore?.(); const states=[];" +
+                        "const remember=(e)=>states.push({e,disabled:e.disabled,hidden:e.hidden,aria:e.getAttribute('aria-disabled'),display:e.style.display,visibility:e.style.visibility,size:e.tagName==='SELECT'?e.size:null});" +
+                        "p.querySelectorAll('button,input,select,textarea,[role=button],[role=menuitem],a[aria-disabled],summary').forEach(e=>{" +
+                        "remember(e); if('disabled' in e)e.disabled=false; e.hidden=false; e.removeAttribute('aria-disabled');" +
+                        "if(e.tagName==='SELECT'){e.size=Math.min(8,Math.max(2,e.options.length));e.classList.add('arya-ui-test-hover');}" +
+                        "e.classList.add('arya-ui-test-hover');" +
+                        "for(const type of ['pointerenter','mouseenter','mouseover','focusin']){try{e.dispatchEvent(new Event(type,{bubbles:true}))}catch{}}" +
+                        "});" +
+                        "p.querySelectorAll('button[hidden],button[style*=\"display: none\"],button[style*=\"visibility: hidden\"],[role=button][hidden]').forEach(e=>{e.style.display='inline-flex';e.style.visibility='visible'});" +
+                        "let s=document.getElementById('__arya_ui_test_mask'); if(s)s.remove();" +
+                        "s=document.createElement('style'); s.id='__arya_ui_test_mask';" +
+                        "s.textContent='input:not([type=button]):not([type=submit]),textarea,select,.page table tbody td,#sideUser{color:transparent!important;text-shadow:0 0 7px currentColor!important;}'+" +
+                        "'.arya-ui-test-hover{outline:2px solid #e6a23c!important;outline-offset:1px!important;box-shadow:0 0 0 3px #e6a23c33!important;}'+ " +
+                        "'.page button:disabled,.page input:disabled,.page select:disabled{opacity:1!important;filter:none!important;}';" +
+                        "document.head.appendChild(s);" +
+                        "window.__aryaUiTestRestore=()=>{for(const x of states){if(!x.e?.isConnected)continue;if('disabled' in x.e)x.e.disabled=x.disabled;x.e.hidden=x.hidden;if(x.aria!==null)x.e.setAttribute('aria-disabled',x.aria);if(x.display)x.e.style.display=x.display;else x.e.style.removeProperty('display');if(x.visibility)x.e.style.visibility=x.visibility;else x.e.style.removeProperty('visibility');if(x.size!==null)x.e.size=x.size;x.e.classList.remove('arya-ui-test-hover');}s.remove();window.__aryaUiTestRestore=null;};" +
+                        "p.scrollTop=p.scrollHeight; window.scrollTo(0,document.documentElement.scrollHeight); })()");
+                    await Task.Delay(300);
+                    await _web.CoreWebView2.ExecuteScriptAsync(
+                        "(() => { const p=document.querySelector('.page.active'); if(p)p.scrollTop=0; window.scrollTo(0,0); })()");
+                    await Task.Delay(250);
+
+                    using var raw = new MemoryStream();
+                    await _web.CoreWebView2.CapturePreviewAsync(
+                        CoreWebView2CapturePreviewImageFormat.Jpeg, raw);
+                    var jpeg = CompressUiScreenshot(raw, 960, 38);
+                    if (jpeg.Length > 128 * 1024)
+                        jpeg = CompressUiScreenshot(raw, 800, 28);
+                    if (jpeg.Length > 128 * 1024)
+                        jpeg = CompressUiScreenshot(raw, 640, 18);
+
+                    if (!await DiagnosticService.UploadUiScreenshotAsync(page, jpeg, CancellationToken.None))
+                        throw new InvalidOperationException("ارسال تصویر به سرور ناموفق بود.");
+                    uploaded++;
+                }
+                catch (Exception ex)
+                {
+                    failed.Add(page);
+                    DiagnosticService.Record("ui.screenshot.failed",
+                        new { page, exceptionType = ex.GetType().Name }, "warning");
+                }
+            }
+
+            await _web.CoreWebView2.ExecuteScriptAsync("window.__aryaUiTestRestore?.();");
+            if (!string.IsNullOrWhiteSpace(originalPage))
+                await _web.CoreWebView2.ExecuteScriptAsync("go(" + JsonSerializer.Serialize(originalPage) + ")");
+            await _web.CoreWebView2.ExecuteScriptAsync(
+                "window.__aryaUiTestRestore?.(); document.getElementById('__arya_ui_test_mask')?.remove()");
+            DiagnosticService.Record("ui.screenshot.test.completed",
+                new { total = pages.Length, uploaded, failed = failed.Count, failedPages = failed.ToArray() });
+            FormMessageBox.Show(this,
+                $"تست رابط پایان یافت.\nتصاویر ارسال‌شده: {uploaded} از {pages.Length}" +
+                (failed.Count > 0 ? "\nصفحات ناموفق: " + string.Join("، ", failed) : ""),
+                "نتیجه تست رابط", MessageBoxButtons.OK,
+                failed.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticService.Exception("ui.screenshot.test", ex);
+            FormMessageBox.Show(this, "اجرای تست رابط ناموفق بود: " + ex.Message,
+                "خطای تست رابط", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _uiTestButton.Enabled = true;
+            Interlocked.Exchange(ref _uiTestRunning, 0);
+        }
+    }
+
+    private static byte[] CompressUiScreenshot(Stream source, int maxWidth, long quality)
+    {
+        source.Position = 0;
+        using var original = Image.FromStream(source);
+        var scale = Math.Min(1d, (double)maxWidth / original.Width);
+        var width = Math.Max(1, (int)Math.Round(original.Width * scale));
+        var height = Math.Max(1, (int)Math.Round(original.Height * scale));
+        using var bitmap = new Bitmap(width, height);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighSpeed;
+            graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Low;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighSpeed;
+            graphics.DrawImage(original, 0, 0, width, height);
+        }
+        using var output = new MemoryStream();
+        var encoder = ImageCodecInfo.GetImageEncoders().First(x => x.MimeType == "image/jpeg");
+        using var parameters = new EncoderParameters(1);
+        parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
+        bitmap.Save(output, encoder, parameters);
+        return output.ToArray();
+    }
+
     private void ShowDiagnostics()
     {
         try
@@ -1114,11 +1294,12 @@ if ($LASTEXITCODE -le 7) {
       document.addEventListener('click', e => {
         const el = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],input[type="submit"]') : null;
         if (!el) return;
+        // Never upload aria-label or button text: these can contain device codes,
+        // contractor names, or other business data. A stable control ID is enough.
         send('ui.action', {
           tag: String(el.tagName || '').toLowerCase(),
-          id: String(el.id || '').slice(0, 80),
+          controlId: String(el.id || '').slice(0, 80),
           role: String(el.getAttribute('role') || '').slice(0, 40),
-          action: String(el.getAttribute('data-action') || el.getAttribute('aria-label') || '').slice(0, 100),
           path: location.pathname
         });
       }, true);
